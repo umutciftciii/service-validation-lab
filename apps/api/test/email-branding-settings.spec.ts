@@ -37,7 +37,7 @@ import {
  */
 
 const PLACEHOLDER_KEY = 're_TESTKEY_not_a_real_credential';
-const VERIFIED_SENDER = 'Taktick <noreply@notify.taktick.com.tr>';
+const VERIFIED_SENDER = 'TakTick <noreply@notify.taktick.com.tr>';
 const PUBLIC_WEB_URL = 'https://app.example.test';
 
 /** A saveable, deliverable settings row. The domain is fictional and unowned. */
@@ -466,7 +466,7 @@ describe('a delivering send with an unusable public URL', () => {
     const outcome = await dispatcher.sendEmail({
       template: 'provider-claim',
       to: 'basvuru@example.com',
-      subject: 'TakTic hizmet veren başvurunuzu hesabınıza bağlayın',
+      subject: 'TakTick hizmet veren başvurunuzu hesabınıza bağlayın',
       actionUrl: 'http://localhost:3000/claim-provider?token=single-use-secret',
       data: { fullName: 'Ali Yapı', businessName: 'Örnek Yapı' },
     });
@@ -619,7 +619,7 @@ describe('a delivering send with incomplete settings', () => {
     const outcome = await dispatcher.sendEmail({
       template: 'provider-claim',
       to: 'basvuru@example.com',
-      subject: 'TakTic hizmet veren başvurunuzu hesabınıza bağlayın',
+      subject: 'TakTick hizmet veren başvurunuzu hesabınıza bağlayın',
       actionUrl: `${PUBLIC_WEB_URL}/claim-provider?token=single-use-secret`,
       data: { fullName: 'Ali Yapı', businessName: 'Örnek Yapı' },
     });
@@ -638,7 +638,7 @@ describe('a delivering send with incomplete settings', () => {
     const outcome = await dispatcher.sendEmail({
       template: 'provider-claim',
       to: 'basvuru@example.com',
-      subject: 'TakTic hizmet veren başvurunuzu hesabınıza bağlayın',
+      subject: 'TakTick hizmet veren başvurunuzu hesabınıza bağlayın',
       actionUrl: `${PUBLIC_WEB_URL}/claim-provider?token=single-use-secret`,
       data: { fullName: 'Ali Yapı', businessName: 'Örnek Yapı' },
     });

@@ -22,7 +22,7 @@ describe('registerErrorMessage', () => {
   });
 
   it('says an address or number is taken without saying which', () => {
-    expect(registerErrorMessage('duplicate')).toBe('Bu e-posta veya telefon zaten kayıtlı.');
+    expect(registerErrorMessage('duplicate')).toBe('Bu e-posta veya telefon numarası zaten bir hesaba kayıtlı; aynı bilgilerle yeni hesap açılamaz.');
   });
 
   it.each(['invalid', '', 'something-new', 'ACTIVATION_REQUIRED'])(

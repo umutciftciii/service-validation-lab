@@ -45,7 +45,7 @@ async function register(path: string, formData: FormData, redirectTo: string): P
     }
 
     // EMAIL_ROLE_CONFLICT is a different refusal from an ordinary duplicate and
-    // has to read like one. "Bu e-posta veya telefon zaten kayıtlı" sends the
+    // has to read like one. The duplicate answer sends the
     // visitor to the sign-in screen, where their password will not work,
     // because the address is not on an account of this kind at all.
     if (code === 'EMAIL_ROLE_CONFLICT') {

@@ -14,6 +14,19 @@ are in [docs/release.md](docs/release.md).
   the container started: WARN (an idle API with its jobs off is quiet);
   none at all or an unreadable log: FAIL. Fake-docker tests cover each case.
 
+### Changed
+
+- TT-ACT-001 PR-2 (Board 2026-12-12): the guest receipt shows the activation
+  as the next step and links to the activation resend page, not to
+  registration; the registration screen's ACTIVATION_REQUIRED notice and its
+  "already registered" answer say what to do next (sign in, reset, request
+  the activation link). Board rule 3 (no request without an account) is
+  pinned by an API test. The product name is spelled TakTick in every
+  user-facing text (web, admin, e-mail subjects and bodies, the default
+  sender name); technical identifiers and domains are unchanged, and the
+  purchase-terms documents keep their published wording until a new
+  version is issued.
+
 ### Fixed
 
 - CI-002: the CI PostgreSQL services cap the WAL (`max_wal_size=256MB`,

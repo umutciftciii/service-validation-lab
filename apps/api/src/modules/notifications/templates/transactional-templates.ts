@@ -345,13 +345,12 @@ export function transactionalSubject(
       );
     }
     // The three subjects below are the strings their call sites have always
-    // passed, restated here so the switch stays exhaustive. They are the older
-    // "TakTic" spelling on purpose: re-skinning these messages was the job, and
-    // renaming the product in an inbox is not.
+    // passed, restated here so the switch stays exhaustive. Spelled TakTick, the
+    // standard product name (Board decision 2026-12-12, user-facing text only).
     case 'customer-activation':
-      return 'TakTic hesabınızı etkinleştirin';
+      return 'TakTick hesabınızı etkinleştirin';
     case 'provider-claim':
-      return 'TakTic hizmet veren başvurunuzu hesabınıza bağlayın';
+      return 'TakTick hizmet veren başvurunuzu hesabınıza bağlayın';
     case 'request-expiring':
       return 'Talebiniz için süre dolmak üzere';
     case 'request-expired-customer':
@@ -1420,7 +1419,7 @@ function customerActivation(
     // whole reason this message exists.
     accountUrl: null,
     blocks: compact([
-      paragraph('TakTic hesabınızı etkinleştirmek için aşağıdaki butonu kullanın.'),
+      paragraph('TakTick hesabınızı etkinleştirmek için aşağıdaki butonu kullanın.'),
       spacer(6),
       cta('Hesabımı etkinleştir', actionUrl, 'primary'),
       spacer(24),
@@ -1464,7 +1463,7 @@ function providerClaim(
     accountUrl: null,
     blocks: compact([
       paragraph(
-        'TakTic üzerinde bu işletme adına oluşturulmuş bir hizmet veren başvurusu bulunuyor. ' +
+        'TakTick üzerinde bu işletme adına oluşturulmuş bir hizmet veren başvurusu bulunuyor. ' +
           'Başvuruyu kendi hesabınıza bağlamak için aşağıdaki butonu kullanın.',
       ),
       spacer(6),
@@ -3329,7 +3328,7 @@ function packageRefundStatus(subject: string, fullName: string, data: Data): Ema
       cta('Talebi görüntüle', text(data.ticketUrl), 'primary'),
       spacer(20),
       note(
-        'TakTic hesabınızda otomatik bir para veya kredi hareketi yapılmaz; ödeme iadesi yalnız ödeme sağlayıcısı üzerinden işlenir.',
+        'TakTick hesabınızda otomatik bir para veya kredi hareketi yapılmaz; ödeme iadesi yalnız ödeme sağlayıcısı üzerinden işlenir.',
       ),
     ]),
   };

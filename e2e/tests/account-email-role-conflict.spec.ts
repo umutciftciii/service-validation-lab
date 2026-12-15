@@ -10,7 +10,7 @@ import { primaryRuntime } from '../src/runtime';
  * The API specs pin the refusal itself (apps/api/test/account-email-role-conflict.spec.ts);
  * this pins the half of it a person meets. The registration action turns every
  * 409 into a query-string reason, and before this rule existed there was only
- * one — `duplicate`, rendered as "Bu e-posta veya telefon zaten kayıtlı". That
+ * one — `duplicate`, rendered as DUPLICATE_MESSAGE below. That
  * sentence sends the visitor to the sign-in screen, where their password cannot
  * work, because the address is not on an account of this kind at all. So the
  * assertion is not merely that *an* error appears: it is that this specific
@@ -18,7 +18,7 @@ import { primaryRuntime } from '../src/runtime';
  */
 
 const CONFLICT_MESSAGE = 'Bu e-posta başka türde bir hesap için kullanılıyor.';
-const DUPLICATE_MESSAGE = 'Bu e-posta veya telefon zaten kayıtlı.';
+const DUPLICATE_MESSAGE = 'Bu e-posta veya telefon numarası zaten bir hesaba kayıtlı; aynı bilgilerle yeni hesap açılamaz.';
 
 /** Fills the hizmet veren registration form with the address handed in. */
 async function registerAsProviderWith(actor: Actor, email: string) {

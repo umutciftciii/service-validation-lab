@@ -148,13 +148,13 @@ describe('publicPageMetadata — an indexable page', () => {
 
   it('takes an absolute title for the home page rather than appending the site name', () => {
     const metadata = publicPageMetadata(
-      { route: '/', params: {}, title: { absolute: 'TakTic — ana' }, description: 'd', searchParams: {}, indexEligible: true },
+      { route: '/', params: {}, title: { absolute: 'TakTick — ana' }, description: 'd', searchParams: {}, indexEligible: true },
       OPEN,
     );
-    expect(metadata.title).toBe('TakTic — ana');
+    expect(metadata.title).toBe('TakTick — ana');
     // The root is the bare origin: the same string the sitemap and the JSON-LD print.
     expect(metadata.alternates).toEqual({ canonical: 'https://taktick.example' });
-    expect(metadata.openGraph).toMatchObject({ title: 'TakTic — ana', url: 'https://taktick.example' });
+    expect(metadata.openGraph).toMatchObject({ title: 'TakTick — ana', url: 'https://taktick.example' });
   });
 
   it('escapes the dynamic segment in the canonical', () => {
@@ -189,9 +189,9 @@ describe('rootMetadata — the layout default every page inherits', () => {
 
   it('keeps the existing default title and description verbatim', () => {
     const metadata = rootMetadata(CLOSED);
-    expect(metadata.title).toBe('TakTic — Yerel hizmet teklifleri, adil teklif kredisi');
+    expect(metadata.title).toBe('TakTick — Yerel hizmet teklifleri, adil teklif kredisi');
     expect(metadata.description).toBe(
-      'TakTic, yerel hizmet pazaryerinde talebinizi hizmet verenlere ulaştırır; gelen teklifleri karşılaştırarak seçim yaparsınız.',
+      'TakTick, yerel hizmet pazaryerinde talebinizi hizmet verenlere ulaştırır; gelen teklifleri karşılaştırarak seçim yaparsınız.',
     );
   });
 });

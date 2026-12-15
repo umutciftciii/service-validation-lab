@@ -1,5 +1,5 @@
 /**
- * The release this bundle was built from, as `Taktick vX.Y.Z`
+ * The release this bundle was built from, as `TakTick vX.Y.Z`
  * (RELEASE-BASELINE-001).
  *
  * The value is the root package.json version, inlined by next.config.ts at
@@ -12,7 +12,7 @@ export function AdminFooter({ version = RELEASE_VERSION }: { version?: string })
   if (!version) return null;
   return (
     <footer className="admin-footer">
-      <small data-testid="app-version">Taktick v{version}</small>
+      <small data-testid="app-version">TakTick v{version}</small>
     </footer>
   );
 }

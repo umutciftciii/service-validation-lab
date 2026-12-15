@@ -22,7 +22,7 @@ export const RESEND_REGION = 'eu-west-1';
 export const RESEND_PRODUCTION_SENDER_ADDRESS = `noreply@${RESEND_VERIFIED_DOMAIN}`;
 
 /** The shipped sender, and the default outside production. */
-export const DEFAULT_EMAIL_FROM = `Taktick <${RESEND_PRODUCTION_SENDER_ADDRESS}>`;
+export const DEFAULT_EMAIL_FROM = `TakTick <${RESEND_PRODUCTION_SENDER_ADDRESS}>`;
 
 export const RESEND_EMAILS_ENDPOINT = 'https://api.resend.com/emails';
 
@@ -124,7 +124,7 @@ function parseFromAddress(raw: string): string {
   if (!address) {
     throw new Error(
       'EMAIL_FROM must be an e-mail address, optionally with a display name: ' +
-        '"Taktick <noreply@example.com>".',
+        '"TakTick <noreply@example.com>".',
     );
   }
 

@@ -407,7 +407,7 @@ export class CustomerActivationService {
         {
           template: CUSTOMER_ACTIVATION_TEMPLATE,
           to: email,
-          subject: 'TakTic hesabınızı etkinleştirin',
+          subject: 'TakTick hesabınızı etkinleştirin',
           actionUrl: issued.activationUrl,
           data: {
             name,

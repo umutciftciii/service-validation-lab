@@ -25,7 +25,7 @@ const STAGING_CONTRACT: Record<string, string> = {
   APP_ENVIRONMENT: 'staging',
   EMAIL_TRANSPORT: 'resend',
   RESEND_API_KEY: 're_placeholderNotARealKey',
-  EMAIL_FROM: 'Taktick <noreply@notify.taktick.com.tr>',
+  EMAIL_FROM: 'TakTick <noreply@notify.taktick.com.tr>',
   PAYMENT_PROVIDER: 'lemon-squeezy-test',
   LEMON_SQUEEZY_API_KEY: PLACEHOLDER_LEMON_KEY,
   LEMON_SQUEEZY_STORE_ID: '424242',

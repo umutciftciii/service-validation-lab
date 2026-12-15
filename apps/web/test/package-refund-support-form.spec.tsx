@@ -23,7 +23,7 @@ const { NewTicketForm } = await import('../app/destek/new-ticket-form');
  * The form offers the refund topic only when the API said the flow is open;
  * otherwise it is byte-for-byte the general form, with no trace of a topic
  * the provider cannot use. And the words: the provider is told a refund, if
- * approved, goes through the payment provider — never that TakTic has
+ * approved, goes through the payment provider — never that TakTick has
  * refunded or will refund anything.
  */
 
@@ -134,7 +134,7 @@ describe('the wording', () => {
     );
   });
 
-  it('nothing promises that TakTic refunded or will refund', () => {
+  it('nothing promises that TakTick refunded or will refund', () => {
     for (const text of [PACKAGE_REFUND_SUBMITTED_NOTICE, PACKAGE_REFUND_FORM_EXPLANATION]) {
       expect(text).not.toMatch(/iade edildi|iade edilecek|iade ederiz|paranız/i);
     }

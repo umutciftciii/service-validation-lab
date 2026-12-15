@@ -58,7 +58,7 @@ describe('recipient log policy', () => {
     }
     vi.stubEnv('WEB_APP_URL', 'https://app.example.test');
     vi.stubEnv('RESEND_API_KEY', 're_TESTKEY_not_a_real_credential');
-    vi.stubEnv('RESEND_FROM', 'TakTic <no-reply@mail.example.test>');
+    vi.stubEnv('RESEND_FROM', 'TakTick <no-reply@mail.example.test>');
   });
 
   afterEach(() => {

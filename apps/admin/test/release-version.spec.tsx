@@ -48,8 +48,8 @@ describe('the release version', () => {
     expect(runtime.poweredByHeader).toBe(false);
   });
 
-  it('is drawn as "Taktick vX.Y.Z", and not at all without a value', () => {
-    expect(renderToStaticMarkup(<Footer version="9.8.7" />)).toBe('<footer class="admin-footer"><small data-testid="app-version">Taktick v9.8.7</small></footer>');
+  it('is drawn as "TakTick vX.Y.Z", and not at all without a value', () => {
+    expect(renderToStaticMarkup(<Footer version="9.8.7" />)).toBe('<footer class="admin-footer"><small data-testid="app-version">TakTick v9.8.7</small></footer>');
     expect(renderToStaticMarkup(<Footer version="" />)).toBe('');
   });
 });

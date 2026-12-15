@@ -140,14 +140,14 @@ export default async function PackageRefundDetailPage({ params, searchParams }: 
               {refund.status === 'APPROVED_PENDING_SETTLEMENT' ? (
                 <p className="detail-muted-note" data-testid="package-refund-settlement-hint">
                   Ödeme iadesini ödeme sağlayıcısının panelinde <strong>tam tutar</strong> olarak yapın. İstek, imzalı
-                  iade bildirimi geldiğinde kendiliğinden tamamlanır; TakTic&apos;te &quot;iade tamamlandı&quot;
+                  iade bildirimi geldiğinde kendiliğinden tamamlanır; TakTick&apos;te &quot;iade tamamlandı&quot;
                   işaretlenemez.
                 </p>
               ) : null}
               {refund.status === 'SETTLEMENT_FAILED' ? (
                 <p className="detail-muted-note" data-testid="package-refund-failed-hint">
                   Dış iade henüz mutabık değil. İstek, ödeme sağlayıcısından gelecek ve tam iadeyi kanıtlayan imzalı bir
-                  bildirimle kendiliğinden tamamlanabilir; TakTic&apos;te elle tamamlanamaz.
+                  bildirimle kendiliğinden tamamlanabilir; TakTick&apos;te elle tamamlanamaz.
                 </p>
               ) : null}
               {!anyAction ? (

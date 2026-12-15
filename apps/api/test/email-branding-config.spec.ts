@@ -86,7 +86,7 @@ const PLACEHOLDER_KEY = 're_TESTKEY_not_a_real_credential';
 function selectDeliveringTransport() {
   process.env.EMAIL_TRANSPORT = 'resend';
   process.env.RESEND_API_KEY = PLACEHOLDER_KEY;
-  process.env.EMAIL_FROM = 'Taktick <noreply@notify.taktick.com.tr>';
+  process.env.EMAIL_FROM = 'TakTick <noreply@notify.taktick.com.tr>';
 }
 
 describe('public base URL', () => {
@@ -116,7 +116,7 @@ describe('public base URL', () => {
         process.env.EMAIL_TRANSPORT = transport;
         if (transport === 'resend') {
           process.env.RESEND_API_KEY = PLACEHOLDER_KEY;
-          process.env.EMAIL_FROM = 'Taktick <noreply@notify.taktick.com.tr>';
+          process.env.EMAIL_FROM = 'TakTick <noreply@notify.taktick.com.tr>';
         }
 
         expect(() => readPublicWebBaseUrl()).not.toThrow();
@@ -262,7 +262,7 @@ describe('deprecated e-mail branding variables', () => {
 
     process.env.EMAIL_TRANSPORT = 'resend';
     process.env.RESEND_API_KEY = 're_TESTKEY_not_a_real_credential';
-    process.env.EMAIL_FROM = 'Taktick <noreply@notify.taktick.com.tr>';
+    process.env.EMAIL_FROM = 'TakTick <noreply@notify.taktick.com.tr>';
     expect(() => assertEmailBrandingConfig()).not.toThrow();
 
     process.env.NODE_ENV = 'production';

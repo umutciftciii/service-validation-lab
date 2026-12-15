@@ -103,7 +103,7 @@ describe('refund controls come from allowedActions alone', () => {
     expect(renderActions({ markSettlementFailed: true })).toContain('name="reason"');
   });
 
-  it('says that approving moves no money in TakTic and names the full amount to refund', () => {
+  it('says that approving moves no money in TakTick and names the full amount to refund', () => {
     const html = renderActions({ approveNormal: true });
     expect(html).toContain('para ya da kredi hareket etmez');
     expect(html).toContain('tam tutar (₺299,00)');

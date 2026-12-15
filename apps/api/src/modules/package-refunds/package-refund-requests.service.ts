@@ -99,7 +99,7 @@ const purchaseRuleSelect = {
  *
  * **A review record, never a payment.** Nothing here calls a payment provider,
  * writes a ledger row, touches a balance or a promo lot. The money moves in the
- * payment provider's panel, outside TakTic; the only way to SETTLED is
+ * payment provider's panel, outside TakTick; the only way to SETTLED is
  * `PackageRefundSettlementService`, called from inside the signed
  * `order_refunded` webhook transaction. There is no method here that writes
  * SETTLED, and the database would refuse one that tried.

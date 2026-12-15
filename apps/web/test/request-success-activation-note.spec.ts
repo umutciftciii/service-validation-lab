@@ -4,25 +4,26 @@ import { describe, expect, it } from 'vitest';
 import { GuestActivationNote } from '../app/requests/success/activation-note';
 
 /**
- * The activation note on the guest receipt after a request is sent.
+ * The activation step on the guest receipt after a request is sent
+ * (TT-ACT-001, Board rule 3 option A).
  *
- * It is one sentence with one link in the middle of it, and that is exactly
- * what broke: the notice box it sat in is a flex row, so the words before the
- * link, the link and the words after it became three side-by-side columns and
- * the sentence stopped reading as one. The note now renders as prose, and the
- * shape of that markup — one paragraph, one link, nothing else that could be
- * laid out as a column — is what is fixed here. That it wraps as one block at
- * 320px is `e2e/tests/request-success-screen.spec.ts`'s claim.
+ * A guest request opens an account; the receipt says so as a next step and
+ * gives the way to a new activation link. It used to send the visitor to the
+ * registration form, which answers "already registered" — the dead end of the
+ * 2026-12-04 staging incident. The note is prose (`notice-prose`), not the
+ * notice box's flex row, so a link inside a sentence never becomes a column;
+ * that it wraps as one block at 320px is `e2e/tests/request-success-screen.spec.ts`'s claim.
  *
- * The receipt is also the one screen a visitor with no session sees, so the
- * note may not say anything about the request beyond what it tells them to do.
+ * The receipt is the one screen a visitor with no session sees, so the note
+ * may not say anything about the request beyond what it tells them to do.
  */
 
-/** What the note must say, as a reader hears it. */
-const SENTENCE =
-  'Hesabınızı etkinleştirmeniz için e-posta adresinize bir bağlantı gönderdik. ' +
-  'E-postanızı kontrol edin; bağlantı ulaşmadıysa aynı e-posta adresiyle kayıt olmayı deneyin, ' +
-  'bağlantı yeniden gönderilir.';
+const TEXT =
+  'Sonraki adım: hesabınızı etkinleştirin' +
+  'Talebinizle birlikte bu iletişim bilgilerine bağlı bir TakTick hesabı açıldı. Talebinizi takip ' +
+  'edebilmeniz için e-posta adresinize bir etkinleştirme bağlantısı gönderdik; bağlantıyla şifrenizi belirleyin.' +
+  'E-posta birkaç dakika içinde ulaşmazsa gereksiz (spam) klasörünü kontrol edin ya da etkinleştirme ' +
+  'bağlantısını yeniden isteyin. Yeni bir hesap açmanıza gerek yok.';
 
 /** Sentences that must never appear on a screen for somebody who is not the owner. */
 const CLAIMS = ['yayınlandı', 'yayında', 'ön inceleme', 'onay', 'teklif', 'işletme'];
@@ -35,27 +36,25 @@ function textOf(markup: string): string {
     .trim();
 }
 
-describe('the guest activation note', () => {
+describe('the guest activation step', () => {
   const markup = renderToStaticMarkup(createElement(GuestActivationNote));
 
-  it('is one paragraph that reads as the whole sentence', () => {
-    expect(markup.startsWith('<p ')).toBe(true);
-    expect(markup.endsWith('</p>')).toBe(true);
-    expect(markup.match(/<p\b/g)).toHaveLength(1);
-    expect(textOf(markup)).toBe(SENTENCE);
+  it('names the step, says what was opened and what to do', () => {
+    expect(textOf(markup)).toBe(textOf(TEXT));
+    expect(markup).toContain('data-testid="request-success-activation-title"');
   });
 
   it('is laid out as prose inside the notice box, not as the box’s flex row', () => {
-    const classes = markup.match(/^<p[^>]*class="([^"]*)"/)?.[1]?.split(/\s+/) ?? [];
+    const classes = markup.match(/^<div[^>]*class="([^"]*)"/)?.[1]?.split(/\s+/) ?? [];
     expect(classes).toContain('notice');
     expect(classes).toContain('notice-prose');
   });
 
-  it('carries the way to a new activation link as the only element inside it', () => {
-    const inner = markup.replace(/^<p[^>]*>/, '').replace(/<\/p>$/, '');
-    const elements = inner.match(/<[a-z][^>]*>/g) ?? [];
-    expect(elements).toHaveLength(1);
-    expect(inner).toContain('<a href="/register/customer">kayıt olmayı</a>');
+  it('points at the activation resend page, never at the registration form', () => {
+    const links = markup.match(/<a [^>]*>/g) ?? [];
+    expect(links).toHaveLength(1);
+    expect(links[0]).toContain('href="/login/aktivasyon"');
+    expect(markup).not.toContain('/register/customer');
   });
 
   it('is announced as status and can be found by its test id', () => {
