@@ -1,0 +1,46 @@
+{
+  "counts": {
+    "excluded": 402,
+    "exported": 1981,
+    "replaced_by_overlay": 3,
+    "transformed": 6
+  },
+  "excluded_paths_sha256": "17967493ff1909a2151d23120bfe95ea12707bcf9b2c1ad494e81825edb5402e",
+  "format": 1,
+  "rules_sha256": "b405cf4cc79b7a2048b2d1dcf0e26d7670029fcd8b95b81aee3ccce1ee529e15",
+  "source": {
+    "commit": "222181c5b82aa5f0148eb312e46a0a676de99c7d",
+    "tree": "0b9d2bec938988862ff335da9e4267ccc3cd7355"
+  },
+  "transformed": {
+    "apps/admin/lib/dashboard-overview.ts": {
+      "export_blob": "ce66862de2b95614a59a55b4d41f2d38b82b2d03",
+      "source_blob": "931aa50baa32e7c092bdcb11f103703639fb5d4b"
+    },
+    "apps/admin/test/admin-account.spec.ts": {
+      "export_blob": "a415f297106ed6ee931efa7cb8a1cc3f3d8eb06b",
+      "source_blob": "0b4d84eac4ec35311bcf2392f69b154516a35873"
+    },
+    "apps/admin/test/dashboard-overview.spec.tsx": {
+      "export_blob": "902a60a1e54626d1186063f5bbf53a7a0d17d8e0",
+      "source_blob": "18d3992dcc0995dfd23bf8cfbbeecc17dd916a50"
+    },
+    "apps/admin/test/seo-screens.spec.tsx": {
+      "export_blob": "d10a21971aaef56f7434214012791b8c8ce2238a",
+      "source_blob": "5ddc50cc38cd48d1cebbc6de8b12d59d5b6dc8c2"
+    },
+    "apps/api/test/ops-alert-recipients.spec.ts": {
+      "export_blob": "fd4f8dbfae0d8cf78be4cf9a6fbbb8ec842550b1",
+      "source_blob": "bd677f68878f55ce7cd0022ff2d2e5e2e2d101f2"
+    },
+    "apps/api/test/super-admin-transition.spec.ts": {
+      "export_blob": "fa6306fc4b3b93be31099abc101eee16246280b9",
+      "source_blob": "a72eb389b28686eaaf8d2005ae7b639dd1e2b51e"
+    }
+  },
+  "trees": {
+    "export": "bd9f9f7b1baa47dcb02edb7032219b11cde1cba8",
+    "overlay": "8af96033380954e007661f274e0a3afda94ca67b",
+    "payload": "2ec83bb63af1751d9117a943b44a0ead527c606a"
+  }
+}

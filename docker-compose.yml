@@ -1,0 +1,300 @@
+# Bounded container logs, as in docker-compose.prod.yml (OBS-READY-001): the
+# json-file driver otherwise keeps every line a container printed.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  postgres:
+    image: postgres:16.6-alpine
+    container_name: taktic-postgres
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-taktic}
+      POSTGRES_USER: ${POSTGRES_USER:-taktic_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-taktic_password}
+    # Loopback only, here and on every service below. This file used to
+    # publish on every host interface and relied on an untracked
+    # docker-compose.override.yml to narrow that; a host that lost the
+    # override exposed PostgreSQL to its network (OPS-006). The address is
+    # literal so no .env value can widen it. Deployed hosts do not run this
+    # file at all — see docker-compose.prod.yml.
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - taktic-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  api:
+    image: node:22-alpine
+    container_name: taktic-api
+    working_dir: /app
+    # Dependencies, then the Prisma client, then the API. The generate step
+    # is not redundant with the host's: /app/node_modules is a named volume,
+    # so a client generated on the host never reaches this container and a
+    # freshly added model reads as `undefined` inside it. Regenerating on
+    # every start makes "recreate the container" the one reliable way to pick
+    # up a schema change.
+    #
+    # This is client generation only. It applies no migration and replaces no
+    # `migrate deploy`; the migration lifecycle is unchanged.
+    #
+    # Only the API gets it — web and admin never import @prisma/client.
+    command: sh -lc "corepack enable && pnpm install --frozen-lockfile && pnpm db:generate && pnpm --filter @taktic/api dev"
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      API_PORT: ${API_PORT:-3001}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-taktic_user}:${POSTGRES_PASSWORD:-taktic_password}@postgres:5432/${POSTGRES_DB:-taktic}?schema=public
+      AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-taktic_session}
+      SESSION_IDLE_TIMEOUT_SECONDS: ${SESSION_IDLE_TIMEOUT_SECONDS:-1800}
+      SESSION_ABSOLUTE_TTL_SECONDS: ${SESSION_ABSOLUTE_TTL_SECONDS:-28800}
+      SESSION_REMEMBER_ME_IDLE_TIMEOUT_SECONDS: ${SESSION_REMEMBER_ME_IDLE_TIMEOUT_SECONDS:-2592000}
+      SESSION_REMEMBER_ME_TTL_SECONDS: ${SESSION_REMEMBER_ME_TTL_SECONDS:-2592000}
+      SESSION_TOUCH_INTERVAL_SECONDS: ${SESSION_TOUCH_INTERVAL_SECONDS:-300}
+      SESSION_IDLE_WARNING_SECONDS: ${SESSION_IDLE_WARNING_SECONDS:-120}
+      SESSION_REMEMBER_ME_IDLE_WARNING_SECONDS: ${SESSION_REMEMBER_ME_IDLE_WARNING_SECONDS:-86400}
+      MESSAGE_RATE_LIMIT_MAX: ${MESSAGE_RATE_LIMIT_MAX:-10}
+      MESSAGE_RATE_LIMIT_WINDOW_SECONDS: ${MESSAGE_RATE_LIMIT_WINDOW_SECONDS:-60}
+      ADMIN_ORIGIN: ${ADMIN_ORIGIN:-http://localhost:3002}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      # Deprecated switches: forwarded empty so only a host .env that still
+      # sets one gets the API's boot warning naming it (see docker-compose.prod.yml).
+      UNVIEWED_OFFER_REFUND_ENABLED: ${UNVIEWED_OFFER_REFUND_ENABLED:-}
+      REQUEST_EXPIRY_SCHEDULER_ENABLED: ${REQUEST_EXPIRY_SCHEDULER_ENABLED:-}
+      REQUEST_REMINDER_SCHEDULER_ENABLED: ${REQUEST_REMINDER_SCHEDULER_ENABLED:-}
+      UNVIEWED_OFFER_REFUND_CRON: ${UNVIEWED_OFFER_REFUND_CRON:-0 * * * *}
+      UNVIEWED_OFFER_REFUND_LIMIT: ${UNVIEWED_OFFER_REFUND_LIMIT:-100}
+      REQUEST_EXPIRY_SCHEDULER_CRON: ${REQUEST_EXPIRY_SCHEDULER_CRON:-15 * * * *}
+      REQUEST_REMINDER_SCHEDULER_CRON: ${REQUEST_REMINDER_SCHEDULER_CRON:-45 * * * *}
+      REQUEST_LIFECYCLE_SCAN_LIMIT: ${REQUEST_LIFECYCLE_SCAN_LIMIT:-200}
+      CAMPAIGN_EVALUATION_RETRY_CRON: ${CAMPAIGN_EVALUATION_RETRY_CRON:-*/1 * * * *}
+      # On unless the host environment says otherwise. Opening the two parties'
+      # details to each other is the outcome a match exists to produce, and a
+      # stack that configures nothing should run the product rather than a
+      # version of it with the result switched off. This default used to be
+      # `false`, which is why an accepted offer left both screens blank.
+      #
+      # The two settings below stay empty here. Empty means unset, and unset
+      # means the API links its own disclosure page — the one this repository
+      # serves and versions in code. A deployment with its own published legal
+      # text sets *both* of them; setting one alone is still a boot failure.
+      CONTACT_SHARING_ENABLED: ${CONTACT_SHARING_ENABLED:-true}
+      CONTACT_DISCLOSURE_URL: ${CONTACT_DISCLOSURE_URL:-}
+      CONTACT_DISCLOSURE_VERSION: ${CONTACT_DISCLOSURE_VERSION:-}
+      # console|file-outbox|resend. The dev stack keeps the console adapter:
+      # nothing leaves the container and the links land in the API log. Only
+      # EMAIL_TRANSPORT=resend delivers, and it then requires RESEND_API_KEY —
+      # which belongs in the host environment, never in this file.
+      EMAIL_TRANSPORT: ${EMAIL_TRANSPORT:-console}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      # OBS-ALERT-001: optional locally; alerts are recorded either way and
+      # shown under Sistem sağlığı. The token belongs in the host environment.
+      OPS_ALERT_EMAIL: ${OPS_ALERT_EMAIL:-}
+      OPS_ALERT_TELEGRAM_BOT_TOKEN: ${OPS_ALERT_TELEGRAM_BOT_TOKEN:-}
+      OPS_ALERT_TELEGRAM_CHAT_ID: ${OPS_ALERT_TELEGRAM_CHAT_ID:-}
+      # OBS-ALERT-002: the keys behind managed alert recipients. Unset, the API
+      # uses its published development keys on a local stack; the two secrets
+      # belong in the host environment, never in this file.
+      OPS_ALERT_RECIPIENT_ENC_KEYS: ${OPS_ALERT_RECIPIENT_ENC_KEYS:-}
+      OPS_ALERT_RECIPIENT_ENC_KEY_ACTIVE: ${OPS_ALERT_RECIPIENT_ENC_KEY_ACTIVE:-}
+      OPS_ALERT_RECIPIENT_HMAC_KEY: ${OPS_ALERT_RECIPIENT_HMAC_KEY:-}
+      OPS_ALERT_RECIPIENT_HMAC_KEY_VERSION: ${OPS_ALERT_RECIPIENT_HMAC_KEY_VERSION:-}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3001}
+      # ADMIN-SYSTEM-HEALTH-001: where the system health screen probes the web
+      # and the panel (GET /robots.txt, GET /login, 1.5 s). The compose service
+      # names on this file's own network, fixed like API_INTERNAL_URL is for
+      # web and admin: topology, not a host setting. An internal answer means
+      # the process responds, not that the public reaches it.
+      WEB_INTERNAL_URL: http://web:3000
+      ADMIN_INTERNAL_URL: http://admin:3002
+      # mock|lemon-squeezy-test. The dev stack keeps the mock provider unless
+      # the host environment says otherwise, which is the historical behaviour:
+      # an in-app checkout form that settles nothing.
+      #
+      # The Lemon Squeezy settings below are read by the API only when
+      # PAYMENT_PROVIDER=lemon-squeezy-test, and they are forwarded here rather
+      # than left out because this service is the only one that may see them —
+      # the web and admin containers deliberately get none of them. Each is
+      # forwarded as "empty when unset", which the configuration reader treats
+      # exactly like unset: an unconfigured stack still boots on `mock`, and a
+      # stack switched to `lemon-squeezy-test` without them fails at boot with
+      # the variable's *name* and never its contents.
+      #
+      # Sandbox credentials only, and only ever from your untracked local .env
+      # or your shell — never from a file that is committed. There is no live
+      # mode to configure: LEMON_SQUEEZY_LIVE_*, PAYMENT_LIVE_ENABLED and a
+      # LEMON_SQUEEZY_MODE other than "test" all stop the API at boot, and none
+      # of them is forwarded here.
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
+      LEMON_SQUEEZY_MODE: ${LEMON_SQUEEZY_MODE:-}
+      LEMON_SQUEEZY_API_KEY: ${LEMON_SQUEEZY_API_KEY:-}
+      LEMON_SQUEEZY_STORE_ID: ${LEMON_SQUEEZY_STORE_ID:-}
+      LEMON_SQUEEZY_WEBHOOK_SECRET: ${LEMON_SQUEEZY_WEBHOOK_SECRET:-}
+      LEMON_SQUEEZY_VARIANT_MAP: ${LEMON_SQUEEZY_VARIANT_MAP:-}
+      LEMON_SQUEEZY_TIMEOUT_MS: ${LEMON_SQUEEZY_TIMEOUT_MS:-}
+      # A test seam: points the checkout adapter at a stand-in sandbox API. The
+      # configuration reader accepts it only for https or loopback and refuses
+      # it under NODE_ENV=production (so on every deployed host, staging
+      # included; docker-compose.prod.yml does not forward it at all).
+      LEMON_SQUEEZY_API_BASE_URL: ${LEMON_SQUEEZY_API_BASE_URL:-}
+      # Which deployment this is, forwarded exactly as the host declares it
+      # and never decided here. Deployed hosts run docker-compose.prod.yml
+      # instead (which requires the value), but a host that runs this file
+      # anyway must still fail closed: an APP_ENVIRONMENT it forgot reaches
+      # the process unset — and unset is treated as production by every
+      # reader: Turnstile falls to its strict Cloudflare mode and refuses to
+      # boot without the secret. The local declaration lives in
+      # docker-compose.local.yml, loaded only by an explicit `-f`; see
+      # `pnpm stack:up`, .env.example and turnstile.config.ts.
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:-}
+      # Turnstile, forwarded as "empty when unset", which the reader treats
+      # exactly like unset. With the local file loaded the stack runs the
+      # test adapter and needs none of these; a developer proving a real
+      # widget against localhost sets the mode to `cloudflare` with a local
+      # widget's secret and hostname — from the untracked .env or the shell,
+      # never from a committed file. The secret is forwarded to this service
+      # only.
+      TURNSTILE_MODE: ${TURNSTILE_MODE:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      TURNSTILE_EXPECTED_HOSTNAMES: ${TURNSTILE_EXPECTED_HOSTNAMES:-}
+      TURNSTILE_SITEVERIFY_TIMEOUT_MS: ${TURNSTILE_SITEVERIFY_TIMEOUT_MS:-}
+      # CMP-006 PR-A: the purchase-terms release gate. Empty is closed, on
+      # every environment, and the checkout is exactly what it was. `on` needs
+      # a whole document set, and outside a local stack a legally approved one
+      # (RG-1) — otherwise the API refuses to boot. `test` (PR-B.1) serves the
+      # TEST document set on local/staging only and refuses to boot on
+      # production. Never defaulted here: open it explicitly. See .env.example.
+      PURCHASE_TERMS_GATE: ${PURCHASE_TERMS_GATE:-}
+      # CMP-006 PR-C: the promotion fingerprint key. Empty on a local stack
+      # (APP_ENVIRONMENT=local uses the development key); required elsewhere.
+      # Changing the key or its version is a migration, never a quiet edit.
+      PROMOTION_FINGERPRINT_KEY: ${PROMOTION_FINGERPRINT_KEY:-}
+      PROMOTION_FINGERPRINT_KEY_VERSION: ${PROMOTION_FINGERPRINT_KEY_VERSION:-}
+      # Force polling-based file watching so tsx/chokidar reliably detect
+      # host edits under the macOS bind mount. inotify events don't cross
+      # the Docker Desktop VirtioFS/gRPC-FUSE boundary on macOS.
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "1000"
+    ports:
+      - "127.0.0.1:${API_PORT:-3001}:3001"
+    volumes:
+      - .:/app
+      - taktic-api-root-node-modules:/app/node_modules
+      - taktic-api-node-modules:/app/apps/api/node_modules
+      - taktic-shared-node-modules:/app/packages/shared/node_modules
+      - taktic-api-pnpm-store:/root/.local/share/pnpm/store
+      # Persist admin-uploaded category images so they survive container
+      # rebuilds and `docker compose down`. The mount overlays the
+      # repo-tracked apps/api/uploads/.gitkeep skeleton with the named
+      # volume's contents at runtime.
+      - taktic-api-uploads:/app/apps/api/uploads
+
+  web:
+    image: node:22-alpine
+    container_name: taktic-web
+    working_dir: /app
+    command: sh -lc "corepack enable && pnpm install --frozen-lockfile && pnpm --filter @taktic/web dev"
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      - api
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001}
+      API_INTERNAL_URL: http://api:3001
+      AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-taktic_session}
+      # The same declaration the API gets, forwarded the same way — as the
+      # host says it, unset when the host says nothing — and read at request
+      # time (never baked in at build). Unset, the request forms are closed:
+      # the Turnstile check cannot run and nothing can be sent. The local
+      # file declares `local`, on which they render the test adapter. The
+      # public site key is the only Turnstile value this service ever sees;
+      # the secret is the API's.
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:-}
+      TURNSTILE_MODE: ${TURNSTILE_MODE:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      # The public origin the API already mails links from, forwarded to the
+      # web for the one thing it needs it for: the canonical links, robots.txt
+      # and sitemap a search engine reads (apps/web/lib/seo-site.ts). Empty
+      # when the host says nothing — never the API's loopback default — and
+      # only APP_ENVIRONMENT=production together with an https value here
+      # opens the site to indexing; anything else is noindex everywhere.
+      WEB_APP_URL: ${WEB_APP_URL:-}
+      WEB_ORIGIN: ${WEB_ORIGIN:-}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    volumes:
+      - .:/app
+      - taktic-web-root-node-modules:/app/node_modules
+      - taktic-web-node-modules:/app/apps/web/node_modules
+      - taktic-web-next:/app/apps/web/.next
+      - taktic-shared-node-modules:/app/packages/shared/node_modules
+      - taktic-web-pnpm-store:/root/.local/share/pnpm/store
+
+  admin:
+    image: node:22-alpine
+    container_name: taktic-admin
+    working_dir: /app
+    command: sh -lc "corepack enable && pnpm install --frozen-lockfile && pnpm --filter @taktic/admin dev"
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      - api
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001}
+      API_INTERNAL_URL: http://api:3001
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3001}
+      AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-taktic_session}
+      # Optional. Signs the ConfirmDialog confirmation proofs
+      # (ADMIN-DESTRUCTIVE-CONFIRMATION-001). Empty: each admin process draws
+      # its own random secret, which is all a single instance needs. Set the
+      # same value on every instance when the panel runs on more than one.
+      ADMIN_CONFIRMATION_PROOF_SECRET: ${ADMIN_CONFIRMATION_PROOF_SECRET:-}
+      # SEC-AUTH-ABUSE-001: the panel's sign-in and password-reset cards carry
+      # a Turnstile token like the web's forms, under the same rule (read at
+      # request time): unset follows APP_ENVIRONMENT — the local file declares
+      # `local`, which renders the test adapter — and a deployed panel needs
+      # the public site key. The secret stays the API's.
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:-}
+      TURNSTILE_MODE: ${TURNSTILE_MODE:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:-3002}:3002"
+    volumes:
+      - .:/app
+      - taktic-admin-root-node-modules:/app/node_modules
+      - taktic-admin-node-modules:/app/apps/admin/node_modules
+      - taktic-admin-next:/app/apps/admin/.next
+      - taktic-shared-node-modules:/app/packages/shared/node_modules
+      - taktic-admin-pnpm-store:/root/.local/share/pnpm/store
+
+volumes:
+  taktic-postgres-data:
+  taktic-api-pnpm-store:
+  taktic-web-pnpm-store:
+  taktic-admin-pnpm-store:
+  taktic-api-root-node-modules:
+  taktic-web-root-node-modules:
+  taktic-admin-root-node-modules:
+  taktic-api-node-modules:
+  taktic-web-node-modules:
+  taktic-admin-node-modules:
+  taktic-web-next:
+  taktic-admin-next:
+  taktic-shared-node-modules:
+  taktic-api-uploads:
