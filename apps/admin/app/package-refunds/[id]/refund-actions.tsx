@@ -28,7 +28,7 @@ export type RefundFormActions = {
  *
  * The four decisions ask first, in the shared confirmation dialog, and say
  * what the API really does (read from the service and the notice outbox):
- * none of them moves money or credit in TakTic, each one mails the provider a
+ * none of them moves money or credit in TakTick, each one mails the provider a
  * status notice without any reason or note, and none can be undone from here.
  * Taking a request into review asks too since ADMIN-DESTRUCTIVE-CONFIRMATION-001
  * Paket A (`package-refund.take`): it mails the provider and makes the taker
@@ -194,7 +194,7 @@ export function RefundActions({
                   </p>
                   <p>
                     Ödeme sağlayıcısından tam iadeyi kanıtlayan imzalı bir bildirim sonradan gelirse istek yine
-                    kendiliğinden tamamlanır; TakTic&apos;te elle tamamlanamaz.
+                    kendiliğinden tamamlanır; TakTick&apos;te elle tamamlanamaz.
                   </p>
                   <p>Hizmet verene isteğin durumunu bildiren bir e-posta gider; gerekçe e-postaya eklenmez.</p>
                 </>
@@ -213,7 +213,7 @@ function ApproveConsequence({ priceLabel, exception }: { priceLabel: string; exc
   return (
     <>
       <p>
-        İstek “Onaylandı, ödeme iadesi bekleniyor” olur. Onayla birlikte TakTic&apos;te para ya da kredi hareket etmez:
+        İstek “Onaylandı, ödeme iadesi bekleniyor” olur. Onayla birlikte TakTick&apos;te para ya da kredi hareket etmez:
         ödeme iadesini ödeme sağlayıcısının panelinde <strong>tam tutar ({priceLabel})</strong> olarak siz yaparsınız.
         İstek, imzalı iade bildirimi gelince kendiliğinden tamamlanır.
       </p>

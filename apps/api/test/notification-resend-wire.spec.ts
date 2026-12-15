@@ -150,7 +150,7 @@ beforeEach(async () => {
     EMAIL_ASSET_BASE_URL: process.env.EMAIL_ASSET_BASE_URL,
   };
   process.env.RESEND_API_KEY = 're_TESTKEY_not_a_real_credential';
-  process.env.EMAIL_FROM = 'Taktick <noreply@notify.taktick.com.tr>';
+  process.env.EMAIL_FROM = 'TakTick <noreply@notify.taktick.com.tr>';
   process.env.WEB_APP_URL = 'https://app.example.test';
   delete process.env.WEB_ORIGIN;
   delete process.env.NEXT_PUBLIC_WEB_URL;

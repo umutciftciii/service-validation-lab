@@ -1,5 +1,5 @@
 /**
- * The release this bundle was built from, as `Taktick vX.Y.Z`
+ * The release this bundle was built from, as `TakTick vX.Y.Z`
  * (RELEASE-BASELINE-001).
  *
  * The value is the root package.json version, inlined by next.config.ts at
@@ -11,6 +11,6 @@ export const RELEASE_VERSION = process.env.TAKTIC_RELEASE_VERSION ?? '';
 export function ReleaseVersion({ version = RELEASE_VERSION }: { version?: string }) {
   if (!version) return null;
   return (
-    <small className="lp-footer-version" data-testid="app-version">{`Taktick v${version}`}</small>
+    <small className="lp-footer-version" data-testid="app-version">{`TakTick v${version}`}</small>
   );
 }

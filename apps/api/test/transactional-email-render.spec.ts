@@ -998,8 +998,8 @@ describe('transactional e-mail rendering', () => {
       // The three that moved keep the exact subjects their call sites have
       // always passed, older product spelling and all: re-skinning a message is
       // not licence to rename the product in somebody's inbox.
-      'customer-activation': 'TakTic hesabınızı etkinleştirin',
-      'provider-claim': 'TakTic hizmet veren başvurunuzu hesabınıza bağlayın',
+      'customer-activation': 'TakTick hesabınızı etkinleştirin',
+      'provider-claim': 'TakTick hizmet veren başvurunuzu hesabınıza bağlayın',
       'request-expiring': 'Talebiniz için süre dolmak üzere',
       'request-expired-customer': 'Talebinizin süresi doldu — #T-90412',
       'request-expired-provider': 'Teklif verdiğiniz talebin süresi doldu — #T-90412',

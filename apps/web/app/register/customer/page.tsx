@@ -3,7 +3,9 @@ import { AuthFrame } from '../../auth-frame';
 import { TurnstileForm, TurnstileSubmit } from '../../request-fields/turnstile-form';
 import { TURNSTILE_ACTIONS, readTurnstileWebConfig } from '../../../lib/turnstile';
 import { RoleSwitch } from '../role-switch';
+import { ACTIVATION_RESEND_PATH } from '../../login/activation-hint';
 import { registerErrorMessage } from '../error-message';
+import { RegisterDuplicateActions } from '../duplicate-actions';
 import { PasswordFields } from '../../password-criteria';
 
 type CustomerRegisterPageProps = {
@@ -30,17 +32,23 @@ export default async function CustomerRegisterPage({ searchParams }: CustomerReg
         <RoleSwitch active="customer" />
 
         {notice === 'activation-sent' ? (
-          <div className="auth-screen-notice" role="status">
-            Bu iletişim bilgileriyle daha önce talep oluşturulmuş ve sizin adınıza bir hesap
-            açılmış. Hesabınızı kullanabilmeniz için hesabınıza kayıtlı e-posta adresine bir
-            etkinleştirme bağlantısı gönderdik. Bağlantıdan şifrenizi belirledikten sonra
-            taleplerinize ve tekliflerinize erişebilirsiniz.
+          <div className="auth-screen-notice notice-prose" role="status" data-testid="register-activation-sent">
+            Bu iletişim bilgileriyle daha önce talep oluşturulduğu için adınıza bir TakTick hesabı
+            açılmış; yeni bir hesap açmanız gerekmiyor. Hesabınıza kayıtlı e-posta adresine bir
+            etkinleştirme bağlantısı gönderdik. Bağlantıyla şifrenizi belirledikten sonra
+            taleplerinize ve tekliflerinize erişebilirsiniz. Bağlantı birkaç dakika içinde ulaşmazsa
+            gereksiz (spam) klasörünü kontrol edin ya da{' '}
+            <Link href={ACTIVATION_RESEND_PATH} style={{ textDecoration: 'underline' }}>
+              yeniden isteyin
+            </Link>
+            ; az önce gönderilmiş bir bağlantı geçerliliğini korur.
           </div>
         ) : null}
 
         {error ? (
           <div className="auth-screen-error" role="alert">
             {registerErrorMessage(error)}
+            {error === 'duplicate' ? <RegisterDuplicateActions /> : null}
           </div>
         ) : null}
 

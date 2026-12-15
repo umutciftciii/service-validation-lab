@@ -6,8 +6,8 @@ import { CREDENTIAL_REFUSAL_MESSAGES, isCredentialRefusal } from '../../lib/turn
  * same 409.
  *
  * `role-conflict` is deliberately its own answer rather than another
- * `duplicate`. "Bu e-posta veya telefon zaten kayıtlı" points somebody at the
- * sign-in screen, and their password cannot work there: the address is not on
+ * `duplicate`. The duplicate answer points somebody at the sign-in screen
+ * (the page adds the links: sign in, reset, activation), and their password cannot work there: the address is not on
  * an account of this kind at all. Neither message names the account holder or
  * says which kind holds the address — the API does not say either.
  */
@@ -23,7 +23,7 @@ export function registerErrorMessage(error: string): string {
   }
 
   if (error === 'duplicate') {
-    return 'Bu e-posta veya telefon zaten kayıtlı.';
+    return 'Bu e-posta veya telefon numarası zaten bir hesaba kayıtlı; aynı bilgilerle yeni hesap açılamaz.';
   }
 
   return 'Bilgileri kontrol edin.';

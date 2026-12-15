@@ -193,13 +193,13 @@ describe('Resend credentials', () => {
   it('refuses a sender outside the verified domain', () => {
     configureResend();
 
-    process.env.EMAIL_FROM = 'Taktick <noreply@taktick.com.tr>';
+    process.env.EMAIL_FROM = 'TakTick <noreply@taktick.com.tr>';
     expect(() => readResendConfig()).toThrow(/verified Resend domain notify\.taktick\.com\.tr/);
 
     process.env.EMAIL_FROM = 'noreply@notify.taktick.com.tr.evil.example';
     expect(() => readResendConfig()).toThrow(/verified Resend domain/);
 
-    process.env.EMAIL_FROM = 'Taktick';
+    process.env.EMAIL_FROM = 'TakTick';
     expect(() => readResendConfig()).toThrow(/must be an e-mail address/);
   });
 
@@ -214,9 +214,9 @@ describe('Resend credentials', () => {
 
   it('refuses another mailbox on the verified domain in production', () => {
     configureResend();
-    process.env.EMAIL_FROM = 'Taktick <destek@notify.taktick.com.tr>';
+    process.env.EMAIL_FROM = 'TakTick <destek@notify.taktick.com.tr>';
 
-    expect(readResendConfig().from).toBe('Taktick <destek@notify.taktick.com.tr>');
+    expect(readResendConfig().from).toBe('TakTick <destek@notify.taktick.com.tr>');
 
     process.env.NODE_ENV = 'production';
     expect(() => readResendConfig()).toThrow(/must send as noreply@notify\.taktick\.com\.tr/);

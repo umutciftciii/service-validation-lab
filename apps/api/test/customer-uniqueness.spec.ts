@@ -422,6 +422,48 @@ describe('a signed-in customer naming a different contact person', () => {
   });
 });
 
+describe('Board rule 3 (TT-ACT-001): no request is stored without an account', () => {
+  // A guest request is not an exception to "register first": the account is
+  // opened in the same transaction (AUTO_CREATED_REQUEST) and the activation
+  // mail follows. Whatever door a request comes through, it is bound to a
+  // customer account, and a refused one writes no request at all.
+  it('binds every request to a customer account, whoever sends it', async () => {
+    const category = await createCategory(ctx.prisma);
+    const send = (cookie: string | null, overrides: Record<string, unknown>) => {
+      const call = request(ctx.server).post('/service-requests');
+      if (cookie) call.set('Cookie', cookie);
+      return call.send(serviceRequestPayload(category.slug, overrides));
+    };
+
+    // A guest: the account is opened with the request.
+    expect((await send(null, { customerPhone: '05321110001', customerEmail: 'guest-1@example.test' })).status).toBe(201);
+    // A signed-in customer.
+    const customer = await createUser(ctx.prisma, {
+      role: UserRole.CUSTOMER,
+      phone: '+905321110002',
+      email: 'customer-2@example.test',
+      customerOrigin: CustomerOrigin.REGISTERED,
+    });
+    const customerCookie = await loginAs(ctx.prisma, customer.id);
+    expect((await send(customerCookie, { customerPhone: '05321110002', customerEmail: 'customer-2@example.test' })).status).toBe(201);
+    // Refused: the contact belongs to an account (rule 1), so nothing is written.
+    const before = await ctx.prisma.serviceRequest.count();
+    expectIdentityConflict(await send(null, { customerPhone: '05321110002', customerEmail: 'other@example.test' }));
+    expect(await ctx.prisma.serviceRequest.count()).toBe(before);
+
+    const requests = await ctx.prisma.serviceRequest.findMany({ include: { customer: true } });
+    expect(requests).toHaveLength(2);
+    expect(await ctx.prisma.serviceRequest.count({ where: { customerId: null } })).toBe(0);
+    for (const stored of requests) {
+      expect(stored.customer?.role).toBe(UserRole.CUSTOMER);
+    }
+    expect(requests.map((r) => r.customer?.customerOrigin).sort()).toEqual(
+      [CustomerOrigin.AUTO_CREATED_REQUEST, CustomerOrigin.REGISTERED].sort(),
+    );
+    expect(requests.some((r) => r.customerId === customer.id)).toBe(true);
+  });
+});
+
 describe('POST /showcase/cards/:id/leads as a guest', () => {
   async function publishedCard(title: string) {
     const category = await createCategory(ctx.prisma, 'Klima', {

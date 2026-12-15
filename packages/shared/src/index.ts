@@ -1,4 +1,4 @@
-export const TAKTIC_APP_NAME = 'TakTic';
+export const TAKTIC_APP_NAME = 'TakTick';
 
 export { SERVICE_REQUEST_DESCRIPTION_MAX_LENGTH } from './service-requests';
 

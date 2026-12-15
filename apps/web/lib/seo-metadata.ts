@@ -39,9 +39,9 @@ import { resolveSeoSite, type SeoSite } from './seo-site';
 export const SEO_SITE_NAME = 'TakTick';
 
 /** The root layout's title and description, verbatim as they were. */
-export const SEO_DEFAULT_TITLE = 'TakTic — Yerel hizmet teklifleri, adil teklif kredisi';
+export const SEO_DEFAULT_TITLE = 'TakTick — Yerel hizmet teklifleri, adil teklif kredisi';
 export const SEO_DEFAULT_DESCRIPTION =
-  'TakTic, yerel hizmet pazaryerinde talebinizi hizmet verenlere ulaştırır; gelen teklifleri karşılaştırarak seçim yaparsınız.';
+  'TakTick, yerel hizmet pazaryerinde talebinizi hizmet verenlere ulaştırır; gelen teklifleri karşılaştırarak seçim yaparsınız.';
 
 /** The image a page passes when it has none of its own. */
 export const SEO_DEFAULT_IMAGE = '/brand/logo.png';

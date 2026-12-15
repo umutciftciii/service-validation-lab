@@ -25,7 +25,7 @@ const ACTION_URL = 'https://taktick.example/claim-provider?token=single-use-secr
 const CLAIM_MESSAGE: NotificationMessage = {
   template: 'provider-claim',
   to: RECIPIENT,
-  subject: 'TakTic hizmet veren başvurunuzu hesabınıza bağlayın',
+  subject: 'TakTick hizmet veren başvurunuzu hesabınıza bağlayın',
   actionUrl: ACTION_URL,
   data: {
     businessName: 'Örnek <Yapı> & Tesisat',
@@ -114,7 +114,7 @@ beforeEach(() => {
   };
 
   process.env.RESEND_API_KEY = TEST_API_KEY;
-  process.env.EMAIL_FROM = 'Taktick <noreply@notify.taktick.com.tr>';
+  process.env.EMAIL_FROM = 'TakTick <noreply@notify.taktick.com.tr>';
   // A deliverable public origin, so the adapter reaches its HTTP client. These
   // cases are about the request it builds and the statuses it maps; the gate
   // that refuses an unusable base URL has its own cases in
@@ -152,7 +152,7 @@ describe('ResendNotificationAdapter', () => {
     expect(call.init.headers.authorization).toBe(`Bearer ${TEST_API_KEY}`);
 
     const body = JSON.parse(call.init.body) as Record<string, unknown>;
-    expect(body.from).toBe('Taktick <noreply@notify.taktick.com.tr>');
+    expect(body.from).toBe('TakTick <noreply@notify.taktick.com.tr>');
     expect(body.to).toEqual([RECIPIENT]);
     expect(body.subject).toBe(CLAIM_MESSAGE.subject);
     // Both bodies, so a text-only client is not shown a degraded message, and

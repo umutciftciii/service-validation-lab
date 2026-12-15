@@ -557,7 +557,7 @@ export class ProviderClaimService {
       {
         template: 'provider-claim',
         to: emailSnapshot,
-        subject: 'TakTic hizmet veren başvurunuzu hesabınıza bağlayın',
+        subject: 'TakTick hizmet veren başvurunuzu hesabınıza bağlayın',
         actionUrl: buildClaimUrl(rawToken),
         data: {
           // The person named on the application, for the salutation. The

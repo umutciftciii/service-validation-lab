@@ -365,7 +365,7 @@ describe('full-refund proof against the provider total stored at payment', () =>
     ['refunded flag but partial status', { status: 'partial_refund' }, 'REFUND_STATUS_NOT_FULL'],
     ['full flag, amount one under', { refundedAmount: 49901 }, 'REFUND_AMOUNT_MISMATCH'],
     ['full flag, amount one over', { refundedAmount: 49903 }, 'REFUND_AMOUNT_MISMATCH'],
-    ['the TakTic price instead of the provider total', { refundedAmount: 49900 }, 'REFUND_AMOUNT_MISMATCH'],
+    ['the TakTick price instead of the provider total', { refundedAmount: 49900 }, 'REFUND_AMOUNT_MISMATCH'],
     ['another currency', { currency: 'USD' }, 'REFUND_CURRENCY_MISMATCH'],
     ['no amount', { refundedAmount: null }, 'REFUND_AMOUNT_MISSING'],
     ['no refunded flag', { refunded: null }, 'NOT_FULLY_REFUNDED'],

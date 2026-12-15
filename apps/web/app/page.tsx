@@ -292,7 +292,7 @@ function ProviderValue({ refundWindowHours }: { refundWindowHours: number }) {
         <div className="lp-pv-grid">
           <div className="lp-pv-left">
             <p className="lp-section-sub" style={{ marginTop: 0 }}>
-              TakTic, hizmet verenlerin yalnızca kaliteli ve takip edilebilir taleplere teklif
+              TakTick, hizmet verenlerin yalnızca kaliteli ve takip edilebilir taleplere teklif
               vermesini hedefler. {unviewedOfferRefundNotice(refundWindowHours)}
             </p>
 

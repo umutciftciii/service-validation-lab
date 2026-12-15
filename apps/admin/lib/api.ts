@@ -3587,7 +3587,7 @@ export const PACKAGE_REFUND_EXCEPTION_GROUND_LABELS: Record<PackageRefundExcepti
   STATUTORY_RIGHT: 'Zorunlu kanuni hak',
   UNAUTHORIZED_TRANSACTION: 'Doğrulanmış yetkisiz işlem',
   DUPLICATE_CHARGE: 'Çift tahsilat',
-  PLATFORM_SERVICE_FAULT: 'TakTic kaynaklı hizmet kusuru',
+  PLATFORM_SERVICE_FAULT: 'TakTick kaynaklı hizmet kusuru',
 };
 
 export const PACKAGE_REFUND_ACTOR_LABELS: Record<PackageRefundTimelineEntry['actorKind'], string> = {

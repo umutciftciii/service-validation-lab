@@ -614,7 +614,7 @@ describe('CMP-006 PR-B: only a proven full refund revokes (no refund request inv
     expect(await ctx.prisma.packageRefundRequest.count()).toBe(0);
   });
 
-  it('a full refund (the provider total, not the TakTic price) revokes exactly once, redelivery or not', async () => {
+  it('a full refund (the provider total, not the TakTick price) revokes exactly once, redelivery or not', async () => {
     const { category, creditPackage, campaign } = await scenario();
     const fixture = await providerWithPendingPurchase(creditPackage.id, category.id);
     const redemption = await settleAndGrant(fixture);

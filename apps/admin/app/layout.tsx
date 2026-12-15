@@ -8,7 +8,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'TakTick Yönetim',
-  description: 'TakTic yönetim paneli',
+  description: 'TakTick yönetim paneli',
 };
 
 type RootLayoutProps = {

@@ -159,7 +159,7 @@ export default async function AdminInvitePage({ searchParams }: AdminInvitePageP
           </div>
         </div>
         <p className="muted">
-          Merhaba {displayName}, TakTic admin panel hesabınız için şifre belirleyin.
+          Merhaba {displayName}, TakTick admin panel hesabınız için şifre belirleyin.
         </p>
 
         <div className="auth-meta">

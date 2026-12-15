@@ -76,7 +76,7 @@ export function SiteFooter({ isAuthenticated = false }: SiteFooterProps = {}) {
 
         <div className="lp-footer-bottom">
           <div>
-            © {new Date().getFullYear()} TakTic. Tüm hakları saklıdır. <ReleaseVersion />
+            © {new Date().getFullYear()} TakTick. Tüm hakları saklıdır. <ReleaseVersion />
           </div>
           <nav className="lp-footer-legal" aria-label="Yasal">
             <Link href="#">Kullanım Şartları</Link>

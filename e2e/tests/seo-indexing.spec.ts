@@ -265,7 +265,7 @@ test.describe('SEO: production-like web (APP_ENVIRONMENT=production + public ori
       expect(home.canonical).toBe(SEO_PRODUCTION_ORIGIN);
       expect(home.ogUrl).toBe(home.canonical);
       expect(home.jsonLd).toContainEqual(expect.objectContaining({ '@type': 'WebSite', url: home.canonical }));
-      expect(home.title).toBe('TakTic — Yerel hizmet teklifleri, adil teklif kredisi');
+      expect(home.title).toBe('TakTick — Yerel hizmet teklifleri, adil teklif kredisi');
       expect(home.ogTitle).toBe(home.title);
       expect(home.twitterTitle).toBe(home.title);
       expect(home.jsonLd.map((block) => (block as { '@type': string })['@type']).sort()).toEqual(['Organization', 'WebSite']);

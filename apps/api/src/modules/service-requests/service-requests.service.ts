@@ -2501,7 +2501,7 @@ async function resolveCustomerForCreate(
   tx: Prisma.TransactionClient,
   data: { customerName: string; customerPhone: string; customerEmail: string },
   user: AuthUser | null,
-): Promise<string | null> {
+): Promise<string> {
   if (user && user.role === UserRole.CUSTOMER) {
     return user.id;
   }

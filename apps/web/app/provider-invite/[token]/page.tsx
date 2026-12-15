@@ -23,7 +23,7 @@ const apiUrl =
  * place out of a search index, where it would sit long after it expired.
  */
 export const metadata: Metadata = {
-  title: 'Hizmet Veren Başvuru Daveti — TakTic',
+  title: 'Hizmet Veren Başvuru Daveti — TakTick',
   referrer: 'no-referrer',
   robots: { index: false, follow: false },
 };

@@ -46,11 +46,17 @@ import { artifactsDir, primaryRuntime } from '../src/runtime';
 /** Sentences that must never appear on a screen for somebody who is not the owner. */
 const CLAIMS = ['yayınlandı', 'yayında', 'ön inceleme', 'onay', 'teklif', 'işletmesine iletildi'];
 
-/** The activation note, as a reader hears it — one sentence, one link inside it. */
+/**
+ * The activation step, as a reader hears it (TT-ACT-001): what was opened,
+ * what to do, and the way to a new link — no longer the registration form,
+ * which answers "already registered".
+ */
 const ACTIVATION_NOTE =
-  'Hesabınızı etkinleştirmeniz için e-posta adresinize bir bağlantı gönderdik. ' +
-  'E-postanızı kontrol edin; bağlantı ulaşmadıysa aynı e-posta adresiyle kayıt olmayı deneyin, ' +
-  'bağlantı yeniden gönderilir.';
+  'Sonraki adım: hesabınızı etkinleştirin ' +
+  'Talebinizle birlikte bu iletişim bilgilerine bağlı bir TakTick hesabı açıldı. Talebinizi takip ' +
+  'edebilmeniz için e-posta adresinize bir etkinleştirme bağlantısı gönderdik; bağlantıyla şifrenizi belirleyin. ' +
+  'E-posta birkaç dakika içinde ulaşmazsa gereksiz (spam) klasörünü kontrol edin ya da etkinleştirme ' +
+  'bağlantısını yeniden isteyin. Yeni bir hesap açmanıza gerek yok.';
 
 /** The widths the guest receipt is measured at, narrowest first. */
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
@@ -80,8 +86,8 @@ async function expectActivationNoteReadsAsProse(page: Page, label: string) {
   expect((await note.innerText()).replace(/\s+/g, ' ').trim(), `${label}: the note's wording`).toBe(
     ACTIVATION_NOTE,
   );
-  const link = note.getByRole('link', { name: 'kayıt olmayı' });
-  await expect(link).toHaveAttribute('href', '/register/customer');
+  const link = note.getByRole('link', { name: 'etkinleştirme bağlantısını yeniden isteyin' });
+  await expect(link).toHaveAttribute('href', '/login/aktivasyon');
 
   const geometry = await note.evaluate((element) => {
     const anchor = element.querySelector('a');

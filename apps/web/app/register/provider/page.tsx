@@ -4,6 +4,7 @@ import { TurnstileForm, TurnstileSubmit } from '../../request-fields/turnstile-f
 import { TURNSTILE_ACTIONS, readTurnstileWebConfig } from '../../../lib/turnstile';
 import { RoleSwitch } from '../role-switch';
 import { registerErrorMessage } from '../error-message';
+import { RegisterDuplicateActions } from '../duplicate-actions';
 import { PasswordFields } from '../../password-criteria';
 
 type ProviderRegisterPageProps = {
@@ -32,6 +33,7 @@ export default async function ProviderRegisterPage({ searchParams }: ProviderReg
         {error ? (
           <div className="auth-screen-error" role="alert">
             {registerErrorMessage(error)}
+            {error === 'duplicate' ? <RegisterDuplicateActions /> : null}
           </div>
         ) : null}
 

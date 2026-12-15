@@ -16,7 +16,7 @@ const rootVersion = (JSON.parse(readFileSync(join(__dirname, '../../package.json
   .version;
 
 test.describe('RELEASE-BASELINE-001 — the build version in the footers', () => {
-  test('admin and web show "Taktick v<root version>" and no commit id', async ({ browser }) => {
+  test('admin and web show "TakTick v<root version>" and no commit id', async ({ browser }) => {
     expect(rootVersion).toMatch(/^\d+\.\d+\.\d+$/);
     const account = await createAdmin();
     const actor = await Actor.open(browser, 'staff', primaryRuntime);
@@ -24,11 +24,11 @@ test.describe('RELEASE-BASELINE-001 — the build version in the footers', () =>
       await actor.loginToAdmin(account.email, account.password);
       await actor.gotoAdmin('/offers');
       const adminVersion = actor.page.locator('footer.admin-footer').getByTestId('app-version');
-      await expect(adminVersion).toHaveText(`Taktick v${rootVersion}`);
+      await expect(adminVersion).toHaveText(`TakTick v${rootVersion}`);
 
       await actor.gotoWeb('/');
       const webVersion = actor.page.locator('footer').getByTestId('app-version');
-      await expect(webVersion).toHaveText(`Taktick v${rootVersion}`);
+      await expect(webVersion).toHaveText(`TakTick v${rootVersion}`);
     } finally {
       await actor.close();
     }
