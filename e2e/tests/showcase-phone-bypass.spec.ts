@@ -11,7 +11,7 @@ import {
   phoneGateRuntime,
   primaryRuntime,
 } from '../src/runtime';
-import { seedApprovedShowcaseCard, seedLiveShowcasePlacement } from '../src/showcase-fixtures';
+import { retireLiveShowcasePlacements, seedApprovedShowcaseCard, seedLiveShowcasePlacement } from '../src/showcase-fixtures';
 
 /**
  * The phone-verification test bypass, from the screen.
@@ -50,6 +50,11 @@ async function liveCard() {
   });
   return { card, location };
 }
+
+// The home shelf is the whole suite's: no card this file published stays on it.
+test.afterEach(async () => {
+  await retireLiveShowcasePlacements();
+});
 
 test.describe('vitrin: telefon doğrulama test modu', () => {
   test('local stack, listed number, test code → the lead form; the same on the primary stack → refused', async ({

@@ -244,8 +244,8 @@ export async function withNoActiveShowcasePlacements<T>(run: () => Promise<T>): 
 /**
  * Takes live runs off the air after a test.
  *
- * The home shelf lists the newest live cards up to a fixed limit, so a spec
- * that leaves its placements live pushes another spec's card off the shelf
+ * The home shelf lists 12 live cards, the longest on the air first, so a spec
+ * that leaves its placements live takes a slot from every later spec's card
  * and fails it later in the run. `EXPIRED`, with `endAt` a second after
  * `startAt` so the CHECK on the window holds — the same retirement
  * request-identity-gate.spec.ts performs.
@@ -260,4 +260,18 @@ export async function retireShowcasePlacements(ids: readonly string[]): Promise<
       data: { status: 'EXPIRED', endAt: new Date(run.startAt.getTime() + 1000) },
     });
   }
+}
+
+/**
+ * The same for every run still live, whoever put it on the air: some of these
+ * specs publish through the product, so there is no seeded id to keep. The
+ * suite runs one test at a time, so after a test nothing live belongs to
+ * another one.
+ */
+export async function retireLiveShowcasePlacements(): Promise<void> {
+  const live = await prisma().showcasePlacement.findMany({
+    where: { status: { in: ['ACTIVE', 'PENDING_ACTIVATION', 'SUSPENDED'] }, endAt: { gt: new Date() } },
+    select: { id: true },
+  });
+  await retireShowcasePlacements(live.map((run) => run.id));
 }

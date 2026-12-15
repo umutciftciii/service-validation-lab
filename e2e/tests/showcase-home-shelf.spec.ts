@@ -5,6 +5,7 @@ import { Actor, assertNoErrorScreen } from '../src/actors';
 import { createCategory, createProvider, uniqueLocation } from '../src/fixtures';
 import { primaryRuntime } from '../src/runtime';
 import {
+  retireLiveShowcasePlacements,
   seedApprovedShowcaseCard,
   seedLiveShowcasePlacement,
   withNoActiveShowcasePlacements,
@@ -39,6 +40,11 @@ async function leftEdge(page: Page, testId: string): Promise<number> {
   }
   return box.x;
 }
+
+// The home shelf is the whole suite's: no card this file published stays on it.
+test.afterEach(async () => {
+  await retireLiveShowcasePlacements();
+});
 
 test.describe('vitrin: ana sayfa rafı', () => {
   test('aktif yerleşim yokken alan hiç basılmaz; bir tane olunca tam basılır', async ({
