@@ -1,0 +1,43 @@
+{
+  "name": "taktic",
+  "version": "0.2.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "dev": "turbo dev",
+    "stack:up": "docker compose -f docker-compose.yml -f docker-compose.local.yml up -d",
+    "stack:down": "docker compose -f docker-compose.yml -f docker-compose.local.yml down",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "test:api": "node scripts/test/run-api-tests.mjs",
+    "test:api:runner": "node --test scripts/test/api-test-plan.test.mjs scripts/test/run-api-tests.test.mjs",
+    "e2e": "pnpm build && pnpm --filter @taktic/e2e e2e",
+    "e2e:ui": "pnpm build && pnpm --filter @taktic/e2e e2e:ui",
+    "e2e:install": "pnpm --filter @taktic/e2e e2e:install",
+    "e2e:install:webkit": "pnpm --filter @taktic/e2e e2e:install:webkit",
+    "e2e:webkit": "pnpm build && pnpm --filter @taktic/e2e e2e:webkit",
+    "e2e:report": "pnpm --filter @taktic/e2e e2e:report",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "prisma db seed",
+    "db:import:categories": "tsx prisma/import-draft-categories.ts",
+    "db:import:categories:wave-2": "tsx prisma/import-draft-categories-wave-2.ts",
+    "db:open-provider-enrollment:wave-1-2": "tsx prisma/open-provider-enrollment-wave-1-2.ts",
+    "db:studio": "prisma studio",
+    "version:check": "node scripts/release/version-check.mjs"
+  },
+  "devDependencies": {
+    "@prisma/client": "^6.0.0",
+    "prisma": "^6.0.0",
+    "turbo": "^2.3.0",
+    "typescript": "^5.8.0"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "tsx": "^4.19.0"
+  }
+}

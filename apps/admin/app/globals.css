@@ -1,0 +1,9596 @@
+/*
+ * ---- Design tokens (ADMIN-DESIGN-001, Modernist) ----
+ *
+ * The values are the design handoff's Modernist system. One light theme only:
+ * the design has no dark theme and neither does this panel.
+ *
+ * Below them, the names this stylesheet used before the redesign are kept as
+ * aliases (`--bg`, `--primary`, `--muted`, …). A screen that has not been
+ * converted yet still reads its old variable and gets the new palette, rather
+ * than being left blue in a red panel or breaking on a missing name.
+ */
+:root {
+  /* Ground, surface, ink */
+  --color-bg: #f3f2f2;
+  --color-surface: #ffffff;
+  --color-text: #201e1d;
+  --color-white: #ffffff;
+
+  /* Accent (red) */
+  --color-accent: #ec3013;
+  --color-accent-100: #fff2ef;
+  --color-accent-200: #ffe0d9;
+  --color-accent-300: #ffc4b8;
+  --color-accent-400: #ff9783;
+  --color-accent-500: #ff563c;
+  --color-accent-600: #dd2b0f;
+  --color-accent-700: #ae1800;
+  --color-accent-800: #7c1405;
+  --color-accent-900: #4d170e;
+
+  --color-accent-2: #e15b47;
+  --color-accent-2-100: #fff2ef;
+  --color-accent-2-300: #ffc4b9;
+  --color-accent-2-800: #71261b;
+
+  /* Neutral ramp */
+  --color-neutral-100: #f8f4f4;
+  --color-neutral-200: #eae7e7;
+  --color-neutral-300: #d7d3d3;
+  --color-neutral-400: #bab6b6;
+  --color-neutral-500: #9b9797;
+  --color-neutral-600: #7d7979;
+  --color-neutral-700: #605d5d;
+  --color-neutral-800: #444141;
+  --color-neutral-900: #2d2b2b;
+
+  /* Status: text on its own tint */
+  --color-success: #0f6b45;
+  --color-success-bg: #e3f0e8;
+  --color-success-border: #b7d7c4;
+  --color-warning: #8a5a00;
+  --color-warning-bg: #fbf0d8;
+  --color-warning-border: #ecd59e;
+  --color-danger: #ae1800;
+  --color-danger-bg: #ffe0d9;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgba(45, 43, 43, 0.14);
+  --shadow-md: 0 3px 10px rgba(45, 43, 43, 0.16);
+  --shadow-lg: 0 12px 32px rgba(45, 43, 43, 0.22);
+
+  /* Corners: none. Pills (999px) and circles (50%) keep their shape. */
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+
+  /* Focus: one visible ring everywhere */
+  --focus-ring: 2px solid var(--color-accent);
+  --focus-offset: 2px;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Shell */
+  --sidebar-width: 256px;
+  --sidebar-rail-width: 64px;
+  --topbar-height: 56px;
+
+  /*
+   * Type. The design's face is Archivo. It is not loaded here: the build may
+   * not fetch fonts from the network (next/font/google broke CI once). The
+   * public site now serves Archivo from its own files (apps/web/app/fonts.ts,
+   * CI-FONTS-001); bringing it to the panel is a visible change of its own and
+   * has not been made. Until it is, the stack is the platform's own sans —
+   * deterministic, and with no "Archivo" in it, so a machine that happens to
+   * have the font installed does not render a different panel from one that
+   * does not.
+   */
+  --font-body: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: var(--font-body);
+
+  /* ---- Aliases: the pre-redesign names ---- */
+  --bg: var(--color-bg);
+  --surface: var(--color-surface);
+  --surface-2: var(--color-neutral-100);
+  --surface-soft: var(--color-neutral-100);
+  --muted-bg: var(--color-neutral-100);
+  --text: var(--color-text);
+  --fg: var(--color-text);
+  /* 700, not the design's 600: #7d7979 on white is under 4.5:1 at 11–13px. */
+  --muted: var(--color-neutral-700);
+  --border: var(--color-neutral-300);
+  --primary: var(--color-accent);
+  --primary-dark: var(--color-accent-600);
+  --success: var(--color-success);
+  --warning: var(--color-warning);
+  --error: var(--color-danger);
+  --shadow: var(--shadow-sm);
+}
+/* ---- end of design tokens ---- */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  background: var(--bg);
+}
+
+body {
+  min-height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--color-accent-700);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--color-accent-800);
+  text-decoration: underline;
+}
+
+/*
+ * One focus ring for the whole panel: 2px accent, 2px off the edge. Keyboard
+ * focus only (`:focus-visible`), so a mouse click does not leave a ring behind,
+ * and never removed without this replacing it.
+ */
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+::selection {
+  background: var(--color-accent-200);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0 0 10px;
+  color: var(--text);
+  font-family: var(--font-heading);
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 20px;
+}
+
+p {
+  margin: 0 0 14px;
+}
+
+main {
+  width: min(1500px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 28px 0 64px;
+}
+
+section {
+  margin-top: 24px;
+}
+
+/* ---- App shell ---- */
+
+.admin-shell {
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+/*
+ * The shell's own controls are not the panel's buttons. The global `button`
+ * rule below paints every button as a primary action; these reset it so a menu
+ * heading does not look like a "Kaydet".
+ */
+.admin-sidebar button,
+.admin-topbar-toggle {
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: inherit;
+  padding: 0;
+}
+
+.admin-sidebar button:hover,
+.admin-topbar-toggle:hover {
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.admin-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--sidebar-width);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--color-neutral-300);
+  background: var(--color-surface);
+  transform: translateX(0);
+  transition: transform 0.2s ease, width 0.15s ease;
+}
+
+/*
+ * `flex: 1` rather than `height: 100%`: the drawer's close button sits above
+ * this nav inside the same column, and a child claiming the full height of the
+ * container would push itself past the bottom of the screen by exactly that
+ * button.
+ */
+.admin-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.admin-sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 14px 14px 18px;
+  border-bottom: 1px solid var(--color-neutral-200);
+}
+
+.admin-sidebar-brand {
+  display: inline-flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.admin-sidebar-brand:hover {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.admin-sidebar-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+.admin-sidebar-brand-name {
+  font-family: var(--font-heading);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.admin-sidebar-brand-tag {
+  color: var(--color-neutral-700);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.brand-tile {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  background: var(--color-accent);
+}
+
+.brand-tile-mark {
+  display: block;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.brand-tile-lg {
+  width: 40px;
+  height: 40px;
+}
+
+.brand-tile-lg .brand-tile-mark {
+  width: 24px;
+  height: 24px;
+}
+
+.admin-sidebar .admin-rail-toggle {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  color: var(--color-neutral-600);
+  cursor: pointer;
+}
+
+.admin-sidebar .admin-rail-toggle:hover {
+  background: var(--color-neutral-100);
+  color: var(--text);
+}
+
+.admin-sidebar-groups {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.admin-sidebar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-bottom: 2px;
+}
+
+.admin-sidebar .admin-sidebar-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  color: var(--color-neutral-700);
+  cursor: pointer;
+  text-align: left;
+}
+
+.admin-sidebar .admin-sidebar-group-toggle:hover {
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-800);
+}
+
+.admin-sidebar-group-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.admin-sidebar-chevron {
+  color: var(--color-neutral-600);
+}
+
+.admin-sidebar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* `display: flex` above would otherwise win over the attribute. */
+.admin-sidebar-list[hidden] {
+  display: none;
+}
+
+.admin-sidebar-list.is-home {
+  margin-bottom: 4px;
+}
+
+.admin-sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 37px;
+  color: var(--color-neutral-800);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.admin-sidebar-link.has-icon {
+  padding-left: 10px;
+}
+
+.admin-sidebar-link:hover {
+  background: var(--color-neutral-100);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/*
+ * The row you are on: tinted, darker red text and a 3px red rule on the
+ * inside edge. The rule is an inset shadow, so it adds no width.
+ */
+.admin-sidebar-link.is-active {
+  background: var(--color-accent-100);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+  color: var(--color-accent-700);
+  font-weight: 700;
+}
+
+.admin-sidebar-link:focus-visible,
+.admin-sidebar button:focus-visible {
+  outline-offset: -2px;
+}
+
+.admin-sidebar-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--color-neutral-200);
+}
+
+.admin-sidebar-account-initials {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  background: var(--color-neutral-800);
+  color: var(--color-white);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-sidebar-account-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.admin-sidebar-account-name {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-sidebar-account-role {
+  color: var(--color-neutral-700);
+  font-size: 11px;
+}
+
+/* Only rendered while the drawer is open, so it needs no `display: none` state. */
+.admin-drawer-head,
+.admin-drawer-close {
+  display: none;
+}
+
+.admin-sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  min-height: 0;
+  border: 0;
+  background: rgba(32, 30, 29, 0.45);
+  padding: 0;
+  cursor: pointer;
+}
+
+.admin-sidebar-backdrop:hover {
+  border: 0;
+  background: rgba(32, 30, 29, 0.45);
+}
+
+.admin-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  margin-left: var(--sidebar-width);
+  transition: margin-left 0.15s ease;
+}
+
+.admin-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--color-neutral-300);
+  background: var(--color-surface);
+}
+
+.admin-topbar-inner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  /* 56px including the bar's 1px bottom rule. */
+  height: calc(var(--topbar-height) - 1px);
+  padding: 0 24px;
+}
+
+.admin-topbar-toggle {
+  display: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-neutral-400);
+  background: var(--color-surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.admin-topbar-toggle:hover {
+  background: var(--color-neutral-100);
+}
+
+.admin-topbar-context {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.admin-topbar-eyebrow {
+  flex: 0 0 auto;
+  color: var(--color-neutral-700);
+}
+
+.admin-topbar-sep {
+  color: var(--color-neutral-400);
+}
+
+.admin-topbar-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+/* "Çıkış": white with a 1px ink edge, as the design draws it. */
+.admin-topbar .admin-logout {
+  min-height: 36px;
+  border: 1px solid var(--text);
+  background: var(--color-surface);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.admin-topbar .admin-logout:hover {
+  border-color: var(--text);
+  background: var(--color-neutral-200);
+  color: var(--text);
+}
+
+.admin-content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* RELEASE-BASELINE-001: the build's version, secondary to everything above it. */
+.admin-footer {
+  padding: 12px 16px 16px;
+  color: var(--color-neutral-700);
+  font-size: 11px;
+  text-align: right;
+}
+
+/*
+ * A few screens render their header and cards straight into the shell,
+ * without the <main> every other screen wraps itself in, and so sat flush
+ * against the menu and the window edge. The shell gives them the same column
+ * <main> would have, without touching the screens themselves.
+ */
+.admin-content:not(:has(> main)) {
+  width: min(1500px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 28px 0 64px;
+}
+
+@media (max-width: 760px) {
+  .admin-content:not(:has(> main)) {
+    width: calc(100% - 24px);
+    padding-top: 22px;
+  }
+}
+
+/*
+ * The role screens' tables sat in their cards with nothing to scroll them, so a
+ * phone widened the whole page instead. This keeps the scroll inside the card.
+ */
+.admin-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* ---- System states: 404, route error, /yetkisiz ---- */
+
+.system-state {
+  border: 1px solid var(--color-neutral-300);
+  border-top: 2px solid var(--text);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  padding: 28px 24px;
+}
+
+.system-state .empty-state {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  text-align: left;
+}
+
+.system-state .empty-state-action {
+  justify-content: flex-start;
+  margin-top: 18px;
+}
+
+.system-state-kicker {
+  margin: 0 0 8px;
+  color: var(--color-accent-700);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.system-state-title {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.system-state-body {
+  margin: 0;
+  color: var(--muted);
+}
+
+.system-state-ref {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.system-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+/*
+ * Icon mode (desktop only — AdminShell never sets `is-rail` below 1024px, and
+ * the media query makes sure a stale class could not narrow the drawer).
+ *
+ * Only the group icons are left. The labels are hidden visually but stay in
+ * the accessibility tree, so each icon button keeps its name; the rows
+ * themselves are folded (`hidden`) until a group icon widens the menu again.
+ */
+@media (min-width: 1024px) {
+  .admin-shell.is-rail {
+    --sidebar-width: var(--sidebar-rail-width);
+  }
+
+  .admin-shell.is-rail .admin-sidebar-head {
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 0 10px;
+  }
+
+  .admin-shell.is-rail .admin-sidebar-brand {
+    flex: 0 0 auto;
+  }
+
+  .admin-shell.is-rail .admin-sidebar-brand-text,
+  .admin-shell.is-rail .admin-sidebar-group-title,
+  .admin-shell.is-rail .admin-sidebar-link-label,
+  .admin-shell.is-rail .admin-sidebar-account-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .admin-shell.is-rail .admin-sidebar-chevron {
+    display: none;
+  }
+
+  .admin-shell.is-rail .admin-sidebar-groups {
+    align-items: center;
+    padding: 10px 0 24px;
+  }
+
+  .admin-shell.is-rail .admin-sidebar .admin-sidebar-group-toggle,
+  .admin-shell.is-rail .admin-sidebar-link.has-icon {
+    justify-content: center;
+    width: 44px;
+    height: 40px;
+    padding: 0;
+  }
+
+  .admin-shell.is-rail .admin-sidebar-group.holds-active .admin-sidebar-group-toggle {
+    background: var(--color-accent-100);
+    box-shadow: inset 3px 0 0 var(--color-accent);
+    color: var(--color-accent-700);
+  }
+
+  .admin-shell.is-rail .admin-sidebar-account {
+    justify-content: center;
+    padding: 12px 0;
+  }
+}
+
+.auth-page {
+  width: min(420px, calc(100% - 32px));
+  min-height: 100vh;
+  margin: 0 auto;
+  display: grid;
+  place-items: center;
+  padding: 40px 0 64px;
+}
+
+/* The design's 420px sign-in card: white, 1px neutral edge, square, lifted. */
+.auth-card {
+  width: 100%;
+  border: 1px solid var(--color-neutral-300);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  padding: 32px 30px 26px;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.auth-brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.auth-card .auth-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.auth-subtitle {
+  margin: 2px 0 0;
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+}
+
+.auth-card .form-row > span {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.auth-card .error-message {
+  border: 0;
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-accent-100);
+  color: var(--color-accent-700);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.auth-card .btn-block {
+  justify-content: flex-start;
+}
+
+.auth-meta {
+  margin: 12px 0 0;
+  color: var(--color-neutral-700);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.auth-meta-note {
+  margin-top: 4px;
+  color: var(--color-neutral-700);
+  font-size: 12px;
+}
+
+.auth-footnote {
+  margin: 16px 0 0;
+  color: var(--color-neutral-700);
+  font-size: 12px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(45, 43, 43, 0.04);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+}
+
+th,
+td {
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-700);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+tr:last-child td {
+  border-bottom: 0;
+}
+
+label {
+  display: grid;
+  gap: 7px;
+  color: var(--color-neutral-800);
+  font-weight: 700;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  max-width: 100%;
+  min-height: 42px;
+  /* Faz 4 (WCAG 1.4.11): a field's edge is how it is found — 4.30:1, not 2.01:1. */
+  border: 1px solid var(--color-neutral-600);
+  border-radius: var(--radius-md);
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  padding: 10px 12px;
+  outline: none;
+}
+
+textarea {
+  min-height: 94px;
+  resize: vertical;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--color-accent);
+}
+
+/*
+ * The fields opt out of the browser's default outline above, so they take the
+ * panel's ring back explicitly — a text field is focus-visible on any focus.
+ */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 0;
+}
+
+input[type="checkbox"] {
+  width: auto;
+  min-height: 0;
+}
+
+button,
+.button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  /* Faz 4 (contrast): one step under the accent, as `.btn` below. */
+  border: 1px solid var(--color-accent-600);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-600);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+  padding: 10px 16px;
+  text-decoration: none;
+}
+
+button:hover,
+.button:hover {
+  border-color: var(--color-accent-700);
+  background: var(--color-accent-700);
+  color: #fff;
+  text-decoration: none;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.button-secondary,
+.actions a:not(.button) {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.button-danger {
+  border-color: var(--error);
+  background: var(--error);
+}
+
+.button-full {
+  width: 100%;
+}
+
+.card,
+.summary-card,
+.notice,
+.empty-state {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(45, 43, 43, 0.04);
+  padding: 18px;
+}
+
+.card {
+  margin: 14px 0;
+}
+
+.summary-card {
+  display: block;
+  min-width: 190px;
+  flex: 1;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.summary-card:hover {
+  border-color: var(--color-accent-300);
+  box-shadow: 0 12px 28px rgba(236, 48, 19, 0.08);
+  text-decoration: none;
+}
+
+.metric {
+  display: block;
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: 32px;
+  font-weight: 850;
+  line-height: 1;
+}
+
+.badge {
+  display: inline-flex;
+  margin: 2px 4px 2px 0;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--color-neutral-200);
+  color: var(--color-neutral-800);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 6px 9px;
+}
+
+.badge-good {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.badge-warn {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.badge-bad {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.notice {
+  border-color: var(--color-neutral-300);
+  border-left: 3px solid var(--text);
+  background: var(--color-neutral-100);
+}
+
+.empty-state {
+  color: var(--muted);
+  text-align: center;
+}
+
+.error-message {
+  border: 1px solid var(--color-accent-300);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-100);
+  color: var(--color-danger);
+  padding: 10px 12px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.page-header {
+  margin: 0 0 22px;
+}
+
+.page-title {
+  margin: 0 0 4px;
+  font-size: clamp(24px, 3.4vw, 30px);
+  letter-spacing: -0.01em;
+}
+
+.page-subtitle {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.page-narrow {
+  width: min(760px, 100%);
+  margin-inline: auto;
+}
+
+.breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.breadcrumbs a {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.breadcrumbs a:hover {
+  color: var(--primary-dark);
+}
+
+.form-card {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  display: grid;
+  gap: 22px;
+}
+
+.form-section {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(45, 43, 43, 0.04);
+  padding: 22px 24px;
+  display: grid;
+  gap: 14px;
+}
+
+.form-section > h2 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: -0.005em;
+}
+
+.form-section-subtitle {
+  margin: -4px 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.form-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+}
+
+.form-row {
+  display: grid;
+  gap: 6px;
+}
+
+.form-row > .help-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  align-items: center;
+}
+
+.form-actions .muted {
+  margin-left: auto;
+}
+
+.checkbox-group {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+  font-weight: 600;
+  color: var(--color-neutral-800);
+  cursor: pointer;
+}
+
+.checkbox-row input {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+}
+
+.btn,
+.btn-primary {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  /*
+   * Faz 4 (contrast): white on the brand accent is 4.20:1, under AA for text
+   * this size, so the filled button sits one step darker (4.74:1) and its
+   * hover one more (7.17:1). The accent itself stays the brand's everywhere
+   * it is not behind text.
+   */
+  border: 1px solid var(--color-accent-600);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-600);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+  padding: 10px 16px;
+  text-decoration: none;
+}
+
+.btn:hover,
+.btn-primary:hover {
+  border-color: var(--color-accent-700);
+  background: var(--color-accent-700);
+  color: #fff;
+  text-decoration: none;
+}
+
+.btn-secondary {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.btn-secondary:hover {
+  background: var(--color-neutral-200);
+  color: var(--text);
+}
+
+.btn-danger {
+  border: 1px solid var(--error);
+  background: var(--error);
+  color: #fff;
+}
+
+.btn-danger:hover {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: #fff;
+}
+
+.btn-ghost {
+  border: 1px solid transparent;
+  background: transparent;
+  /* Faz 4 (contrast): accent text is 3.76:1 on the page background. */
+  color: var(--color-accent-700);
+}
+
+.btn-ghost:hover {
+  background: var(--color-accent-100);
+  color: var(--color-accent-800);
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn-sm {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.stat-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  margin-top: 4px;
+}
+
+.stat-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(45, 43, 43, 0.04);
+  padding: 16px 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.stat-card .muted {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stat-card .metric {
+  font-size: 26px;
+}
+
+.table-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(45, 43, 43, 0.04);
+  overflow: hidden;
+}
+
+.table-card .table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.table-card .table-header h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.table-card .table-scroll {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+}
+
+.data-table th,
+.data-table td {
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.data-table th {
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-700);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.data-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.filters-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(45, 43, 43, 0.04);
+  padding: 16px 18px;
+  display: grid;
+  gap: 12px;
+}
+
+.filters-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.list-stack {
+  display: grid;
+  gap: 14px;
+}
+
+.list-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(45, 43, 43, 0.04);
+  padding: 18px 20px;
+  display: grid;
+  gap: 10px;
+}
+
+.list-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.list-card-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.list-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.detail-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+}
+
+.detail-grid > .stack {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+@media (max-width: 880px) {
+  .detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.meta-row {
+  display: grid;
+  gap: 4px 16px;
+  grid-template-columns: 160px 1fr;
+  font-size: 14px;
+}
+
+.meta-row dt {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.meta-row dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.meta-row dd code,
+.meta-row dd a {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (max-width: 560px) {
+  .meta-row {
+    grid-template-columns: 1fr;
+  }
+  .meta-row dt {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+}
+
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.badge-success {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.badge-warning {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.badge-error {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.badge-info {
+  background: var(--color-neutral-200);
+  color: var(--color-neutral-800);
+}
+
+.badge-muted {
+  background: var(--color-neutral-200);
+  color: var(--color-neutral-700);
+}
+
+.notice-warning {
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  padding: 14px 16px;
+}
+
+.notice-error {
+  border: 1px solid var(--color-accent-300);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-100);
+  color: var(--color-danger);
+  padding: 14px 16px;
+}
+
+.notice-success {
+  border: 1px solid var(--color-success-border);
+  border-radius: var(--radius-md);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  padding: 14px 16px;
+}
+
+.notice-info {
+  border: 1px solid var(--color-neutral-300);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-800);
+  padding: 14px 16px;
+}
+
+.divider {
+  height: 1px;
+  background: var(--border);
+  margin: 14px 0;
+}
+
+/*
+ * 1024px rather than 960px, so this panel and the two in the web app agree on
+ * where the sidebar becomes a drawer — a tablet at 768px got the desktop
+ * margin-left here and the drawer there.
+ *
+ * `visibility` is what takes a closed drawer out of the tab order and the
+ * accessibility tree; a transform alone left every nav link reachable by Tab
+ * while it sat off the side of the screen.
+ */
+@media (max-width: 1023.98px) {
+  .admin-sidebar {
+    width: min(280px, 86vw);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s ease;
+    box-shadow: var(--shadow-lg);
+    overscroll-behavior: contain;
+  }
+
+  /*
+   * Opening flips `visibility` at once rather than over the slide: the shell
+   * moves focus to the close button in the same frame, and an element that is
+   * still `hidden` cannot take focus. Closing keeps the 0.2s delay, so the
+   * drawer stays painted while it slides out.
+   */
+  .admin-shell.is-sidebar-open .admin-sidebar {
+    transform: translateX(0);
+    visibility: visible;
+    transition: transform 0.2s ease, visibility 0s;
+  }
+
+  .admin-main {
+    margin-left: 0;
+  }
+
+  .admin-topbar-toggle {
+    display: inline-grid;
+  }
+
+  .admin-topbar-inner {
+    gap: 12px;
+    padding: 0 16px;
+  }
+
+  /* The drawer is already the narrow menu; icon mode is a desktop choice. */
+  .admin-sidebar .admin-rail-toggle {
+    display: none;
+  }
+
+  .admin-drawer-head {
+    display: flex;
+    justify-content: flex-end;
+    padding: 10px 10px 0;
+  }
+
+  .admin-sidebar .admin-drawer-close {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--color-neutral-400);
+    background: var(--color-surface);
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .admin-sidebar .admin-drawer-close:hover {
+    border: 1px solid var(--color-neutral-400);
+    background: var(--color-neutral-200);
+  }
+
+  /* The page behind an open drawer does not scroll. */
+  body.has-drawer-open {
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 760px) {
+  main {
+    width: min(100% - 24px, 1180px);
+    padding-top: 22px;
+  }
+
+  .form-section {
+    padding: 18px 16px;
+  }
+}
+
+/* ---- Primitives ---- */
+
+.breadcrumbs-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.breadcrumbs-sep {
+  color: var(--muted);
+}
+
+.page-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.page-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 720px;
+}
+
+.page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.empty-state-title {
+  margin: 0 0 4px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.empty-state-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.empty-state-action {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.stat-card-link {
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.stat-card-link:hover {
+  border-color: var(--color-accent-300);
+  box-shadow: 0 12px 28px rgba(236, 48, 19, 0.08);
+  text-decoration: none;
+}
+
+.stat-card-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stat-card-hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.section-card {
+  margin-top: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(45, 43, 43, 0.04);
+}
+
+.section-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.section-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.section-card-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.section-card-subtitle {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.section-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-card.is-padded > .section-card-body {
+  padding: 18px 20px;
+}
+
+/* ---- Admin module patterns (Categories P2 revize) ---- */
+
+/* Toolbar */
+
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(45, 43, 43, 0.04);
+  margin: 0 0 14px;
+}
+
+.admin-toolbar-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  /*
+    A flex item refuses to shrink below its content by default, and a `<select>`
+    is as wide as its widest option. Together that let one long option label push
+    the whole document past a 320px screen. `min-width: 0` lets the field shrink
+    and the `max-width` below caps the control itself, so the option truncates
+    instead of the page scrolling sideways.
+  */
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-toolbar-field > label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.admin-toolbar input,
+.admin-toolbar select {
+  min-height: 32px;
+  padding: 5px 9px;
+  font-size: 13px;
+  width: auto;
+  max-width: 100%;
+  border-radius: var(--radius-md);
+}
+
+.admin-toolbar .btn,
+.admin-toolbar .btn-sm,
+.admin-toolbar .btn-primary,
+.admin-toolbar .btn-secondary,
+.admin-toolbar .btn-ghost {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 12.5px;
+  border-radius: var(--radius-md);
+}
+
+.admin-toolbar-search input {
+  width: 220px;
+}
+
+.admin-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.admin-toolbar-summary {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Table tweaks */
+
+.table-card .table-header {
+  padding: 12px 16px;
+}
+
+.table-card .table-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.table-card .table-header h2 {
+  font-size: 14px;
+  margin: 0;
+}
+
+.table-card .table-header-sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Global, low-risk: hover row state for all admin tables */
+.data-table tbody tr:hover {
+  background: var(--color-neutral-100);
+}
+
+/* Utility column classes — only apply where explicitly opted in */
+.data-table .col-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.data-table .col-num {
+  width: 92px;
+}
+
+/* Module layout (two-column) */
+
+.admin-module-layout {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  margin-top: 18px;
+}
+
+.admin-main-column {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.admin-side-column {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  position: sticky;
+  top: 80px;
+}
+
+@media (max-width: 1024px) {
+  .admin-module-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-side-column {
+    position: static;
+  }
+}
+
+/* Meta pills row */
+
+.admin-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -8px 0 14px;
+}
+
+.meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-800);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.meta-pill code {
+  font-size: 11.5px;
+  color: var(--color-neutral-900);
+  background: transparent;
+  padding: 0;
+}
+
+.meta-pill-good {
+  background: var(--color-success-bg);
+  border-color: var(--color-success-border);
+  color: var(--color-success);
+}
+
+.meta-pill-muted {
+  background: var(--color-neutral-200);
+  border-color: var(--color-neutral-300);
+  color: var(--color-neutral-700);
+}
+
+/* Side action panel */
+
+.admin-action-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(45, 43, 43, 0.04);
+  padding: 14px 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.admin-action-panel h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-neutral-800);
+}
+
+.admin-action-panel p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.admin-action-panel .panel-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-action-panel.is-warning {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+}
+
+.admin-action-panel.is-warning h3 {
+  color: var(--color-warning);
+}
+
+/* Compact form */
+
+.compact-form {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+}
+
+.compact-form-wide {
+  max-width: none;
+}
+
+.compact-field-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.compact-field-grid > .field {
+  display: grid;
+  gap: 5px;
+  grid-column: span 12;
+  margin: 0;
+}
+
+.compact-field-grid > .field-6 {
+  grid-column: span 6;
+}
+
+.compact-field-grid > .field-4 {
+  grid-column: span 4;
+}
+
+.compact-field-grid > .field-3 {
+  grid-column: span 3;
+}
+
+.compact-field-grid > .field-8 {
+  grid-column: span 8;
+}
+
+@media (max-width: 640px) {
+  .compact-field-grid > .field-6,
+  .compact-field-grid > .field-4,
+  .compact-field-grid > .field-3,
+  .compact-field-grid > .field-8 {
+    grid-column: span 12;
+  }
+}
+
+.compact-field-grid .field > span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-neutral-700);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.compact-form input,
+.compact-form select,
+.compact-form textarea {
+  min-height: 38px;
+  padding: 8px 10px;
+  font-size: 13.5px;
+  border-radius: var(--radius-md);
+}
+
+.compact-form textarea {
+  min-height: 88px;
+  max-height: 200px;
+}
+
+.compact-form .help-text {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.compact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.compact-actions.is-flush {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 0;
+}
+
+/* Helper / note card */
+
+.helper-card {
+  border: 1px solid var(--color-neutral-300);
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-800);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.helper-card h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-accent-700);
+}
+
+.helper-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-accent-800);
+}
+
+.helper-card ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: var(--color-accent-800);
+  display: grid;
+  gap: 4px;
+}
+
+/* Question manager */
+
+.question-manager {
+  display: grid;
+}
+
+/*
+ * Seven columns that add up to about 860px at their narrowest. That is the
+ * table, not a bug — but it scrolls inside this box rather than dragging the
+ * whole page sideways on a phone.
+ */
+.question-table {
+  display: block;
+  overflow-x: auto;
+}
+
+.question-table-head {
+  display: grid;
+  grid-template-columns: 44px minmax(200px, 2.2fr) minmax(120px, 1.1fr) 76px minmax(140px, 1.4fr) 90px 104px;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 16px;
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-700);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--border);
+}
+
+.question-table-head > span:last-child {
+  text-align: right;
+}
+
+.question-row {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.question-row:last-child {
+  border-bottom: 0;
+}
+
+.question-table-head,
+.question-row > summary {
+  min-width: 860px;
+}
+
+.question-row > summary {
+  display: grid;
+  grid-template-columns: 44px minmax(200px, 2.2fr) minmax(120px, 1.1fr) 76px minmax(140px, 1.4fr) 90px 104px;
+  gap: 10px;
+  align-items: start;
+  padding: 12px 16px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+  min-height: 56px;
+}
+
+.question-row > summary::-webkit-details-marker {
+  display: none;
+}
+
+.question-row > summary:hover {
+  background: var(--color-neutral-100);
+}
+
+.question-row[open] > summary {
+  background: var(--color-accent-100);
+  border-bottom: 1px solid var(--color-accent-300);
+}
+
+.question-row .q-order {
+  color: var(--muted);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.question-row .q-label,
+.question-row .q-type,
+.question-row .q-when {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.question-row .q-label-text {
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* A cell's second line: the key and pills, an option count, the source question. */
+.question-row .q-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  color: var(--color-neutral-700);
+  font-size: 12px;
+}
+
+.question-row .q-sub .meta-pill {
+  margin: 0;
+}
+
+.question-row .q-key code {
+  font-size: 11.5px;
+  background: var(--color-neutral-200);
+  padding: 2px 6px;
+  border-radius: var(--radius-md);
+  color: var(--color-neutral-700);
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.question-row .q-action {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 12px;
+  border: 1px solid var(--text);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.question-row > summary:hover .q-action {
+  background: var(--color-neutral-200);
+}
+
+.question-row[open] .q-action::after {
+  content: "▴";
+  font-size: 10px;
+}
+
+.question-row:not([open]) .q-action::after {
+  content: "▾";
+  font-size: 10px;
+}
+
+/* Edit panel inside a question row */
+
+.question-edit-panel {
+  padding: 16px 18px 18px;
+  background: var(--color-neutral-100);
+  display: grid;
+  gap: 12px;
+}
+
+.question-edit-panel form {
+  margin: 0;
+}
+
+.question-edit-panel .q-options textarea {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  min-height: 96px;
+  max-height: 160px;
+}
+
+.question-edit-panel .panel-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding-top: 10px;
+  border-top: 1px dashed var(--color-neutral-400);
+}
+
+.question-edit-panel .panel-footer .status-form {
+  margin-left: auto;
+}
+
+/* Create-question panel (compact collapsible) */
+
+.question-create-panel {
+  margin: 14px 16px 16px;
+  border: 1px dashed var(--color-neutral-400);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+}
+
+.question-create-panel[open] {
+  background: var(--surface);
+  border-style: solid;
+  border-color: var(--border);
+  box-shadow: 0 1px 2px rgba(45, 43, 43, 0.04);
+}
+
+.question-create-panel > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 10px 14px;
+  font-weight: 700;
+  color: var(--primary-dark);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.question-create-panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.question-create-panel > summary::before {
+  content: "+";
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-200);
+  color: var(--primary-dark);
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.question-create-panel[open] > summary::before {
+  content: "−";
+}
+
+.question-create-panel > summary:hover {
+  color: var(--primary);
+}
+
+.question-create-panel[open] > summary {
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+
+.question-create-panel-body {
+  padding: 14px 16px 16px;
+  display: grid;
+  gap: 12px;
+}
+
+.question-create-panel-body .q-options textarea {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  min-height: 88px;
+  max-height: 160px;
+}
+
+/* Responsive question table */
+
+@media (max-width: 900px) {
+  .question-table-head {
+    display: none;
+  }
+
+  .question-row > summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "label status"
+      "meta action";
+    row-gap: 6px;
+    /* Two columns here, not seven: the 720px floor is the desktop table's.
+       Kept, it widened the page in WebKit despite the scroll box (Faz 3F). */
+    min-width: 0;
+    min-height: 0;
+    padding: 12px 14px;
+  }
+
+  .question-row .q-order,
+  .question-row .q-type,
+  .question-row .q-required {
+    display: none;
+  }
+
+  .question-row .q-label {
+    grid-area: label;
+  }
+
+  .question-row .q-when {
+    grid-area: meta;
+  }
+
+  .question-row .q-status {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  .question-row .q-action {
+    grid-area: action;
+    justify-self: end;
+  }
+}
+
+/* ---- Admin Requests module ---- */
+
+/* Cell helpers (shared across list + detail) */
+
+.cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cell-muted {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.cell-link {
+  color: var(--primary-dark);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.cell-link:hover {
+  text-decoration: underline;
+}
+
+.cell-link.cell-muted {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* List page tighter cell padding */
+
+.requests-page .data-table th,
+.requests-page .data-table td {
+  padding: 10px 14px;
+  font-size: 13px;
+  vertical-align: top;
+}
+
+.requests-page .data-table tbody tr {
+  min-height: 56px;
+}
+
+/* Quality cell + bar */
+
+.quality-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 132px;
+}
+
+.request-quality-bar {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-neutral-200);
+  overflow: hidden;
+}
+
+.request-quality-bar-sm {
+  height: 5px;
+}
+
+.request-quality-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.request-quality-bar-fill-high {
+  background: var(--color-success);
+}
+
+.request-quality-bar-fill-medium {
+  background: var(--color-warning);
+}
+
+.request-quality-bar-fill-low {
+  background: var(--color-danger);
+}
+
+/* Header meta line */
+
+.request-header-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Detail layout */
+
+.request-detail-layout {
+  margin-top: 14px;
+}
+
+.request-main-column {
+  gap: 16px;
+}
+
+.request-side-column {
+  gap: 14px;
+}
+
+/* New balanced detail layout */
+
+.request-detail-top-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 16px 0 18px;
+  align-items: stretch;
+}
+
+.request-detail-top-grid > .admin-action-panel {
+  margin: 0;
+}
+
+@media (max-width: 1100px) {
+  .request-detail-top-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .request-detail-top-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.request-detail-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.request-detail-card-grid > .section-card {
+  margin-top: 0;
+}
+
+.request-detail-card-grid > .section-card.card-wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .request-detail-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Panel head pattern (shared in top grid cards) */
+
+.admin-action-panel .panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-action-panel .panel-head h3 {
+  margin: 0;
+}
+
+/* Info grid (definition list, n columns) */
+
+.info-grid {
+  display: grid;
+  gap: 12px 16px;
+  margin: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.info-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.info-grid dt {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 0;
+}
+
+.info-grid dd {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.info-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.info-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.info-grid .info-grid-full {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .info-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .info-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .info-grid,
+  .info-grid-3,
+  .info-grid-4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Info list (single column dl for small cards) */
+
+.info-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.info-list > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.info-list dt {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 0;
+}
+
+.info-list dd {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text);
+  word-break: break-word;
+}
+
+/* Quality mini card */
+
+.quality-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quality-mini-score {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.quality-mini-score strong {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.quality-mini-score span {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.request-meta-panel .request-quickfacts {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+/* Summary grid (dl with two-column layout) */
+
+.request-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+  margin: 0;
+}
+
+.request-summary-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.request-summary-grid .request-summary-full {
+  grid-column: 1 / -1;
+}
+
+.request-summary-grid dt {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 0;
+}
+
+.request-summary-grid dd {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.request-description {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 640px) {
+  .request-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Quality breakdown grid */
+
+.quality-summary {
+  display: grid;
+  gap: 14px;
+}
+
+.quality-summary-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quality-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.quality-breakdown-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quality-breakdown-item.is-passed {
+  background: var(--color-success-bg);
+  border-color: var(--color-success-border);
+}
+
+.quality-breakdown-item.is-missing {
+  background: var(--color-accent-100);
+  border-color: var(--color-accent-300);
+}
+
+.quality-breakdown-item.is-na {
+  background: var(--surface);
+  border-style: dashed;
+}
+
+.quality-breakdown-item-detail {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.quality-breakdown-item-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quality-breakdown-item-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  min-width: 0;
+}
+
+.quality-breakdown-item-score {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dynamic answer cards */
+
+.answer-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 10px;
+}
+
+.answer-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.answer-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.answer-card-label {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.answer-card-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.answer-card-meta code {
+  background: var(--color-neutral-200);
+  padding: 1px 6px;
+  border-radius: var(--radius-md);
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--color-neutral-700);
+}
+
+.answer-card-value {
+  font-size: 13px;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Offer mini list */
+
+.offer-mini-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.offer-mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.offer-mini-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.offer-mini-title {
+  font-weight: 700;
+  color: var(--primary-dark);
+  text-decoration: none;
+  font-size: 13.5px;
+}
+
+.offer-mini-title:hover {
+  text-decoration: underline;
+}
+
+.offer-mini-meta {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.offer-mini-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.offer-mini-more {
+  text-align: center;
+  font-size: 12.5px;
+}
+
+.offer-mini-more a {
+  color: var(--primary-dark);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.offer-mini-more a:hover {
+  text-decoration: underline;
+}
+
+/* Status action panel */
+
+.status-action-panel h3 {
+  margin: 0;
+}
+
+.status-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.status-quick-form {
+  margin: 0;
+}
+
+.status-action-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.status-action-btn.is-current,
+.status-action-btn[disabled],
+.status-action-btn[aria-disabled='true'] {
+  background: var(--color-neutral-200);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.status-action-btn.is-current:hover {
+  background: var(--color-neutral-200);
+}
+
+.status-current-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-neutral-200);
+  color: var(--color-neutral-700);
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.status-reject-block > summary .status-current-tag {
+  margin-left: 8px;
+}
+
+.status-reject-block {
+  margin-top: 6px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.status-reject-block > summary {
+  list-style: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--color-danger);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-reject-block > summary::-webkit-details-marker {
+  display: none;
+}
+
+.status-reject-block > summary::before {
+  content: "▸";
+  font-size: 10px;
+}
+
+.status-reject-block[open] > summary::before {
+  content: "▾";
+}
+
+.status-reject-form {
+  margin: 10px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.status-reject-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.status-reject-field > span {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.status-reject-field textarea {
+  min-height: 64px;
+  max-height: 160px;
+  padding: 8px 10px;
+  font-size: 13px;
+  border-radius: var(--radius-md);
+}
+
+/* Side rail offers panel */
+
+.request-offers-panel {
+  gap: 10px;
+}
+
+.request-offers-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.request-offers-head h3 {
+  margin: 0;
+}
+
+.request-offers-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.request-offers-empty {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.request-offers-actions {
+  margin-top: 4px;
+}
+
+.request-offers-panel .offer-mini-row {
+  padding: 8px 10px;
+}
+
+.request-offers-panel .offer-mini-title {
+  font-size: 13px;
+}
+
+.request-offers-panel .offer-mini-meta {
+  font-size: 11px;
+}
+
+.request-offers-panel .offer-mini-side {
+  font-size: 12.5px;
+  gap: 6px;
+}
+
+/* Quick facts dl on side rail */
+
+.request-quickfacts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.request-quickfacts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.request-quickfacts dt {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 0;
+}
+
+.request-quickfacts dd {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text);
+  font-weight: 600;
+  text-align: right;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.request-quickfacts dd code {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--color-neutral-900);
+  background: var(--color-neutral-200);
+  padding: 1px 6px;
+  border-radius: var(--radius-md);
+}
+
+/* Provider detail balanced layout */
+
+.provider-detail-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+  margin-top: 18px;
+}
+
+.provider-detail-card-grid > .section-card {
+  margin-top: 0;
+}
+
+.provider-detail-card-grid > .section-card.card-wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .provider-detail-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .provider-detail-card-grid > .section-card.card-wide {
+    grid-column: auto;
+  }
+}
+
+/* Credit operations (provider credit admin page) */
+
+.credit-ops-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  align-items: start;
+  margin-top: 18px;
+}
+
+.credit-ops-grid > .section-card {
+  margin-top: 0;
+}
+
+.credit-ops-side {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+@media (max-width: 960px) {
+  .credit-ops-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.credit-ops-history .section-card-body {
+  padding: 0;
+}
+
+.credit-ops-audit-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.credit-ops-audit-list li {
+  padding-left: 2px;
+}
+
+/* Credit operation form (unified) */
+
+.credit-operation-form {
+  display: grid;
+  gap: 14px;
+}
+
+.credit-operation-tabs {
+  display: inline-flex;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 4px;
+  background: var(--color-neutral-100);
+  gap: 4px;
+}
+
+.credit-operation-tab {
+  flex: 1;
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 8px 12px;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.credit-operation-tab:hover {
+  color: var(--text);
+}
+
+.credit-operation-tab.is-active {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: 0 1px 2px rgba(45, 43, 43, 0.04);
+}
+
+.credit-operation-tab.is-active.is-grant {
+  color: var(--color-success);
+}
+
+.credit-operation-tab.is-active.is-deduct {
+  color: var(--color-danger);
+}
+
+.credit-operation-form textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+
+.balance-preview {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+  padding: 12px 14px;
+  display: grid;
+  gap: 6px;
+}
+
+.balance-preview-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.balance-preview-row.is-total {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+  margin-top: 2px;
+  font-size: 14px;
+}
+
+.balance-preview-label {
+  color: var(--muted);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.balance-preview-value {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.balance-preview-value.is-negative {
+  color: var(--error);
+}
+
+.balance-preview-delta {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.balance-preview-delta.is-grant {
+  color: var(--color-success);
+}
+
+.balance-preview-delta.is-deduct {
+  color: var(--color-danger);
+}
+
+.balance-preview-delta.is-empty {
+  color: var(--muted);
+}
+
+.balance-preview-warning {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-100);
+  color: var(--color-danger);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.audit-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Transactions panel */
+
+.transaction-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--color-neutral-100);
+}
+
+.transaction-toolbar-filters {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.transaction-filter-chip {
+  appearance: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.transaction-filter-chip:hover {
+  color: var(--text);
+  border-color: var(--color-neutral-400);
+}
+
+.transaction-filter-chip.is-active {
+  background: var(--color-accent-100);
+  border-color: var(--color-accent-300);
+  color: var(--color-accent-700);
+}
+
+.transaction-filter-chip-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-neutral-200);
+  color: var(--color-neutral-700);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.transaction-filter-chip.is-active .transaction-filter-chip-count {
+  background: var(--color-accent-200);
+  color: var(--color-accent-700);
+}
+
+.transaction-toolbar-search input {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  min-width: 220px;
+}
+
+.transaction-table th,
+.transaction-table td {
+  padding: 11px 14px;
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.transaction-table .col-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  width: auto;
+}
+
+.transaction-amount {
+  display: inline-block;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.transaction-amount.is-positive {
+  color: var(--color-success);
+}
+
+.transaction-amount.is-negative {
+  color: var(--color-danger);
+}
+
+.transaction-type-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  background: var(--color-neutral-200);
+  color: var(--color-neutral-800);
+}
+
+.transaction-type-badge.tone-grant {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.transaction-type-badge.tone-deduct {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.transaction-type-badge.tone-package {
+  background: var(--color-accent-2-100);
+  color: var(--color-accent-2-800);
+}
+
+.transaction-type-badge.tone-spend {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.transaction-type-badge.tone-refund {
+  background: var(--color-neutral-200);
+  color: var(--color-neutral-800);
+}
+
+.transaction-type-badge.tone-adjustment {
+  background: var(--color-neutral-200);
+  color: var(--color-neutral-800);
+}
+
+.transaction-reference-id {
+  font-size: 11px;
+  background: var(--color-neutral-200);
+  padding: 1px 6px;
+  border-radius: var(--radius-md);
+}
+
+.transactions-panel .empty-state {
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  padding: 28px 18px;
+}
+
+/* ----- Brand assets ----- */
+.admin-brand-logo {
+  display: block;
+  height: 50px;
+  width: auto;
+}
+
+.auth-card .admin-brand-logo {
+  height: 70px;
+  margin: 0 auto 16px;
+}
+
+/* ----- Category visual management ----- */
+.cat-visual-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cat-visual-preview-label {
+  font-size: 12px;
+  color: var(--muted, var(--color-neutral-700));
+}
+
+.cat-visual-preview-card {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border, var(--color-neutral-300));
+  background: var(--color-neutral-100);
+}
+
+.cat-visual-preview-cover {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border, var(--color-neutral-300));
+  background: var(--color-neutral-100);
+}
+
+.cat-list-thumb-cell {
+  width: 56px;
+}
+
+.cat-list-thumb {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border, var(--color-neutral-300));
+  background: var(--color-neutral-100);
+  display: block;
+}
+
+.cat-list-thumb-placeholder {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border, var(--color-neutral-300));
+  background: var(--color-neutral-100);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  color: var(--muted, var(--color-neutral-700));
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cat-uploader {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cat-uploader-head {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text, var(--color-text));
+}
+
+.cat-uploader-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cat-uploader-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-danger);
+  background: var(--color-accent-100);
+  border: 1px solid var(--color-accent-300);
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+}
+
+/* ----- Offer detail timeline ----- */
+.offer-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0 0;
+  display: grid;
+  gap: 14px;
+}
+
+.offer-timeline-item {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 12px;
+  align-items: flex-start;
+  position: relative;
+}
+
+.offer-timeline-item:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 18px;
+  bottom: -14px;
+  width: 2px;
+  background: var(--color-neutral-200);
+}
+
+.offer-timeline-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--color-neutral-400);
+  margin-top: 4px;
+  position: relative;
+  z-index: 1;
+}
+
+.offer-timeline-item.is-done .offer-timeline-dot {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.offer-timeline-item.is-emphasis.is-done .offer-timeline-dot {
+  background: var(--color-success);
+  border-color: var(--color-success);
+}
+
+.offer-timeline-item.is-pending .offer-timeline-time {
+  color: var(--color-neutral-700);
+}
+
+.offer-timeline-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.offer-timeline-label {
+  font-size: 13px;
+  color: var(--color-neutral-900);
+  font-weight: 500;
+}
+
+.offer-timeline-item.is-pending .offer-timeline-label {
+  color: var(--color-neutral-700);
+  font-weight: 400;
+}
+
+.offer-timeline-time {
+  font-size: 12px;
+  color: var(--color-neutral-700);
+}
+
+/* ----- Finance analytics ----- */
+.finance-trend-section {
+  overflow: hidden;
+}
+
+.finance-trend-section > .section-card-body {
+  padding: 0;
+}
+
+.finance-trend-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px 22px;
+  min-width: 0;
+}
+
+.finance-trend-panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.finance-trend-panel-headline {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.finance-trend-panel-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+
+.finance-trend-panel-subtitle {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.finance-trend-panel-total {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.finance-trend-panel-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 200px;
+  color: var(--muted);
+  font-size: 13px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+}
+
+.finance-trend-panel-footer {
+  display: block;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin-top: 4px;
+}
+
+.finance-trend-insights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.finance-trend-chart {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.finance-trend-chart-canvas {
+  position: relative;
+  width: 100%;
+  height: 220px;
+}
+
+.finance-trend-chart-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.finance-trend-chart-peak {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+
+.finance-trend-chart-peak-dot {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2.5px solid var(--color-success);
+  box-shadow: 0 1px 3px rgba(45, 43, 43, 0.18);
+}
+
+.finance-trend-chart-axis {
+  position: relative;
+  height: 18px;
+  margin-top: 6px;
+}
+
+.finance-trend-chart-axis-label {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.finance-two-col {
+  display: grid;
+  /* min() so the 320px track never becomes wider than the viewport it is in. */
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 16px;
+}
+
+.finance-two-col > .section-card {
+  margin: 0;
+}
+
+.finance-mini-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.finance-mini-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.finance-mini-stat-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.finance-mini-stat-value {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.finance-mini-stat-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.finance-mini-sparkline {
+  width: 100%;
+  height: 64px;
+  display: block;
+}
+
+.finance-mini-sparkline-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+}
+
+.finance-mini-sparkline-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.finance-mini-sparkline-row-label {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.finance-progress-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.finance-progress-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.finance-progress-metric-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.finance-progress-metric-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.finance-progress-metric-value {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+
+.finance-progress-metric-track {
+  width: 100%;
+  height: 8px;
+  background: var(--color-neutral-200);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.finance-progress-metric-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease-in-out;
+}
+
+.finance-progress-metric.is-primary .finance-progress-metric-fill {
+  background: linear-gradient(90deg, var(--color-accent), var(--color-accent));
+}
+
+.finance-progress-metric.is-success .finance-progress-metric-fill {
+  background: linear-gradient(90deg, var(--color-success), var(--color-success));
+}
+
+.finance-progress-metric.is-warning .finance-progress-metric-fill {
+  background: linear-gradient(90deg, var(--color-warning), var(--color-warning));
+}
+
+.finance-progress-metric.is-neutral .finance-progress-metric-fill {
+  background: var(--color-neutral-400);
+}
+
+.finance-progress-metric-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.finance-insight-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  position: relative;
+}
+
+.finance-insight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  border-radius: var(--radius-md);
+  background: transparent;
+}
+
+.finance-insight-card.is-success::before {
+  background: var(--color-success);
+}
+
+.finance-insight-card.is-warning::before {
+  background: var(--color-warning);
+}
+
+.finance-insight-card.is-danger::before {
+  background: var(--color-danger);
+}
+
+.finance-insight-card-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.finance-insight-card-value {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  word-break: break-word;
+}
+
+.finance-insight-card.is-success .finance-insight-card-value {
+  color: var(--color-success);
+}
+
+.finance-insight-card.is-warning .finance-insight-card-value {
+  color: var(--color-warning);
+}
+
+.finance-insight-card.is-danger .finance-insight-card-value {
+  color: var(--color-danger);
+}
+
+.finance-insight-card-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.finance-manual-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 12px;
+}
+
+/* ----- Pinned filter rozetleri ----- */
+.admin-filter-pins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-filter-pins .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-filter-pins .cell-link {
+  font-weight: 600;
+  padding: 0 2px;
+}
+
+/* Phone verification note in the request status panel. */
+.status-verification-note {
+  margin-top: 8px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
+/* A refused status transition, explained in place instead of as an error page. */
+.status-action-error {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--warn, var(--color-warning));
+  border-radius: var(--radius-md);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+/*
+ * Password criteria, shown live under a new-password field. An unmet criterion
+ * stays neutral rather than reading as an error: a half-typed password is not a
+ * mistake. The state word is for screen readers, so the tick and the colour are
+ * not the only thing carrying the meaning.
+ */
+.password-criteria {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.password-criterion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.password-criterion.is-met {
+  color: var(--success);
+}
+
+.password-criterion-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  font-size: 11px;
+  line-height: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.password-criterion.is-met .password-criterion-mark {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.password-criterion-state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Session policy: the "Beni hatırla" control, the notice on a timed-out sign-in,
+   and the idle warning. Built on the panel's existing card and button
+   vocabulary rather than a second visual language for three elements.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/*
+ * One line: the box and its label, nothing else. It used to carry a second line
+ * of explanation, which is why this centred on the first line rather than on
+ * the row.
+ */
+.admin-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.admin-remember input {
+  flex: none;
+}
+
+.admin-session-notice {
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  background: var(--surface-2, var(--color-neutral-200));
+  border-left: 3px solid var(--fg, var(--color-neutral-900));
+}
+
+.session-warning {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 45%);
+}
+
+.session-warning-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+  background: var(--bg, #fff);
+  border: 1px solid var(--border, var(--color-neutral-300));
+  box-shadow: 0 18px 48px rgb(0 0 0 / 22%);
+}
+
+.session-warning-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+.session-warning-body {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.session-warning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---- Category release readiness ---- */
+
+/*
+ * The checklist that stands between a draft service and the catalogue. It sits
+ * above the category tree rather than inside it: the tree is filtered by the
+ * toolbar, and a draft that still needs work must not disappear because
+ * somebody looked at the live categories.
+ */
+
+.category-release-card > .section-card-body > .table-scroll {
+  overflow-x: auto;
+}
+
+.release-blocker-list {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.release-checklist {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.release-checklist > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.release-checklist dt {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.release-checklist dd {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.release-blocker-reasons {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .release-checklist {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/*
+ * The provider's service list, as an operator manages it.
+ *
+ * A row rather than a badge because each binding now carries a verdict — which
+ * category, what state it is in, whether it moves the release counter — and a
+ * remove button that has to be reachable without hovering the right badge.
+ */
+
+.provider-category-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.provider-category-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.provider-category-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13.5px;
+}
+
+/*
+ * The one field in the admin app that shows a credential.
+ *
+ * Read-only and full width because the value is a long URL that has to be
+ * copied exactly: an operator who cannot see all of it, or who has to scroll a
+ * truncated line, is an operator who pastes half a link into a message. It is
+ * an input rather than a paragraph so selecting it works with the keyboard on
+ * every browser — which is the fallback whenever the clipboard API is
+ * unavailable, as it is on any non-secure origin.
+ */
+.provider-invite-url {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2, var(--surface));
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-x: auto;
+  text-overflow: ellipsis;
+}
+
+/* ----- Support ticket timeline ----- */
+
+/*
+ * Messages and status changes in one list, ordered as they happened.
+ *
+ * The two kinds are drawn differently on purpose: a message is a card with an
+ * author, a status change is a quiet centred line with none. What the platform
+ * recorded must never be able to read as something a person said.
+ */
+.support-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.support-timeline-message {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  /* min-width: 0 so a long unbroken word cannot widen the card past the panel
+     it sits in — the admin shell is a drawer layout on a phone. */
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--bg);
+  border-left: 3px solid var(--border);
+}
+
+.support-timeline-message.is-admin {
+  background: var(--surface);
+  border-left-color: var(--primary);
+}
+
+.support-timeline-author {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.support-timeline-body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  /* Newlines the author typed are kept; long unbroken input still wraps rather
+     than widening the column. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.support-timeline-message time,
+.support-timeline-event time {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.support-timeline-event {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px dashed var(--border);
+  border-bottom: 1px dashed var(--border);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The support queue's table scrolls inside its own box.
+ *
+ * `.table-scroll` gets its `overflow-x` from `.table-card`, and this table sits
+ * in a `.section-card` instead — so on a 320px phone the six columns would
+ * widen the document rather than scroll. Scoped to this screen rather than
+ * broadened to every `.section-card` table, because changing where the other
+ * admin lists overflow is a separate decision from shipping this one.
+ */
+.support-table-scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+/* ---- Vitrin (showcase) ---- */
+
+/*
+ * The same workaround the support queue needs, for the same reason:
+ * `.table-scroll` only gets its `overflow-x` inside a `.table-card`, and these
+ * tables live in a `.section-card`. Without it the columns widen the document
+ * itself on a 320px phone instead of scrolling inside their own box.
+ *
+ * A scoped class rather than a general `.section-card .table-scroll` rule,
+ * deliberately: several existing screens put a table-scroll in a section-card
+ * and generalising the rule would change their layout as a side effect of a
+ * feature that has nothing to do with them.
+ */
+.showcase-table-scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+/*
+ * A version's scope and area lists. Plain lists that must not push the card
+ * wider than the viewport when a provider writes a long line.
+ */
+.showcase-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.showcase-compare {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4, 16px);
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .showcase-compare {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* ---- Operations settings: the scheduled jobs panel ---- */
+
+/*
+ * Both audit tables on this screen scroll inside their own box.
+ *
+ * `.table-scroll` gets its `overflow-x` from `.table-card`, and these tables sit
+ * in a `.section-card` instead — so on a 320px phone five columns would widen
+ * the document rather than scroll. Scoped to this screen, like the support
+ * queue's own rule, because changing where the other admin lists overflow is a
+ * separate decision.
+ */
+.operations-settings-page .table-scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+/*
+ * …and the column they sit in can actually be that narrow.
+ *
+ * `.admin-main-column` is a grid with no declared columns, so its single
+ * implicit track is `auto` — sized to the widest child's min-content, which a
+ * five-column table happily makes 470px wide. `min-width: 0` on the container
+ * lets the *container* shrink and does nothing for the track, so at 320px the
+ * cards overflowed their own column and dragged the document with them, scroll
+ * container and all. Naming the track `minmax(0, 1fr)` lets it shrink to the
+ * column, and the rule above then does its job. Scoped to this screen for the
+ * same reason as the rule above.
+ */
+.operations-settings-page .admin-main-column,
+.operations-settings-page .admin-side-column {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.scheduler-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.scheduler-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+/*
+ * The name and the switch sit side by side when there is room and stack when
+ * there is not. `wrap` rather than a media query because what decides it is the
+ * width of this card, which the side column changes independently of the
+ * viewport.
+ */
+.scheduler-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.scheduler-item-text {
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.scheduler-item-name {
+  margin: 0 0 4px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.scheduler-item-impact {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.scheduler-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.scheduler-item-meta .meta-pill {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.scheduler-item-warning {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-warning-border);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* The campaign engine's confirm-then-submit form (CMP-004 S4). */
+.campaign-engine-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px dashed var(--border, var(--color-neutral-400));
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+
+.campaign-engine-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.campaign-engine-confirm input { margin-top: 3px; flex: 0 0 auto; }
+
+.campaign-engine-form .btn { align-self: flex-start; }
+
+.scheduler-toggle-form {
+  flex: 0 0 auto;
+}
+
+/*
+ * The switch: a real button with `role="switch"`, so it submits without
+ * JavaScript and announces its own state. The track is decorative — the label
+ * beside it carries the same answer in words, which is what keeps it readable
+ * when colour is not available.
+ */
+.scheduler-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.scheduler-switch:hover:not(:disabled) {
+  border-color: var(--color-neutral-400);
+  background: var(--color-neutral-100);
+}
+
+.scheduler-switch:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.scheduler-switch:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.scheduler-switch-track {
+  display: inline-flex;
+  align-items: center;
+  width: 34px;
+  height: 18px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--color-neutral-300);
+  transition: background 0.15s ease;
+}
+
+.scheduler-switch-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(45, 43, 43, 0.25);
+  transition: transform 0.15s ease;
+}
+
+.scheduler-switch.is-on {
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.scheduler-switch.is-on .scheduler-switch-track {
+  background: var(--success);
+}
+
+.scheduler-switch.is-on .scheduler-switch-thumb {
+  transform: translateX(16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scheduler-switch,
+  .scheduler-switch-track,
+  .scheduler-switch-thumb {
+    transition: none;
+  }
+}
+
+/*
+ * A field that has to span the whole form grid — a textarea, a checkbox row, an
+ * action bar. `1 / -1` rather than a column count, so it stays correct however
+ * many tracks `auto-fit` produced at this width.
+ */
+.form-grid-wide {
+  grid-column: 1 / -1;
+}
+
+/*
+ * A list inside a definition value — the shelves a placement publishes into,
+ * the areas a version claims. Unbulleted and unindented, because it is data in
+ * a cell rather than prose, and it wraps: an area label is whatever the location
+ * table calls a place.
+ */
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * Request reports: the queue, the "Bildirimler" card on the request detail,
+ * and the auto-publish card on operations settings.
+ */
+
+.admin-hint {
+  margin: 0 0 4px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  max-width: 34ch;
+}
+
+.report-queue-tabs {
+  margin: -6px 0 14px;
+}
+
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.report-queue-excerpt {
+  display: block;
+  max-width: 32ch;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.report-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.report-item {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.report-item.is-resolved {
+  background: var(--color-neutral-100);
+}
+
+.report-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.report-item-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.report-item-resolution {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.report-item-resolution-note {
+  flex-basis: 100%;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.report-decisions {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.report-decisions-intro {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.report-decision-form {
+  margin: 0;
+  max-width: 560px;
+}
+
+.report-decision-form button[type='submit'] {
+  align-self: flex-start;
+}
+
+.report-decision-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.report-remove-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.report-remove-fieldset > legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.report-remove-fieldset:disabled {
+  opacity: 0.6;
+}
+
+.status-reject-field select {
+  padding: 8px 10px;
+  font-size: 13px;
+  border-radius: var(--radius-md);
+  max-width: 100%;
+}
+
+.status-reject-note {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.operations-subheading {
+  margin: 16px 0 8px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+/*
+ * The customer list scrolls inside its own box.
+ *
+ * The same workaround the support queue and the vitrin screens carry:
+ * `.table-scroll` only gets its `overflow-x` inside a `.table-card`, and this
+ * table sits in a `.section-card` — so on a 320px phone its twelve columns
+ * widened the document rather than scrolling. Scoped to this screen, like
+ * the others, because where the remaining admin lists overflow is a separate
+ * decision.
+ */
+.customers-page .table-scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+/*
+ * …and its toolbar's fields may shrink on a phone.
+ *
+ * A field is label + control side by side, and a `<input type="date">` is as
+ * wide as the engine draws it — wider on Linux Chromium and WebKit than on a
+ * Mac, which is where the 2–8px the document grew past a 320px screen in CI
+ * came from. The field may wrap its control under its label, and the control
+ * may shrink below its drawn width; `min-width: 0` is what lets a flex item
+ * do that at all. Scoped to this screen for the same reason as the rule above.
+ */
+.customers-page .admin-toolbar-field {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+}
+
+.customers-page .admin-toolbar input,
+.customers-page .admin-toolbar select {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.customers-page .admin-toolbar-search input {
+  width: auto;
+  flex-basis: 220px;
+}
+
+/*
+ * The proof line under a customer's phone and e-mail: the pill and, when
+ * there is one, its moment — on one line while there is room, folded under
+ * the pill on a phone. Nothing here is red: an unproven channel is a fact,
+ * not a fault.
+ */
+.customer-verification-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.customer-verification-at {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ───────────────────────── Campaign drafts (CMP-002 S1) ───────────────────────── */
+
+.campaign-form {
+  max-width: none;
+}
+
+.campaign-engine-notice {
+  margin: 0;
+}
+
+.campaign-fieldset {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+
+.campaign-fieldset > legend {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--color-neutral-800);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.campaign-fieldset .field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.campaign-fieldset .field > span:first-child {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-neutral-700);
+}
+
+.campaign-revise-heading {
+  margin: 0;
+  color: var(--color-neutral-700);
+  font-size: 13.5px;
+}
+
+.campaign-radio-list {
+  display: grid;
+  gap: 8px;
+}
+
+.campaign-radio {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+  cursor: pointer;
+}
+
+.campaign-radio.is-selected {
+  border-color: var(--color-accent);
+  background: var(--color-accent-100);
+}
+
+.campaign-radio input {
+  width: auto;
+  min-height: 0;
+  margin: 4px 0 0;
+  flex: 0 0 auto;
+}
+
+.campaign-radio span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.campaign-radio small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* CAMPAIGN-CREDIT-POLICY-001: the two independent credit-policy axes. */
+.campaign-policy-axis {
+  display: grid;
+  gap: 8px;
+}
+
+.campaign-policy-axis + .campaign-policy-axis {
+  margin-top: 12px;
+}
+
+.campaign-policy-axis-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-neutral-700);
+}
+
+.campaign-empty-rows {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.campaign-condition-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.campaign-condition {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+}
+
+.campaign-condition-head {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 180px) auto;
+  align-items: end;
+}
+
+.campaign-condition-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-bottom: 6px;
+  border-radius: 999px;
+  background: var(--color-neutral-200);
+  color: var(--color-neutral-800);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.campaign-condition-type,
+.campaign-condition-group {
+  min-width: 0;
+}
+
+.campaign-condition-type select,
+.campaign-condition-group select {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .campaign-condition-head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .campaign-condition-group,
+  .campaign-condition-head > .btn {
+    grid-column: 2;
+  }
+}
+
+.campaign-condition-args {
+  padding-top: 4px;
+}
+
+.campaign-field-errors {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-danger);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/*
+ * Text-like inputs take the column they are given and no more; radios and
+ * checkboxes keep their own size.
+ */
+.campaign-form input:not([type='radio']):not([type='checkbox']),
+.campaign-form select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/*
+ * WebKit renders a `<select>`'s menu text at the widest option's width
+ * ("Paket slug’ı şunlardan biri") inside a box that is already `width: 100%`,
+ * and that inner overflow — invisible, and not an element the page can
+ * query — counts towards the document's scrollable width. On a 320px phone
+ * (Linux WebKit in CI; 260px on macOS WebKit) it made the page 9px wider
+ * than the viewport with nothing visibly past the edge. Clipping at the
+ * select keeps the page the width it was given; the ellipsis is what the
+ * clipped text shows. The datetime-local rule below guards the same class
+ * of widget the same way. Each nested grid level is also told its minimum
+ * is zero, so the row shrinks with its column in every engine.
+ */
+.campaign-form select,
+.campaign-form input[type='datetime-local'] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.campaign-condition-list,
+.campaign-condition,
+.campaign-condition-head,
+.campaign-condition-args,
+.campaign-condition-head > .field,
+.campaign-fieldset > * {
+  min-width: 0;
+}
+
+/*
+ * Linux WebKit (CI) draws the menulist natively and ignores `overflow` on
+ * the select itself, so the clip has to sit one level up: every field in the
+ * form is a clipping box. The 3px of padding pulled back by the margin keeps
+ * the focus ring and the invalid-state shadow visible inside the clip.
+ */
+.campaign-fieldset .field {
+  overflow: hidden;
+  padding: 3px;
+  margin: -3px;
+}
+
+.campaign-form input[aria-invalid='true'],
+.campaign-form select[aria-invalid='true'] {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 2px var(--color-accent-300);
+}
+
+.campaign-error-summary {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.campaign-error-summary code {
+  font-size: 11.5px;
+}
+
+.campaign-summary {
+  display: grid;
+  gap: 6px 14px;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 10px 0 0;
+  font-size: 13.5px;
+}
+
+.campaign-summary dt {
+  color: var(--color-neutral-700);
+  font-weight: 700;
+}
+
+.campaign-summary dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .campaign-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.campaign-condition-summary {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.campaign-audit {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.campaign-audit-entry {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.campaign-audit-entry:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.campaign-audit-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.campaign-audit-head span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.campaign-audit-meta {
+  color: var(--color-neutral-700);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * `.table-scroll` gets its `overflow-x` from `.table-card`; the version
+ * history sits in a `.section-card`, so on a 320px phone its eleven columns
+ * would widen the document rather than scroll. Scoped to the campaign
+ * screens for the reason the category release card gives above.
+ */
+.campaigns-page .section-card .table-scroll {
+  overflow-x: auto;
+}
+
+/*
+ * The cards are grid items of `.admin-main-column`, whose automatic minimum
+ * size is their content's min-content width — an eleven-column table would
+ * make the card, not the scroll wrapper, 900px wide. Zero lets the wrapper
+ * above do the scrolling.
+ */
+.campaigns-page .admin-main-column > .section-card,
+.campaigns-page .admin-side-column > .section-card {
+  min-width: 0;
+}
+
+/* Campaign lifecycle panel (CMP-002 S2B2) */
+.campaign-lifecycle-form {
+  display: grid;
+  gap: 8px;
+}
+
+.campaign-lifecycle-form textarea {
+  width: 100%;
+  min-height: 56px;
+  resize: vertical;
+}
+
+.campaign-lifecycle-refusal {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+}
+
+/* ───────────── campaign operations desk (CMP-003 S3) ───────────── */
+
+/*
+ * The two operations tables read as rows, not as wrapped paragraphs: cells
+ * keep their natural width and the `.table-scroll` wrapper (which the
+ * campaigns page already gives `overflow-x`) scrolls sideways on a narrow
+ * screen. Only the free-text columns — the revoke record with its note, the
+ * event key — may wrap, within a bounded width.
+ */
+.campaign-ops-table td,
+.campaign-ops-table th {
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.campaign-ops-table td.campaign-ops-wrap {
+  white-space: normal;
+  min-width: 220px;
+  max-width: 360px;
+  overflow-wrap: anywhere;
+}
+
+.campaign-ops-table code {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.campaign-ops-meta {
+  display: block;
+  color: var(--color-neutral-700);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.campaign-op-form {
+  display: grid;
+  gap: 6px;
+  min-width: 200px;
+}
+
+.campaign-op-form .campaign-op-reason {
+  width: 100%;
+  min-width: 0;
+  font-size: 12.5px;
+}
+
+.campaign-op-form .campaign-op-error {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 12px;
+  white-space: normal;
+  max-width: 320px;
+}
+
+.campaign-ops-pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+/* ── PR-0: the permission matrix on the role screens ─────────────────────── */
+
+/*
+ * 76 checkboxes are unreadable as one column, so they are grouped by the area
+ * each permission names and laid out as cards that reflow. The grid is
+ * `auto-fill` rather than a fixed count: an operator on a laptop gets two
+ * columns and one on a wide screen gets four, without a breakpoint per size.
+ */
+.admin-permission-matrix {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.admin-permission-group {
+  border: 1px solid var(--border, var(--color-neutral-300));
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin: 0;
+  min-width: 0;
+}
+
+.admin-permission-group > legend {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted, var(--color-neutral-700));
+  padding: 0 4px;
+}
+
+.admin-permission-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-permission-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.admin-permission-item input[type='checkbox'] {
+  grid-row: span 2;
+  align-self: center;
+}
+
+.admin-permission-action {
+  font-weight: 500;
+}
+
+/*
+ * The raw enum value, under the Turkish label. It is what the API refuses by
+ * and what an audit row records, so an operator comparing a screen with a log
+ * needs to see it — small and muted, because it is evidence rather than copy.
+ */
+.admin-permission-code {
+  grid-column: 2;
+  font-size: 11px;
+  color: var(--muted, var(--color-neutral-700));
+  word-break: break-all;
+}
+
+/* A destructive toggle's required acknowledgement (deactivating a role). */
+.admin-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ==================================================================== */
+/* ---- ADMIN-DESIGN-001 Faz 2: shared list / detail / form / feedback ---- */
+/* ==================================================================== */
+
+/*
+ * Content overflow, fixed where it starts.
+ *
+ * Faz 1's route scan found thirteen screens that widened the whole page on a
+ * 390px phone, and one (/finance/providers) that did so at 1440px. Every one of
+ * them traced back to one of three causes, each fixed here once instead of per
+ * screen:
+ */
+
+/*
+ * 1. A table with no scroll container. `.table-scroll` only scrolled inside a
+ *    `.table-card`; everywhere else (a `.section-card`, a bare `<main>`) a wide
+ *    table made the document wider instead. Several screens carried a scoped
+ *    copy of this rule (or a scroll class of their own), which stay and are
+ *    now redundant; the rule holds for every table wrapper, so the table keeps
+ *    its columns and scrolls sideways inside its own box.
+ *    `min-width: 0` lets the wrapper shrink when it is a flex or grid item.
+ */
+.table-scroll {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+/*
+ * 2. A filter `<select>` as wide as its longest option. The field already
+ *    capped itself at the toolbar's width, but its select kept the flex
+ *    default `min-width: auto` — its widest option — and pushed past the field
+ *    on a phone once a category name was long enough. The select may now
+ *    shrink; the chosen option truncates instead of the page scrolling.
+ */
+.admin-toolbar-field > select,
+.admin-toolbar-field > input {
+  min-width: 0;
+}
+
+/*
+ * 3. A stat card's value as one unbreakable line (a masked recipient, a
+ *    template name). A grid item's automatic minimum is its content, so the
+ *    card grew past its column; it may now shrink and the value wraps.
+ */
+.stat-card {
+  min-width: 0;
+}
+
+.stat-card .metric,
+.stat-card-label {
+  overflow-wrap: anywhere;
+}
+
+/* ---- Utilities ---- */
+
+/* A cell line that may break anywhere (an e-mail address, an id). */
+.cell-break {
+  overflow-wrap: anywhere;
+}
+
+/*
+ * "Ana içeriğe geç" (Faz 4): out of sight until the keyboard reaches it, then
+ * a plain ink chip in the top-left corner above the shell.
+ */
+.skip-link {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 10px 14px;
+  overflow: visible;
+  clip: auto;
+  background: var(--color-text);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* The skip link's target takes focus only to move the reading point. */
+#admin-content:focus {
+  outline: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Filtrele: ink fill. */
+.btn-ink {
+  border: 1px solid var(--text);
+  background: var(--text);
+  color: #fff;
+}
+
+.btn-ink:hover {
+  border-color: var(--color-neutral-800);
+  background: var(--color-neutral-800);
+  color: #fff;
+}
+
+/* Temizle: a text button in the accent's text colour. */
+.btn-link {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-accent-700);
+}
+
+.btn-link:hover {
+  border-color: transparent;
+  background: var(--color-accent-100);
+  color: var(--color-accent-800);
+}
+
+/* The design's destructive button: white, neutral edge, red text. */
+.btn-destructive {
+  border: 1px solid var(--color-neutral-400);
+  background: var(--surface);
+  color: var(--color-accent-700);
+}
+
+.btn-destructive:hover {
+  border-color: var(--color-accent-700);
+  background: var(--color-accent-100);
+  color: var(--color-accent-800);
+}
+
+/* A pager direction that does not exist: in place, but closed. */
+.btn.is-disabled {
+  cursor: default;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* ---- PageHeader: title + ⓘ ---- */
+
+.page-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.page-title-row .page-title {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.page-title-row + .page-subtitle {
+  margin-top: 2px;
+}
+
+/* ---- InfoPopover ---- */
+
+.info-popover {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  vertical-align: middle;
+}
+
+.info-popover-trigger,
+.info-popover-trigger:hover {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  min-height: 0;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--color-neutral-400);
+  background: var(--surface);
+  color: var(--color-neutral-700);
+  font: 700 12px/1 var(--font-body);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.info-popover-trigger:hover {
+  border-color: var(--color-neutral-700);
+  background: var(--color-neutral-100);
+  color: var(--text);
+}
+
+.info-popover-trigger[aria-expanded='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: #fff;
+}
+
+.info-popover.is-sm .info-popover-trigger {
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+}
+
+.info-popover-panel {
+  position: absolute;
+  top: 28px;
+  left: 0;
+  z-index: 40;
+  display: block;
+  width: min(420px, calc(100vw - 24px));
+  padding: 14px 16px;
+  background: var(--text);
+  box-shadow: var(--shadow-lg);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.55;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+}
+
+.info-popover-panel[hidden] {
+  display: none;
+}
+
+.info-popover.is-sm .info-popover-panel {
+  top: 24px;
+  width: min(340px, calc(100vw - 24px));
+}
+
+/* ---- Tabs / SavedViewTabs ---- */
+
+.tabs {
+  /* The containing block for the counters' visually hidden text: without it an
+     `.sr-only` span in a tab scrolled out of view resolves against the page
+     and widens the whole document on a phone. */
+  position: relative;
+  margin: 0 0 16px;
+  border-bottom: 2px solid var(--text);
+  overflow-x: auto;
+}
+
+.tabs-list {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tabs-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  color: var(--color-neutral-700);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tabs-link:hover {
+  background: var(--color-neutral-200);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* Inside the strip's own scroll box, so the ring is drawn inward. */
+.tabs-link:focus-visible {
+  outline-offset: -2px;
+}
+
+.tabs-link[aria-current='page'],
+.tabs-link[aria-current='page']:hover {
+  background: var(--text);
+  color: #fff;
+  font-weight: 700;
+}
+
+.tabs-count {
+  padding: 1px 6px;
+  background: var(--color-neutral-200);
+  color: var(--color-neutral-800);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.tabs-link[aria-current='page'] .tabs-count {
+  background: var(--color-accent-600);
+  color: #fff;
+}
+
+/* ---- FilterBar ---- */
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-neutral-300);
+  background: var(--surface);
+}
+
+.filter-field {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.filter-field.is-wide {
+  flex: 2 1 240px;
+}
+
+.filter-field-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.filter-field-label > label {
+  display: block;
+  color: var(--color-neutral-700);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.filter-field input,
+.filter-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.filter-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-bar-actions .btn-sm {
+  min-height: 38px;
+  padding: 8px 16px;
+}
+
+/* ---- DataTable (the design's list table) ---- */
+
+.data-list-card {
+  border: 1px solid var(--color-neutral-300);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.data-list-card > .empty-state {
+  border: 0;
+  box-shadow: none;
+  padding: 32px 20px;
+}
+
+/*
+ * The containing block for anything absolutely positioned inside the table —
+ * the visually hidden caption and header text above all. Without it they
+ * resolve against the page, not this scroller, and an `.sr-only` header at the
+ * far end of a wide table silently widens the whole document.
+ */
+.data-list-scroll,
+.table-scroll[role='region'] {
+  position: relative;
+}
+
+.data-list-scroll:focus-visible,
+.table-scroll[role='region']:focus-visible {
+  outline-offset: -2px;
+}
+
+.data-list {
+  /* The design's list tables keep their columns (min-width 1000px there) and
+     scroll inside their box below that, rather than squeezing every cell. */
+  min-width: var(--data-list-min-width, 960px);
+}
+
+.data-list .badge {
+  white-space: nowrap;
+}
+
+.data-list th {
+  padding: 10px 16px;
+  border-bottom: 2px solid var(--text);
+  background: transparent;
+  color: var(--color-neutral-700);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  /* Two-word headers may wrap: kept on one line they alone held a nine-column
+     table wider than its box at 1440px. */
+  vertical-align: bottom;
+}
+
+.data-list td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--color-neutral-200);
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.data-list tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.data-list .is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-list .col-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Two buttons stack rather than widen the table past a 1440px window. */
+.data-list .col-actions .inline-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.data-list .cell-nowrap {
+  white-space: nowrap;
+}
+
+/* ---- Pagination ---- */
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-neutral-300);
+}
+
+.pagination-summary {
+  margin: 0;
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+}
+
+.pagination-links {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.pagination-links .is-next:not(.is-disabled) {
+  border-color: var(--text);
+}
+
+/* A cursor list's way back to its start, under the pager (ADMIN-BACKEND-TRUTH-002). */
+.pagination-first {
+  margin: 0;
+  padding: 0 16px 12px;
+}
+
+/* ---- SummaryStrip ---- */
+
+.summary-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  margin: 0;
+  border: 1px solid var(--color-neutral-300);
+  background: var(--surface);
+}
+
+.summary-strip-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 22px;
+  border-right: 1px solid var(--color-neutral-200);
+}
+
+.summary-strip dt {
+  color: var(--color-neutral-700);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.summary-strip dd {
+  margin: 0;
+}
+
+.summary-strip-value {
+  font-family: var(--font-heading);
+  font-size: 19px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.summary-strip-value.tone-success {
+  color: var(--color-success);
+}
+
+.summary-strip-value.tone-warning {
+  color: var(--color-warning);
+}
+
+.summary-strip-value.tone-danger {
+  color: var(--color-danger);
+}
+
+.summary-strip-note {
+  color: var(--color-neutral-700);
+  font-size: 12px;
+}
+
+/* ---- KeyValueList ---- */
+
+.kv-list {
+  display: grid;
+  margin: 0;
+}
+
+.kv-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 34%) minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-neutral-200);
+  font-size: 13.5px;
+}
+
+.kv-row:last-child {
+  border-bottom: 0;
+}
+
+.kv-row dt {
+  color: var(--color-neutral-700);
+  font-weight: 600;
+}
+
+.kv-row dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .kv-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- Timeline ("Neler oldu") ---- */
+
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-item {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-neutral-200);
+}
+
+.timeline-item:last-child {
+  border-bottom: 0;
+}
+
+.timeline-when {
+  color: var(--color-neutral-700);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-title {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.timeline-meta {
+  margin: 2px 0 0;
+  color: var(--color-neutral-700);
+  font-size: 12px;
+}
+
+@media (max-width: 560px) {
+  .timeline-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- Toggle (52×28 switch) ---- */
+
+.toggle,
+.toggle:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.toggle-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 52px;
+  height: 28px;
+  border: 1px solid var(--color-neutral-600);
+  background: var(--color-neutral-200);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.toggle-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  transition: left 0.15s ease;
+}
+
+.toggle[aria-checked='true'] .toggle-track {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.toggle[aria-checked='true'] .toggle-knob {
+  left: 26px;
+}
+
+.toggle:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle-track,
+  .toggle-knob {
+    transition: none;
+  }
+}
+
+/* ---- ConfirmDialog ---- */
+
+.confirm-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-width: none;
+  padding: 0;
+  border: 1px solid var(--color-neutral-300);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+}
+
+.confirm-dialog::backdrop {
+  background: rgba(32, 30, 29, 0.45);
+}
+
+.confirm-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 2px solid var(--text);
+}
+
+.confirm-dialog-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.confirm-dialog-close,
+.confirm-dialog-close:hover {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 0;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--color-neutral-400);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.confirm-dialog-close:hover {
+  background: var(--color-neutral-200);
+}
+
+.confirm-dialog-body {
+  padding: 16px 20px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.confirm-dialog-body > :last-child {
+  margin-bottom: 0;
+}
+
+/* A record's figures inside a dialog: label above value, one block per line. */
+.confirm-dialog-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--color-neutral-100);
+}
+
+.confirm-dialog-facts > div {
+  display: grid;
+  grid-template-columns: minmax(96px, max-content) 1fr;
+  gap: 8px;
+}
+
+.confirm-dialog-facts dt {
+  font-weight: 600;
+}
+
+.confirm-dialog-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 20px 18px;
+}
+
+/* ---- StickyActionBar ---- */
+
+.sticky-action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-neutral-300);
+  border-top: 2px solid var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.sticky-action-bar-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sticky-action-bar-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sticky-action-bar-status.is-dirty::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.sticky-action-bar-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.sticky-action-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ---- /notifications (#46), the reference screen ---- */
+
+.notifications-page .notice {
+  margin-bottom: 12px;
+}
+
+.notification-recipient {
+  font-size: 12px;
+}
+
+/* ==================================================================== */
+/* ---- ADMIN-DESIGN-001 Faz 3A: requests, offers, refund scan ---- */
+/* ==================================================================== */
+
+/* A list screen's pieces sit on one rhythm. */
+.requests-page .summary-strip,
+.offers-page .summary-strip,
+.refund-scan-page .summary-strip {
+  margin: 0 0 16px;
+}
+
+.offers-page .admin-filter-pins {
+  margin: 0 0 12px;
+}
+
+/* ---- DetailHeader: back link, summary card, strip ---- */
+
+.detail-header {
+  margin: 0 0 18px;
+}
+
+.detail-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  color: var(--color-accent-700);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.detail-back:hover {
+  color: var(--color-accent-800);
+  text-decoration: underline;
+}
+
+.detail-card {
+  border: 1px solid var(--color-neutral-300);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.detail-card-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 20px 22px;
+}
+
+.detail-card-text {
+  display: grid;
+  gap: 8px;
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.detail-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.detail-card-badges .badge {
+  margin: 0;
+}
+
+.detail-card-meta {
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.detail-card-title {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.detail-card-subtitle {
+  margin: 0;
+  color: var(--color-neutral-700);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.detail-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.detail-card-actions form {
+  display: inline-flex;
+}
+
+/* The strip belongs to the card: one frame, a rule between them. */
+.detail-card > .summary-strip {
+  border: 0;
+  border-top: 1px solid var(--color-neutral-300);
+}
+
+/* ---- Detail tab panels ---- */
+
+.detail-panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.detail-panel-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+@media (min-width: 1280px) {
+  .detail-panel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .detail-panel-grid > .is-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.detail-panel .section-card {
+  min-width: 0;
+  margin: 0;
+}
+
+.detail-panel .notice-success,
+.detail-panel .notice-warning,
+.detail-panel .notice-error {
+  margin: 0;
+}
+
+/* A paragraph of prose inside a card (what the customer wrote, the lifecycle). */
+.detail-prose {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.detail-muted-note {
+  margin: 0;
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+/* ---- Lifecycle progress ("Bu talebe ne olacak") ---- */
+
+.lifecycle-progress {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.lifecycle-progress-bar {
+  position: relative;
+  height: 8px;
+  background: var(--color-neutral-200);
+}
+
+.lifecycle-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--text);
+}
+
+.lifecycle-progress-label {
+  color: var(--color-neutral-700);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Operations list ("Yapabileceğin işlemler") ---- */
+
+.action-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.action-list-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-neutral-200);
+}
+
+.action-list-item:first-child {
+  padding-top: 0;
+}
+
+.action-list-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.action-list-text {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.action-list-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.action-list-desc,
+.action-list-when {
+  margin: 0;
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.action-list-when strong {
+  color: var(--text);
+}
+
+.action-list-item > form,
+.action-list-item > .btn {
+  flex: 0 0 auto;
+}
+
+/* ---- A form inside a detail card ---- */
+
+.detail-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.detail-form-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.detail-form-field > span {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.detail-form-field textarea,
+.detail-form-field select,
+.detail-form-field input {
+  width: 100%;
+  min-width: 0;
+}
+
+.detail-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A report quoted in the Şikayet tab: the design's red rule on the left. */
+.report-quote {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-neutral-100);
+  font-size: 13.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Refund scan ---- */
+
+.refund-scan-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
+.refund-scan-controls .detail-form-field {
+  flex: 0 1 160px;
+}
+
+.refund-scan-controls form {
+  display: inline-flex;
+}
+
+.refund-scan-stale {
+  margin: 0;
+  color: var(--color-warning);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.technical-id {
+  margin-top: 4px;
+  font-size: 11px;
+}
+
+.technical-id code {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+/* The status card on the request's first tab: its buttons sit in a row. */
+.detail-panel .status-action-list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.detail-panel .status-action-btn {
+  width: auto;
+  justify-content: flex-start;
+}
+
+.detail-panel .status-verification-note {
+  margin: 12px 0 0;
+}
+
+.detail-panel .status-action-error {
+  margin: 0 0 12px;
+}
+
+.detail-panel .status-reject-block {
+  margin-top: 14px;
+}
+
+.detail-panel .kv-list + .kv-list,
+.detail-panel .detail-prose + .kv-list {
+  margin-top: 10px;
+}
+
+/* A success or refusal message between the header and the tabs. */
+.detail-notice {
+  margin: 0 0 14px;
+}
+
+.detail-card-links {
+  margin-top: 12px;
+}
+
+.offer-history-pending {
+  margin-top: 12px;
+}
+
+/* The refund scan's cards stack on the page's rhythm. */
+.refund-scan-page .section-card {
+  margin: 0 0 16px;
+}
+
+.refund-scan-page .refund-scan-controls + .detail-muted-note {
+  margin-top: 10px;
+}
+
+.refund-scan-page .refund-scan-stale,
+.refund-scan-page .notice-error {
+  margin-top: 10px;
+}
+
+/* The design's detail cards: a 2px ink rule under the card's own header. */
+.detail-panel .section-card-header {
+  border-bottom: 2px solid var(--text);
+}
+
+/* The operations cancel (PR #118): on a matched request the refund choice and
+   its reason sit above the button, on their own line, never squeezed into the
+   button row. */
+.status-cancel-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.status-cancel-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 560px;
+}
+
+.status-cancel-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.status-cancel-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+}
+
+.status-cancel-check input:disabled + span {
+  color: var(--muted);
+}
+
+/* ---- ADMIN-DESIGN-001 Faz 3B: people and support ---- */
+
+/* The support ticket: the conversation wide, the controls beside it. */
+.support-detail-layout {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.support-detail-main,
+.support-detail-side {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+@media (min-width: 1100px) {
+  .support-detail-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  }
+}
+
+.support-refund-line {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A card title with its ⓘ beside it. */
+.section-title-with-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Customer notes: the design's grey note cards, newest first. */
+.customer-note-form {
+  margin: 0 0 16px;
+}
+
+.customer-note-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.customer-note {
+  padding: 12px 16px;
+  border: 1px solid var(--color-neutral-300);
+  background: var(--color-neutral-100);
+  min-width: 0;
+}
+
+.customer-note-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.customer-note-head time {
+  color: var(--color-neutral-700);
+  font-size: 12px;
+}
+
+.customer-note-body {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Hesap erişimi: the issued link, in the design's ruled grey block. */
+.customer-access-lead {
+  margin: 0 0 14px;
+}
+
+.activation-link {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.activation-link .notice {
+  margin: 0;
+}
+
+.activation-link-block {
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px;
+  border-left: 3px solid var(--text);
+  background: var(--color-neutral-100);
+  min-width: 0;
+}
+
+.activation-link-title {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.activation-link-url {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.activation-link-meta {
+  margin: 0;
+  color: var(--color-neutral-700);
+  font-size: 12px;
+}
+
+.activation-link .detail-form-actions form {
+  display: inline-flex;
+}
+
+/* Provider detail */
+.provider-status-form-wrap {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-neutral-200);
+}
+
+.provider-claim-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.provider-credit-balance {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.provider-credit-balance strong {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+/* Değerlendirmeler: the design's review cards, two to a row where there is room. */
+.review-card-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 1100px) {
+  .review-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.review-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-neutral-300);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.review-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12.5px;
+}
+
+.review-card-head .badge {
+  margin-left: auto;
+}
+
+.review-card-rating {
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.review-card-body {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.review-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+/* Credits page: the header card and the strip replace the stat grid. */
+.credit-ops-page .detail-header {
+  margin-bottom: 16px;
+}
+
+.credit-operation-form .notice {
+  margin: 0;
+}
+
+/* Many filters wrap onto a second row; a field there keeps its size rather
+   than stretching across the whole bar. */
+.customers-page .filter-field:not(.is-wide),
+.providers-page .filter-field:not(.is-wide) {
+  max-width: 240px;
+}
+
+.credit-operation-form .help-text.is-error {
+  color: var(--color-accent-700);
+  font-weight: 600;
+}
+
+/* ---- ADMIN-DESIGN-001 Faz 3C: vitrin and reviews ---- */
+
+/* A record's detail/edit window at a URL (RouteDialog): the confirm dialog's
+   frame, wider, and scrolling inside itself rather than past the window. */
+.route-dialog {
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+
+.route-dialog .form-grid {
+  margin: 0;
+  align-items: start;
+}
+
+/* A field's label, input and help stack from the top; a longer label beside
+   it must not stretch the input to match. */
+.route-dialog .form-grid > label {
+  align-content: start;
+}
+
+.route-dialog-body .kv-list + .form-grid,
+.route-dialog-body .kv-list + .detail-muted-note {
+  margin-top: 16px;
+}
+
+.route-dialog-body .notice {
+  margin: 0 0 12px;
+}
+
+/* A value the form shows but will not send: the package slug. */
+.readonly-value {
+  display: grid;
+  gap: 4px;
+}
+
+.readonly-value code {
+  padding: 8px 10px;
+  border: 1px dashed var(--color-neutral-400);
+  background: var(--color-neutral-100);
+  overflow-wrap: anywhere;
+}
+
+/* ==================================================================== */
+/* ---- ADMIN-DESIGN-001 Faz 3D: finance, packages, refunds ---- */
+/* ==================================================================== */
+
+/* A list screen's pieces sit on one rhythm. */
+.finance-list-page > .section-card,
+.finance-summary-page > .section-card,
+.finance-summary-page > .finance-two-col,
+.finance-summary-page > .finance-headline-grid,
+.finance-summary-page > .finance-kpi-row,
+.finance-summary-page > .admin-toolbar {
+  margin: 0 0 16px;
+}
+
+.finance-list-page > .data-list-card + .section-card {
+  margin-top: 16px;
+}
+
+/* SHOWCASE-ALLOWANCE-002: the free vitrin offer report stacks two KPI rows,
+   a notice and the period tables between its cards, on the same rhythm. */
+.offer-allowance-report-page > .finance-kpi-row,
+.offer-allowance-report-page > .finance-two-col,
+.offer-allowance-report-page > .notice,
+.offer-allowance-report-page > .inline-actions {
+  margin: 0 0 16px;
+}
+
+.offer-allowance-report-page .section-card .detail-muted-note {
+  margin: 12px 0;
+}
+
+.finance-list-page .detail-notice code,
+.purchase-detail-page code,
+.refund-detail-page code {
+  overflow-wrap: anywhere;
+}
+
+/* ---- Signed credit amounts and balance changes ---- */
+
+.credit-delta {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.credit-delta.is-in {
+  color: var(--color-success);
+}
+
+.credit-delta.is-out {
+  color: var(--color-danger);
+}
+
+.balance-change {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.balance-change-before {
+  color: var(--color-neutral-700);
+}
+
+/* ---- Finance summary: the four headline figures ---- */
+
+.finance-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.finance-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--color-neutral-300);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.finance-kpi dd {
+  margin: 0;
+}
+
+.finance-kpi-label {
+  color: var(--color-neutral-700);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.finance-kpi-value {
+  font-family: var(--font-heading);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.finance-kpi-delta {
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.finance-kpi-delta.tone-success {
+  color: var(--color-success);
+}
+
+.finance-kpi-delta.tone-warning {
+  color: var(--color-warning);
+}
+
+.finance-kpi-delta.tone-danger {
+  color: var(--color-danger);
+}
+
+.finance-kpi-hint {
+  color: var(--color-neutral-700);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Finance summary: monthly bars beside credit use ---- */
+
+.finance-headline-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+@media (min-width: 1100px) {
+  .finance-headline-grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+
+.finance-headline-grid > .section-card {
+  margin: 0;
+  min-width: 0;
+}
+
+.finance-month-bars {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.finance-month-bar {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 150px auto;
+  gap: 6px;
+  min-width: 0;
+  text-align: center;
+}
+
+.finance-month-bar-value {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.finance-month-bar-track {
+  position: relative;
+  display: block;
+  background: var(--color-neutral-100);
+}
+
+.finance-month-bar-fill {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: calc(var(--bar-ratio, 0) * 100%);
+  background: var(--color-neutral-300);
+}
+
+.finance-month-bar.is-current .finance-month-bar-fill {
+  background: var(--color-accent);
+}
+
+.finance-month-bar-label {
+  color: var(--color-neutral-700);
+  font-size: 12px;
+}
+
+.finance-month-card .detail-muted-note {
+  margin: 0 0 12px;
+}
+
+/* ---- Manual adjustments: the "where to adjust" card and the audit note ---- */
+
+.manual-adjustments-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 16px;
+  margin: 0 0 16px;
+}
+
+.manual-adjustments-cards > .section-card {
+  margin: 0;
+  min-width: 0;
+}
+
+.bullet-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+/* ---- Package purchases ---- */
+
+.purchase-status-cell {
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.config-key {
+  margin-right: 6px;
+  overflow-wrap: anywhere;
+}
+
+.config-key-note {
+  display: block;
+  margin-top: 4px;
+}
+
+.payment-provider-card .detail-muted-note {
+  margin: 0 0 8px;
+}
+
+.hold-steps {
+  margin-top: 14px;
+}
+
+.hold-steps ol {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.webhook-attempts {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.webhook-attempt {
+  min-width: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-neutral-200);
+}
+
+.webhook-attempt:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.webhook-attempt-head {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.webhook-attempt .notice-warning {
+  margin-top: 8px;
+}
+
+/* ---- Package refunds ---- */
+
+.refund-notices {
+  display: grid;
+  gap: 10px;
+}
+
+.refund-notices:empty {
+  display: none;
+}
+
+.refund-notices + .refund-action-stack {
+  margin-top: 14px;
+}
+
+.refund-notices .notice {
+  margin: 0;
+}
+
+.refund-action-stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.refund-action {
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-neutral-200);
+}
+
+.refund-action-stack > form:first-child.refund-action {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.refund-action-title {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.eligibility-summary {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.eligibility-reasons {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding-left: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.eligibility-reasons .is-ok {
+  color: var(--color-neutral-700);
+}
+
+.eligibility-reasons .is-blocking {
+  color: var(--color-danger);
+}
+
+/* ── ADMIN-DESIGN-001 Faz 3E: campaigns, eligibility, operations settings ── */
+
+.campaigns-stack,
+.settings-stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.popover-list {
+  display: grid;
+  gap: 4px;
+}
+
+.popover-list > span::before {
+  content: '· ';
+}
+
+/* The engine callout: a red rule while nothing can run, a neutral one while it can. */
+.engine-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 16px 20px;
+  border: 1px solid var(--color-neutral-300);
+  border-left: 4px solid var(--color-neutral-500);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.engine-callout.is-off {
+  border-color: var(--color-accent-200);
+  border-left-color: var(--color-accent);
+  background: var(--color-accent-100);
+}
+
+.engine-callout-text {
+  flex: 1 1 320px;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.engine-callout-text p {
+  margin: 0;
+}
+
+.engine-callout-title {
+  margin-bottom: 4px !important;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.engine-callout.is-off .engine-callout-title {
+  color: var(--color-accent-700);
+}
+
+.engine-callout-queue {
+  margin-top: 6px !important;
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+}
+
+.engine-callout-action {
+  flex: 0 0 auto;
+}
+
+/* "Bir kampanya üç sorudan oluşur" */
+.campaign-questions {
+  border: 1px solid var(--color-neutral-300);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.campaign-questions-head,
+.data-list-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--color-neutral-300);
+}
+
+.campaign-questions-head h2,
+.data-list-card-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.data-list-card-head p {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.campaign-questions-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.campaign-question {
+  padding: 16px 18px;
+  min-width: 0;
+}
+
+.campaign-question + .campaign-question {
+  border-left: 1px solid var(--color-neutral-300);
+}
+
+.campaign-question-step {
+  margin: 0 0 6px;
+  color: var(--color-neutral-700);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.campaign-question-title {
+  margin: 0 0 6px;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.campaign-question-body {
+  margin: 0;
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+@media (max-width: 860px) {
+  .campaign-questions-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .campaign-question + .campaign-question {
+    border-left: 0;
+    border-top: 1px solid var(--color-neutral-300);
+  }
+}
+
+/* The builder, grouped by the three questions. */
+.campaign-form-group {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 2px solid var(--text);
+}
+
+.campaign-form-group-head {
+  min-width: 0;
+}
+
+/* A campaign name is free text: one long word must wrap, not widen the form. */
+.campaign-revise-heading,
+.campaign-form-group-title {
+  overflow-wrap: anywhere;
+}
+
+.campaign-form-group-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+/* The desk tables (versions, redemptions, events) in the shared list table. */
+.campaign-detail-page .data-list td,
+.campaign-detail-page .data-list th {
+  vertical-align: top;
+}
+
+.campaign-detail-page .data-list td.campaign-ops-wrap {
+  min-width: 220px;
+  max-width: 360px;
+  overflow-wrap: anywhere;
+}
+
+.campaign-detail-page .section-card:not(.is-padded) .pagination,
+.data-list-card > .pagination {
+  border-top: 1px solid var(--color-neutral-200);
+}
+
+.campaign-ops-empty {
+  margin: 0;
+  padding: 16px 18px;
+  color: var(--color-neutral-700);
+  font-size: 13.5px;
+}
+
+/* The side column holds the lifecycle desk and a timeline: it scrolls with the page. */
+.campaign-detail-layout {
+  margin-top: 0;
+}
+
+.campaign-detail-layout .admin-side-column {
+  position: static;
+}
+
+/* Audit notes carry event keys and ids with no space in them. */
+.campaign-detail-page .timeline-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.campaign-lifecycle-panel > .section-card-title {
+  margin: 0 0 8px;
+}
+
+/* Eligibility */
+.eligibility-signal-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.eligibility-signal-list li {
+  display: grid;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 3px solid var(--color-accent-300);
+  overflow-wrap: anywhere;
+}
+
+/* Operations settings: groups of rows, each with its own control. */
+.settings-group {
+  border: 1px solid var(--color-neutral-300);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.settings-group-head {
+  padding: 16px 20px;
+  border-bottom: 2px solid var(--text);
+}
+
+.settings-group-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-group-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.settings-group-subtitle {
+  margin: 4px 0 0;
+  color: var(--color-neutral-700);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.settings-row-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 24px;
+  align-items: start;
+  padding: 18px 20px;
+  min-width: 0;
+}
+
+.setting-row + .setting-row {
+  border-top: 1px solid var(--color-neutral-200);
+}
+
+.setting-row-text {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.setting-row-name-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.setting-row-name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.setting-row-description {
+  margin: 0;
+  max-width: 72ch;
+  font-size: 13.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.setting-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.setting-row-meta code {
+  font-size: 12px;
+}
+
+.setting-row-warning {
+  margin: 0;
+  max-width: 72ch;
+  padding: 8px 12px;
+  border-left: 3px solid var(--color-warning);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.setting-row-control {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .setting-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .setting-row-control {
+    justify-content: flex-start;
+  }
+}
+
+.setting-toggle-form {
+  margin: 0;
+}
+
+.setting-toggle-form .toggle {
+  cursor: pointer;
+}
+
+/* "ⓘ Kapatırsam ne olur?" */
+.what-happens {
+  max-width: 72ch;
+  font-size: 13px;
+}
+
+.what-happens summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-accent-700);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.what-happens summary::-webkit-details-marker {
+  display: none;
+}
+
+.what-happens summary:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.what-happens-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--color-accent-700);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.what-happens-body {
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--color-accent-300);
+  background: var(--color-neutral-100);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.what-happens-body p {
+  margin: 0;
+}
+
+.setting-number-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.setting-number-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.setting-number-field input {
+  width: 96px;
+  text-align: right;
+}
+
+.setting-number-unit {
+  color: var(--color-neutral-700);
+  font-size: 13px;
+}
+
+.setting-readonly {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.setting-readonly dt {
+  color: var(--color-neutral-700);
+  font-weight: 700;
+}
+
+.setting-readonly dd {
+  margin: 0;
+}
+
+.setting-quote {
+  max-width: 72ch;
+  padding: 8px 12px;
+  border-left: 3px solid var(--color-neutral-400);
+  background: var(--color-neutral-100);
+}
+
+.setting-quote-label {
+  margin: 0 0 2px;
+  color: var(--color-neutral-700);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.setting-quote-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.settings-notice {
+  margin: 0 0 16px;
+}
+
+.settings-audit-list {
+  display: grid;
+  gap: 0;
+}
+
+.settings-audit {
+  display: grid;
+  gap: 8px;
+  padding: 16px 20px;
+  min-width: 0;
+}
+
+.settings-audit + .settings-audit {
+  border-top: 1px solid var(--color-neutral-200);
+}
+
+.settings-audit-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+/* ── ADMIN-DESIGN-001 Faz 3F: catalog (categories, credit packages) ── */
+
+/* A list screen's pieces sit on one rhythm. */
+.catalog-list-page > .data-list-card {
+  margin: 0 0 16px;
+}
+
+.catalog-list-page .data-list-card-head .admin-toolbar-summary {
+  margin-left: auto;
+}
+
+.catalog-list-page .data-list-card-head p {
+  flex-basis: 100%;
+}
+
+.catalog-list-page .data-list td,
+.catalog-list-page .data-list th {
+  vertical-align: top;
+}
+
+.catalog-list-page .data-list td.cat-list-thumb-cell {
+  padding-right: 0;
+}
+
+/* The tree's indent carries a rule, so a child reads as under its parent. */
+.category-tree-name[data-depth]:not([data-depth='0']) {
+  border-left: 2px solid var(--color-neutral-300);
+  margin-left: 4px;
+}
+
+.release-verdict-cell {
+  min-width: 220px;
+  max-width: 340px;
+}
+
+.release-verdict-cell .release-blocker-list {
+  display: flex;
+}
+
+/* Sıra: ↑ ↓ and the number, on one line, the number right-aligned. */
+.package-order-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.package-order-button {
+  min-width: 30px;
+  padding-inline: 6px;
+}
+
+.package-order-value {
+  min-width: 22px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+/* Form screens: the fields on the page's width, not a 640px column. */
+.catalog-form-page .catalog-stack,
+.catalog-detail-page .admin-main-column {
+  display: grid;
+  /* A shrinkable track: an opened question row holds selects as wide as
+     their longest option, and they must scroll in the question table rather
+     than widen the page. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+.catalog-form-page .compact-form {
+  max-width: 1080px;
+}
+
+.catalog-page .compact-field-grid .field > span {
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+
+/* A field is a grid: without a shrinkable track its <select> keeps the width of
+   its longest option (a long parent or source-question name). WebKit then
+   widened the page by that width even where the box itself fit (Faz 3F). */
+.catalog-page .compact-field-grid > .field {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.catalog-page .compact-form select,
+.catalog-page .compact-form input,
+.catalog-page .compact-form textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* WebKit counts a select's chosen option text (a long parent name) in the
+   page's scrollable width even though the box fits (Faz 3F; +700px at 320px
+   on CI's Linux WebKit). Paint containment on the card body keeps anything
+   inside from reaching the page's scrollable area; the body's padding keeps
+   focus rings inside the clip. */
+.catalog-page .section-card.is-padded > .section-card-body {
+  contain: paint;
+}
+
+.catalog-page .compact-form input[type='checkbox'] {
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+}
+
+/* Detail screens: the side column scrolls with the page (it holds several cards). */
+.catalog-detail-layout {
+  margin-top: 0;
+}
+
+.catalog-detail-layout .admin-side-column {
+  position: static;
+  /* One track that may shrink: a category or package name is free text, and
+     one long word in a side card must wrap rather than widen the column. */
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.catalog-detail-page .section-card,
+.catalog-detail-page .detail-card-title,
+.catalog-side-body {
+  overflow-wrap: anywhere;
+}
+
+.catalog-detail-page .detail-notice {
+  margin-top: 0;
+}
+
+/* The side column's cards: the design's card, tighter. */
+.catalog-side-card .section-card-title {
+  font-size: 15px;
+}
+
+.catalog-side-card.is-warning {
+  border-color: var(--color-warning-border);
+  border-top: 3px solid var(--color-warning);
+}
+
+.catalog-side-body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.catalog-side-body > p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.catalog-side-note {
+  margin: 0;
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.catalog-side-body > .notice {
+  margin: 0;
+}
+
+.catalog-side-form {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.catalog-side-form .detail-form-field {
+  width: 100%;
+}
+
+.catalog-side-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-neutral-800);
+}
+
+/* The invitation link, shown once: the design's ruled warning block. */
+.catalog-issued-link {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-warning-border);
+  border-left: 3px solid var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
+.catalog-issued-link h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.catalog-issued-link p {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.catalog-issued-link .btn {
+  justify-self: start;
+}
+
+/* Read-only values in a detail card. */
+.catalog-readonly .cat-visual-preview-card,
+.catalog-readonly .cat-visual-preview-cover {
+  max-width: 100%;
+}
+
+/* The question set and the router map sit flush in their card. */
+.catalog-detail-page .question-manager > .empty-state {
+  border: 0;
+  box-shadow: none;
+}
+
+/* Sales summary on a package. */
+.catalog-sales {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.catalog-sales .summary-strip {
+  border: 1px solid var(--color-neutral-300);
+}
+
+.catalog-sales-more {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ---- Tabbed detail screens (ADMIN-DESIGN-001 Faz 3F.1) ---- */
+
+/* The tab strip sits under the summary card; each tab is one column of cards. */
+.catalog-detail-page .detail-header + .tabs,
+.catalog-detail-page .detail-notice + .tabs {
+  margin-top: 18px;
+}
+
+.detail-tab-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+.detail-tab-panel > .section-card,
+.detail-tab-panel > .notice {
+  margin-top: 0;
+}
+
+/* The design's tab card: title (and ⓘ) left, a muted line and actions right,
+   over a 2px ink rule. */
+.detail-tab-card > .section-card-header {
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 14px 20px;
+  border-bottom: 2px solid var(--text);
+}
+
+.detail-tab-card .section-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detail-tab-card .section-card-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  margin-left: auto;
+}
+
+/* Fields in one row keep their inputs level: a field taller than its content
+   (a neighbour's longer help text) leaves the extra space below, not between
+   its label and its input. */
+.detail-tab-card .compact-field-grid > .field {
+  align-content: start;
+}
+
+/* A strip that is a tab card's whole body: the card is its frame. */
+.detail-tab-card > .section-card-body > .summary-strip {
+  border: 0;
+}
+
+.detail-tab-card.is-warning {
+  border-top: 3px solid var(--color-warning);
+}
+
+.section-card-meta {
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+/* The band under an edit form: what saving does, then Vazgeç · Kaydet.
+   Pulled over the card body's padding so it spans the card. */
+.detail-form-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin: 18px -20px -18px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--color-neutral-100);
+}
+
+.detail-form-footer-note {
+  flex: 1 1 280px;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.detail-form-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* A value the form shows and does not send. */
+.locked-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px dashed var(--color-neutral-400);
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-800);
+  font-size: 13.5px;
+}
+
+.locked-field-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.locked-field-tag {
+  flex: none;
+  color: var(--color-neutral-700);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Cards side by side under a form (readiness · status · router). */
+.detail-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+
+.detail-card-grid > .section-card {
+  min-width: 0;
+  margin-top: 0;
+}
+
+/* A grey band closing a card: a sentence, then a link or a form. */
+.detail-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--color-neutral-100);
+}
+
+.detail-card-footer > p {
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.detail-card-footer > .detail-card-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.detail-card-footnote {
+  margin: 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* "Paketin diğer türleri", "Bu paket ne verir, ne vermez": ruled columns. */
+.detail-fact-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detail-fact-cards > li {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+  padding: 16px 20px;
+  border-right: 1px solid var(--color-neutral-200);
+  border-bottom: 1px solid var(--color-neutral-200);
+}
+
+.detail-fact-cards h3 {
+  margin: 0;
+  color: var(--color-neutral-800);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.detail-fact-cards > li.is-current h3,
+.detail-fact-cards > li.is-positive h3 {
+  color: var(--color-accent-700);
+}
+
+.detail-fact-cards p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+/* The release checklist as the design's ticked rows. */
+.readiness-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.readiness-list > li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 11px 20px;
+  border-bottom: 1px solid var(--color-neutral-200);
+  font-size: 13px;
+}
+
+.readiness-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.readiness-mark.is-warn {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.readiness-mark.is-info {
+  background: var(--color-neutral-200);
+  color: var(--color-neutral-800);
+}
+
+.readiness-label {
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.readiness-label small {
+  display: block;
+  color: var(--color-neutral-700);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.readiness-value {
+  justify-self: end;
+  text-align: right;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.readiness-intro {
+  display: grid;
+  gap: 8px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--color-neutral-200);
+}
+
+.readiness-intro p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.readiness-card .release-blocker-reasons {
+  margin: 0;
+  padding: 12px 20px 12px 38px;
+}
+
+/* The status desk in a card footer: the select and its button on one line. */
+.detail-status-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.detail-status-form .detail-form-field {
+  min-width: 0;
+}
+
+/* The invitation desk: notices and the one-time link above the table. */
+.invite-desk-notices {
+  display: grid;
+  gap: 10px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--color-neutral-200);
+}
+
+.invite-desk-notices:empty {
+  display: none;
+}
+
+.invite-desk-notices > .notice,
+.invite-desk-notices > p {
+  margin: 0;
+}
+
+/* ==================================================================== */
+/* ---- ADMIN-DESIGN-001 Faz 3G: sistem ve yönetim ---- */
+/* ==================================================================== */
+
+/* Company settings, notification, staff-account and role screens. The same
+   field and containment rules the catalogue screens settled on (Faz 3F): a
+   field is a shrinkable track, inputs never set the page's width, and a
+   padded card body keeps whatever is inside it off the page's scroll width. */
+.system-page .compact-field-grid > .field {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+
+.system-page .compact-form select,
+.system-page .compact-form input:not([type='checkbox']),
+.system-page .compact-form textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.system-page .compact-field-grid .field > span {
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+
+.system-page .section-card.is-padded > .section-card-body {
+  contain: paint;
+}
+
+.system-page .section-card,
+.system-page .detail-card-title,
+.system-page .detail-card-subtitle {
+  overflow-wrap: anywhere;
+}
+
+.system-page .detail-notice {
+  margin-top: 0;
+}
+
+.system-page .admin-module-layout {
+  margin-top: 0;
+}
+
+.system-page .admin-side-column {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+/* The forms fill their card, so the save band under them spans it. */
+.system-page .compact-form {
+  max-width: none;
+}
+
+/* A field's help line is a note under the input, not a second label: the
+   label rule above reaches every span child of the field. */
+.system-page .compact-field-grid .field > .help-text {
+  color: var(--color-neutral-700);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+/* A dialog opened from a table row (Geri al) is a child of that row's cell and
+   would otherwise take its right alignment and its no-wrap. */
+.system-page .confirm-dialog {
+  text-align: start;
+  white-space: normal;
+}
+
+.company-settings-page .kv-list .badge {
+  white-space: nowrap;
+}
+
+/* "Zorunlu" / "İsteğe bağlı" beside a field's label (design `company`). */
+.field-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  background: var(--color-neutral-200);
+  color: var(--color-neutral-700);
+  font-size: 10.5px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+
+.inline-form {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.form-section-title {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* ---- Şirket ve e-posta bilgileri ---- */
+
+.company-settings-status {
+  margin: 0 0 16px;
+}
+
+.company-settings-status ul {
+  margin: 8px 0 0 18px;
+  padding: 0;
+}
+
+.company-settings-address {
+  white-space: pre-line;
+}
+
+.company-settings-readonly-note {
+  margin-top: 12px;
+}
+
+.company-settings-page .admin-side-column .kv-list {
+  margin-top: 14px;
+}
+
+/* ---- Bildirim detayı ---- */
+
+.notification-status-meaning {
+  margin-top: 6px;
+}
+
+.notification-audit-note {
+  margin-top: 14px;
+}
+
+.notification-related-actions {
+  margin-top: 12px;
+}
+
+/* ---- Personel hesabı ---- */
+
+.user-detail-page .detail-muted-note + .detail-muted-note,
+.user-detail-page .kv-list + .detail-muted-note {
+  margin-top: 12px;
+}
+
+.role-assign-form {
+  margin-top: 16px;
+  max-width: none;
+}
+
+.role-assign-empty,
+.role-revoked-list {
+  margin-top: 16px;
+}
+
+.role-revoked-list ul {
+  margin: 8px 0 0 18px;
+  padding: 0;
+}
+
+/* ---- Rol izin matrisi ---- */
+
+.admin-permission-summary {
+  margin: 4px 0 0;
+  color: var(--color-neutral-700);
+  font-size: 13px;
+}
+
+.admin-permission-summary strong {
+  color: var(--text);
+}
+
+.admin-permission-group > legend {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.admin-permission-count {
+  color: var(--color-neutral-700);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* One narrow track on a phone: 260px columns do not fit 320px minus the card. */
+@media (max-width: 480px) {
+  .admin-permission-matrix {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* What a confirmation will add or take away, inside the dialog. */
+.confirm-change-list {
+  margin: 0 0 12px;
+}
+
+.confirm-change-title {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--color-neutral-700);
+}
+
+.confirm-change-list ul {
+  max-height: 180px;
+  margin: 0;
+  padding: 8px 12px 8px 28px;
+  overflow: auto;
+  border: 1px solid var(--color-neutral-300);
+  background: var(--color-neutral-100);
+  font-size: 13px;
+}
+
+.confirm-change-list code {
+  color: var(--color-neutral-700);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Genel görünüm (ADMIN-DESIGN-001 Faz 3H, design `dashboard`) ---- */
+
+.dashboard-page .page-title {
+  font-size: clamp(24px, 3.6vw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.dashboard-card {
+  margin-top: 0;
+  margin-bottom: 18px;
+  border: 1px solid var(--color-neutral-300);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.dashboard-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--color-neutral-300);
+}
+
+/* "Önce bunlara bak": the design's 2px ink rule under the heading. */
+.dashboard-card.is-emphasis > .dashboard-card-header {
+  border-bottom: 2px solid var(--color-text);
+}
+
+.dashboard-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dashboard-card-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.dashboard-card-meta {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* Queue cells: auto-fit, so three sit in a row at 1440 and stack on a phone. */
+.dashboard-queue-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-queue-item {
+  min-width: 0;
+  border-right: 1px solid var(--color-neutral-200);
+  border-bottom: 1px solid var(--color-neutral-200);
+  margin-right: -1px;
+  margin-bottom: -1px;
+}
+
+.dashboard-queue-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 18px 20px 20px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.dashboard-queue-cell:hover {
+  background: var(--color-accent-100);
+}
+
+.dashboard-queue-cell:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-offset) - 2px);
+}
+
+.dashboard-queue-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.dashboard-queue-value {
+  font-family: var(--font-heading);
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-queue-kicker {
+  color: var(--color-neutral-700);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Colour only while there is work: the tone is `neutral` at zero. */
+.dashboard-queue-cell[data-tone='warning'] .dashboard-queue-value,
+.dashboard-queue-cell[data-tone='warning'] .dashboard-queue-kicker {
+  color: var(--color-accent-700);
+}
+
+.dashboard-queue-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.dashboard-queue-description {
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* Four headline figures. */
+.dashboard-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 16px;
+  margin: 0 0 18px;
+}
+
+.dashboard-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--color-neutral-300);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.dashboard-kpi dd {
+  margin: 0;
+}
+
+.dashboard-kpi-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dashboard-kpi-label a {
+  color: var(--color-text);
+}
+
+.dashboard-kpi-value {
+  font-family: var(--font-heading);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-kpi-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+}
+
+.dashboard-kpi-note {
+  color: var(--color-neutral-700);
+}
+
+a.dashboard-kpi-note {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dashboard-kpi-note[data-tone='warning'] {
+  color: var(--color-accent-700);
+}
+
+/* Sistem şu anda ne yapıyor: two columns of rows on a wide screen. */
+.dashboard-activity-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-activity {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--color-neutral-200);
+}
+
+.dashboard-activity-dot {
+  width: 9px;
+  height: 9px;
+  margin-top: 5px;
+  background: var(--color-neutral-500);
+}
+
+.dashboard-activity[data-tone='on'] .dashboard-activity-dot {
+  background: var(--color-success);
+}
+
+.dashboard-activity[data-tone='failed'] .dashboard-activity-dot {
+  background: var(--color-danger);
+}
+
+.dashboard-activity-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.dashboard-activity-name {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.dashboard-activity-description,
+.dashboard-activity-detail {
+  color: var(--color-neutral-700);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.dashboard-activity-detail {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 420px) {
+  .dashboard-activity {
+    grid-template-columns: 9px minmax(0, 1fr);
+  }
+
+  .dashboard-activity > .badge {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* ---- Faz 4 (cross-screen audit) ---- */
+
+/* The staff invite link (users/new, users/[id]): the panel's tokens, not a
+   pre-redesign grey box with rounded corners. */
+.invite-link-panel {
+  margin-top: 12px;
+}
+
+.invite-link-note {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 6px 0;
+}
+
+.invite-link-url {
+  display: block;
+  padding: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+.invite-link-error {
+  margin-top: 12px;
+}
+
+.forbidden-actions {
+  margin-top: 16px;
+}
+
+/* Tabular figures for every number the screens mark as one (the class was
+   used on 23 cells and never defined). */
+.display-number {
+  font-variant-numeric: tabular-nums;
+}
+
+
+/*
+ * The ⓘ stays 22px (18px small) to the eye, but a pointer gets 24px at least
+ * (WCAG 2.2, 2.5.8): an invisible margin of hit area around it.
+ */
+.info-popover-trigger {
+  position: relative;
+}
+
+.info-popover-trigger::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+}
+
+.info-popover.is-sm .info-popover-trigger::after {
+  inset: -4px;
+}
+
+/* ADMIN-ACTION-AUDIT-001 — field diffs in a "Neler oldu" row. */
+.audit-changes {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.125rem;
+}
+
+.audit-change-field {
+  color: var(--muted);
+}
+
+.audit-change-from {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.audit-change-to {
+  font-weight: 600;
+}
+
+.audit-pagination {
+  padding: 0.75rem 1rem;
+}
+
+/* ---- SEO-004 PR B: SEO ve adresler ----------------------------------------
+   Arama motoru durumu, İndekslenmeyen sayfalar, Adresler, Yönlendirmeler and
+   the category's "Arama motoru" tab (design paket 4, 38–43). Tokens only. */
+
+.seo-page .data-list-card {
+  margin-top: 16px;
+}
+
+/* The "site aramaya açık / kapalı" band: a 3px left rule, the design's tint. */
+.seo-site-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 32px;
+  margin-top: 18px;
+  padding: 18px 20px;
+  border-left: 3px solid var(--color-success);
+  background: var(--color-success-bg);
+}
+
+.seo-site-band.is-closed {
+  border-left-color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
+.seo-site-band-text {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.seo-site-band-title {
+  margin: 0 0 6px;
+  color: var(--color-success);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.seo-site-band.is-closed .seo-site-band-title {
+  color: var(--color-warning);
+}
+
+.seo-site-band-text p {
+  margin: 0;
+  max-width: 720px;
+  color: var(--color-neutral-800);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.seo-site-band-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.seo-site-band-facts div {
+  display: flex;
+  gap: 6px;
+}
+
+.seo-site-band-facts dt {
+  color: var(--color-neutral-700);
+}
+
+.seo-site-band-facts dt::after {
+  content: ':';
+}
+
+.seo-site-band-facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.seo-stat-grid {
+  margin-top: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.seo-metric.is-good {
+  color: var(--color-success);
+}
+
+.seo-metric.is-warn {
+  color: var(--color-warning);
+}
+
+.seo-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.seo-overview-grid > .section-card {
+  margin-top: 18px;
+}
+
+@media (max-width: 1100px) {
+  .seo-overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .seo-overview-grid > .section-card + .section-card {
+    margin-top: 0;
+  }
+}
+
+/* The emphasised card head: a 2px ink rule under the title (design). */
+.seo-emphasis-card > .section-card-header {
+  border-bottom: 2px solid var(--color-text);
+}
+
+.seo-type-list,
+.seo-rule-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seo-type-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(80px, 1.1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--color-neutral-200);
+}
+
+.seo-type-row:last-child {
+  border-bottom: 0;
+}
+
+.seo-type-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font-size: 13.5px;
+}
+
+.seo-type-text .cell-muted {
+  font-size: 12.5px;
+}
+
+.seo-type-bar {
+  height: 6px;
+  background: var(--color-neutral-200);
+}
+
+.seo-type-bar span {
+  display: block;
+  height: 100%;
+  background: var(--color-text);
+}
+
+.seo-type-count {
+  min-width: 64px;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .seo-type-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .seo-type-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+.seo-rule-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0 20px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-neutral-200);
+  font-size: 13.5px;
+}
+
+.seo-rule-list li .cell-muted {
+  flex-basis: 100%;
+  font-size: 12.5px;
+}
+
+.seo-rule-limit {
+  color: var(--color-accent-700);
+  font-weight: 600;
+}
+
+.seo-rule-foot {
+  margin: 0;
+  padding: 14px 20px 18px;
+  color: var(--color-neutral-700);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Why a page is closed: one line per failed rule, its numbers under it. */
+.seo-reason-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.seo-reason-list li {
+  display: grid;
+  gap: 2px;
+}
+
+.seo-reason-list .cell-muted {
+  font-size: 12px;
+}
+
+.seo-reason-list-card {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-neutral-200);
+}
+
+.seo-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.seo-row-actions form {
+  margin: 0;
+}
+
+/* ---- the windows (slug, redirect, 404 approval) ---- */
+
+.seo-modal-form {
+  display: grid;
+  gap: 16px;
+}
+
+.seo-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.seo-field-label {
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.seo-field-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.seo-readonly-value {
+  padding: 10px 12px;
+  border: 1px solid var(--color-neutral-300);
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-700);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+/* A fixed prefix in front of the typed part: "/categories/" + slug. */
+.seo-prefix-input {
+  display: flex;
+  min-width: 0;
+  border: 1px solid var(--color-neutral-400);
+  background: var(--surface);
+}
+
+.seo-prefix-input:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.seo-prefix {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border-right: 1px solid var(--color-neutral-300);
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-700);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.seo-prefix-input input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.seo-canonical-preview {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.seo-modal-form .help-text,
+.seo-content-form .help-text {
+  color: var(--color-neutral-700);
+  font-size: 12px;
+}
+
+.seo-modal-form .help-text.is-error,
+.seo-content-form .help-text.is-error {
+  margin: 0;
+  color: var(--color-accent-700);
+  font-weight: 600;
+}
+
+/* "Kaydettiğinde ne olacak": the design's accent block. */
+.seo-consequence {
+  display: grid;
+  gap: 6px;
+  padding: 14px 18px;
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-accent-100);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.seo-consequence strong:first-child {
+  color: var(--color-accent-700);
+}
+
+.seo-consequence p {
+  margin: 0;
+}
+
+.seo-check-note {
+  padding: 12px 16px;
+  border-left: 3px solid var(--color-text);
+  background: var(--color-neutral-100);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.seo-type-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.seo-type-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-neutral-300);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.seo-type-option.is-selected {
+  border: 2px solid var(--color-text);
+  padding: 13px 15px;
+}
+
+.seo-type-option > span {
+  display: grid;
+  gap: 4px;
+  font-size: 13.5px;
+}
+
+.seo-type-option .cell-muted {
+  font-size: 12.5px;
+}
+
+/* ---- the category's "Arama motoru" tab ---- */
+
+.seo-slug-locked .btn-link {
+  flex: none;
+  padding: 0;
+}
+
+.seo-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 13.5px;
+}
+
+.seo-counter {
+  margin-left: 6px;
+  color: var(--color-neutral-600);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.seo-counter.is-over {
+  color: var(--color-accent-700);
+}
+
+.seo-faq {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--color-neutral-200);
+}
+
+.seo-faq legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.seo-faq-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seo-faq-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-neutral-300);
+  background: var(--color-neutral-100);
+}
+
+.seo-faq-row .field {
+  display: grid;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.seo-faq-row .btn-link {
+  align-self: end;
+}
+
+@media (max-width: 760px) {
+  .seo-faq-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .seo-faq-row .btn-link {
+    justify-self: start;
+  }
+}
+
+.seo-faq > .btn {
+  justify-self: start;
+}
+
+.seo-faq-readonly {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.seo-faq-readonly li {
+  display: grid;
+  gap: 2px;
+}
+
+.seo-content-form .notice {
+  margin-top: 14px;
+}
+
+.seo-type-text .cell-muted a {
+  color: inherit;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.seo-page .data-table .seo-reason-list {
+  min-width: 280px;
+}
+
+.seo-page .filter-field:not(.is-wide) {
+  max-width: 260px;
+}
+
+.seo-slug-locked {
+  flex-wrap: wrap;
+}
+
+.seo-type-option input[type='radio'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--color-accent);
+}
+
+.seo-modal-form .locked-field {
+  flex-wrap: wrap;
+}
+
+/* REL-002 Faz 5 — "Eşleşme turları": one labelled card per round, oldest first. */
+.round-timeline-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.round-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  counter-reset: none;
+}
+
+.round-card {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+
+.round-timeline-item.is-current .round-card {
+  border-width: 2px;
+}
+
+.round-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.round-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/*
+ * The Turnstile widget's slot on the sign-in and password-reset cards
+ * (SEC-AUTH-ABUSE-001; app/turnstile.tsx). Empty — zero height — while
+ * Cloudflare is satisfied without the operator; the widget draws itself here
+ * only when it needs them. Never `display: none`: a widget rendered into a
+ * hidden box cannot measure itself.
+ */
+.turnstile-slot {
+  display: grid;
+  gap: 8px;
+}
+
+.turnstile-slot > p {
+  margin: 0;
+}
+
+/* ── ADMIN-SYSTEM-HEALTH-001: Sistem sağlığı ── */
+
+.system-health-page .notice {
+  margin-bottom: 16px;
+}
+
+/* Grid items default to min-width: auto; without this a card grows to its
+   table's width instead of letting the table scroll in its own box. */
+.system-health-page .settings-stack > * {
+  min-width: 0;
+}
+
+.system-health-refresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.system-health-not-measured {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* OBS-ALERT-001: the alert block is unpadded (its tables run edge to edge);
+   its text lines get the card's own inset. */
+.system-health-alert-channels,
+.system-health-alerts-empty {
+  padding: 12px 16px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.system-health-alert-channels .notice {
+  margin: 12px 0 0;
+}
+
+/* ---- OBS-ALERT-002: Bildirim ayarları, the recipient window's switch rows ---- */
+
+.ops-alert-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.ops-alert-switch-row .toggle {
+  flex: none;
+}
+
+/* OBS-ALERT-002 — routing panel on Bildirim ayarları */
+.ops-alert-routing-steps {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.ops-alert-routing-figures {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.ops-alert-routing-figures > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ops-alert-routing-figures dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* G-10 PR-B — the request detail's "Ulaşım durumu" panel: its blocks one under another. */
+.reach-panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.reach-panel > div {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
