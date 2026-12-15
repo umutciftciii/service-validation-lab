@@ -4,7 +4,7 @@ import { createCategory, createCustomer, createProvider, prisma, uniqueLocation,
 import { chooseNeighborhood } from '../src/journeys';
 import { expectHydrated, expectNotHydrated, holdNextScripts } from '../src/hydration';
 import { primaryRuntime } from '../src/runtime';
-import { seedApprovedShowcaseCard, seedLiveShowcasePlacement } from '../src/showcase-fixtures';
+import { retireShowcasePlacements, seedApprovedShowcaseCard, seedLiveShowcasePlacement } from '../src/showcase-fixtures';
 
 /**
  * FORM-NATIVE-SUBMIT-001 — the vitrin lead form before its JavaScript arrives.
@@ -28,6 +28,13 @@ const MARKER = 'FNS001SENTETIK';
 
 type Delivery = 'ON_SITE' | 'REMOTE';
 
+/** Every run this file put on the air, retired after each test so the home shelf stays other specs'. */
+const placementsOnAir: string[] = [];
+
+test.afterEach(async () => {
+  await retireShowcasePlacements(placementsOnAir.splice(0));
+});
+
 async function verifiedCustomerAndCard(deliveryModel: Delivery) {
   const location = uniqueLocation();
   const category = await createCategory(3, { namePrefix: 'E2E Native Gönderim', deliveryModel });
@@ -39,7 +46,7 @@ async function verifiedCustomerAndCard(deliveryModel: Delivery) {
     district: location.district,
     title: `E2E Native Gönderim ${uniqueSuffix()}`,
   });
-  await seedLiveShowcasePlacement({
+  const { placement } = await seedLiveShowcasePlacement({
     providerId: owner.id,
     cardId: card.id,
     versionId: version.id,
@@ -47,6 +54,7 @@ async function verifiedCustomerAndCard(deliveryModel: Delivery) {
     city: location.city,
     district: location.district,
   });
+  placementsOnAir.push(placement.id);
   const customer = await createCustomer('E2E Native Gönderim');
   await prisma().user.update({ where: { id: customer.id }, data: { phoneVerifiedAt: new Date() } });
   return { card, customer, location };

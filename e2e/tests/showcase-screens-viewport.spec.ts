@@ -5,6 +5,7 @@ import { Actor, assertNoErrorScreen } from '../src/actors';
 import { createAdmin, createCategory, createProvider, prisma, uniqueLocation } from '../src/fixtures';
 import { primaryRuntime } from '../src/runtime';
 import { chooseNeighborhood } from '../src/journeys';
+import { retireLiveShowcasePlacements } from '../src/showcase-fixtures';
 
 /**
  * Every vitrin screen, at four widths, photographed.
@@ -401,6 +402,11 @@ async function seedLivePlacement(options: {
 
   return { pkg, purchase, placement };
 }
+
+// The home shelf is the whole suite's: no card this file published stays on it.
+test.afterEach(async () => {
+  await retireLiveShowcasePlacements();
+});
 
 test.describe('vitrin ekranları: genişlikler ve ekran görüntüleri', () => {
   test.beforeAll(() => {

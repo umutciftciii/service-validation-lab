@@ -20,6 +20,7 @@ import {
   settleIdentityGate,
 } from '../src/journeys';
 import { primaryRuntime } from '../src/runtime';
+import { retireLiveShowcasePlacements } from '../src/showcase-fixtures';
 
 /**
  * The paid half of vitrin, end to end: a business buys a run, the run appears on
@@ -317,6 +318,11 @@ async function chooseLeadLocation(page: Page, location: { city: string; district
   await page.getByTestId('request-city').selectOption(location.city);
   await page.getByTestId('request-district').selectOption(location.district);
 }
+
+// The home shelf is the whole suite's: no card this file published stays on it.
+test.afterEach(async () => {
+  await retireLiveShowcasePlacements();
+});
 
 test.describe('vitrin: yayın, ana sayfa rafı ve doğrudan talep', () => {
   test('ziyaretçi konum seçmeden kartı görür, karttan talep gönderir; talep yalnız kart sahibine gider', async ({

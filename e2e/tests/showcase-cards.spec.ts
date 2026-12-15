@@ -4,6 +4,7 @@ import { Actor, assertNoErrorScreen } from '../src/actors';
 import { createAdmin, createCategory, createProvider, prisma, uniqueLocation } from '../src/fixtures';
 import { primaryRuntime } from '../src/runtime';
 import { confirmThrough, waitForHydration } from '../src/confirm-dialog';
+import { retireLiveShowcasePlacements } from '../src/showcase-fixtures';
 
 /**
  * A vitrin card from the business's keyboard to the operator's decision, and
@@ -185,6 +186,11 @@ async function removeArea(page: Page, city: string, district: string) {
     .getByRole('button', { name: `${district}, ${city} bölgesini kaldır` })
     .click();
 }
+
+// The home shelf is the whole suite's: no card this file published stays on it.
+test.afterEach(async () => {
+  await retireLiveShowcasePlacements();
+});
 
 test.describe('vitrin kartı: yazım, onay ve daraltma', () => {
   test('hizmet veren kart açar, incelemeye gönderir, yönetim onaylar ve kart yayına girer', async ({

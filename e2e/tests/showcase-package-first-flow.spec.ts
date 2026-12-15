@@ -3,6 +3,7 @@ import { Actor, assertNoErrorScreen } from '../src/actors';
 import { createAdmin, createCategory, createProvider, prisma, uniqueLocation } from '../src/fixtures';
 import { primaryRuntime } from '../src/runtime';
 import { confirmThrough } from '../src/confirm-dialog';
+import { retireLiveShowcasePlacements } from '../src/showcase-fixtures';
 
 /**
  * Vitrin, package first: the right is bought before the card is written, the
@@ -336,6 +337,11 @@ async function confirmDangerousAction(page: Page, label: string) {
   await expect(dialog).toBeVisible();
   return dialog;
 }
+
+// The home shelf is the whole suite's: no card this file published stays on it.
+test.afterEach(async () => {
+  await retireLiveShowcasePlacements();
+});
 
 test.describe('vitrin: paket-önce akış', () => {
   test('paketsiz sağlayıcı kart açamaz; paket alır, kart oluşturur, onay sonrası otomatik yayına girer', async ({
