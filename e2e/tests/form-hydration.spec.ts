@@ -16,7 +16,7 @@ import {
   holdNextScripts,
 } from '../src/hydration';
 import { primaryRuntime } from '../src/runtime';
-import { seedApprovedShowcaseCard, seedLiveShowcasePlacement } from '../src/showcase-fixtures';
+import { retireShowcasePlacements, seedApprovedShowcaseCard, seedLiveShowcasePlacement } from '../src/showcase-fixtures';
 
 /**
  * FORM-HYDRATION-001 — what a visitor types before the JavaScript arrives.
@@ -33,6 +33,13 @@ import { seedApprovedShowcaseCard, seedLiveShowcasePlacement } from '../src/show
  * used to post without one.
  */
 
+/** Every run this file put on the air, retired after each test so the home shelf stays other specs'. */
+const placementsOnAir: string[] = [];
+
+test.afterEach(async () => {
+  await retireShowcasePlacements(placementsOnAir.splice(0));
+});
+
 const NAME = 'Ahmet Yılmaz';
 const contactEmail = (label: string) => `e2e-hydration-${label}-${uniqueSuffix()}@example.test`;
 
@@ -47,7 +54,7 @@ async function liveCard() {
     district: location.district,
     title: 'E2E Hidrasyon Kartı',
   });
-  await seedLiveShowcasePlacement({
+  const { placement } = await seedLiveShowcasePlacement({
     providerId: owner.id,
     cardId: card.id,
     versionId: version.id,
@@ -55,6 +62,7 @@ async function liveCard() {
     city: location.city,
     district: location.district,
   });
+  placementsOnAir.push(placement.id);
   return card;
 }
 

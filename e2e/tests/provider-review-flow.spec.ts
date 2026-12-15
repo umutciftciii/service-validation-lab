@@ -35,7 +35,7 @@ import {
   setProviderReviewsEnabled,
 } from '../src/review-fixtures';
 import { primaryRuntime } from '../src/runtime';
-import { seedApprovedShowcaseCard, seedLiveShowcasePlacement } from '../src/showcase-fixtures';
+import { retireShowcasePlacements, seedApprovedShowcaseCard, seedLiveShowcasePlacement } from '../src/showcase-fixtures';
 
 /**
  * A customer rates the business that did the job; everybody else sees only
@@ -83,12 +83,16 @@ function publicRowWith(page: Page, text: string) {
   return page.getByTestId('public-review-row').filter({ hasText: text });
 }
 
+/** Every run this file put on the air, retired after each test so the home shelf stays other specs'. */
+const placementsOnAir: string[] = [];
+
 test.describe('provider review flow', () => {
   test.beforeEach(async () => {
     await setProviderReviewsEnabled(false);
   });
 
   test.afterEach(async () => {
+    await retireShowcasePlacements(placementsOnAir.splice(0));
     await setProviderReviewsEnabled(false);
     expect(await isProviderReviewsEnabled()).toBe(false);
   });
@@ -683,7 +687,7 @@ test.describe('provider review flow', () => {
       district: location.district,
       title: cardTitle,
     });
-    await seedLiveShowcasePlacement({
+    const { placement } = await seedLiveShowcasePlacement({
       providerId: ownerAccount.id,
       cardId: card.id,
       versionId: version.id,
@@ -691,6 +695,7 @@ test.describe('provider review flow', () => {
       city: location.city,
       district: location.district,
     });
+    placementsOnAir.push(placement.id);
 
     const customer = await Actor.open(browser, 'customer', primaryRuntime);
     const owner = await Actor.open(browser, 'owner', primaryRuntime);
