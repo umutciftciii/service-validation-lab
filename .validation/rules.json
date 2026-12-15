@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "overlay": {
+    "description": "Paths owned by this repository. Source files at these paths are replaced, never copied.",
+    "prefixes": {
+      ".github/workflows/": "workflow of this repository (the scripts it calls come from the source)",
+      ".validation/": "export rules, tool and manifest",
+      "README.md": "repository readme",
+      "SECURITY.md": "vulnerability reporting"
+    }
+  },
+  "adapted": {
+    "description": "Source files this repository carries an adapted copy of, with the blob id that copy was made from. Export fails closed when the source file differs: carry the change over, then update the id.",
+    "files": {
+      ".github/workflows/ci.yml": "8555e6fdb2f90059fc86db4fe7866ac343805f30"
+    }
+  },
+  "exclude": {
+    "description": "Source paths that are never exported (glob, matched against the full path).",
+    "patterns": {
+      "docs/**": "plans, delivery reports, screenshots, runbooks and security notes; no build or test reads them",
+      "MARKETPLACE_BOOTSTRAP_PLAN.md": "business plan",
+      "scripts/ops/*.md": "operations runbooks",
+      ".claude/**": "local tooling",
+      "**/.env": "local secrets",
+      "**/.env.*": "local secrets (the committed example is re-included below)"
+    }
+  },
+  "include": {
+    "description": "Exceptions to the exclusions above, needed by tests or CI.",
+    "paths": {
+      ".env.example": "placeholder values only; read by the ops tests"
+    }
+  },
+  "forbidden_paths": {
+    "description": "Export fails closed if an included path matches one of these.",
+    "patterns": {
+      "**/*.pem": "certificate or key",
+      "**/*.key": "private key",
+      "**/*.p12": "key store",
+      "**/*.pfx": "key store",
+      "**/id_rsa*": "ssh key",
+      "**/*.sqlite": "database file",
+      "**/*.db": "database file",
+      "**/*.dump": "database dump",
+      "**/*.sql.gz": "database dump",
+      "**/*.zip": "archive",
+      "**/*.docx": "office document",
+      "**/*.xlsx": "office document",
+      "**/*.pdf": "document",
+      "**/*.csv": "tabular data export"
+    }
+  },
+  "forbidden_content": {
+    "description": "Export fails closed if an exported file matches one of these (Python regular expressions). Personal-data patterns are added from private-rules.json.",
+    "patterns": {
+      "private-key-block": "-----BEGIN (RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----",
+      "github-token": "\\b(ghp|gho|ghs|ghu|ghr|github_pat)_[A-Za-z0-9_]{20,}",
+      "aws-key": "\\b(AKIA|ASIA)[0-9A-Z]{16}\\b",
+      "resend-key": "\\bre_[A-Za-z0-9]{8}_[A-Za-z0-9]{20,}\\b",
+      "telegram-bot-token": "\\b[0-9]{8,10}:AA[A-Za-z0-9_-]{33}\\b",
+      "turnstile-secret": "\\b0x4AAAAAAA(?!-not-a-real)[A-Za-z0-9_-]{20,}\\b",
+      "signed-jwt": "\\beyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{20,}"
+    }
+  },
+  "transform": {
+    "description": "Pseudonymised files. The replacement table is kept outside this repository (private-rules.json on the maintainer machine); every replacement must match, otherwise the export fails.",
+    "files": {
+      "apps/admin/lib/dashboard-overview.ts": "pseudonymised",
+      "apps/admin/test/admin-account.spec.ts": "pseudonymised",
+      "apps/admin/test/dashboard-overview.spec.tsx": "pseudonymised",
+      "apps/admin/test/seo-screens.spec.tsx": "pseudonymised",
+      "apps/api/test/ops-alert-recipients.spec.ts": "pseudonymised",
+      "apps/api/test/super-admin-transition.spec.ts": "pseudonymised"
+    }
+  }
+}

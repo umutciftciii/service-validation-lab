@@ -1,0 +1,20 @@
+# The default gitleaks rules, minus the exact synthetic values the test suites use. A value is
+# listed only after it was read in its test; a new finding fails the run.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic test fixtures: an idempotency key, a made-up passphrase, base64 of 'fake-token-value' and 'fake-activation'"
+condition = "AND"
+paths = [
+  '''^apps/admin/test/credit-amount\.spec\.ts$''',
+  '''^apps/admin/test/password-reset-screens\.spec\.tsx$''',
+  '''^apps/api/test/transactional-email-render\.spec\.ts$''',
+]
+regexTarget = "secret"
+regexes = [
+  '''^6f1c0b9e-2d4a-4f1e-9a51-3c2b7d8e9f00$''',
+  '''^Dort-mavi-kedi-bulutta-7$''',
+  '''^ZmFrZS10b2tlbi12YWx1ZQ$''',
+  '''^ZmFrZS1hY3RpdmF0aW9u$''',
+]

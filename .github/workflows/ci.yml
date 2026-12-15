@@ -1,0 +1,1263 @@
+# Validation CI. The jobs are those of the source repository's ci.yml, whose blob id is pinned in
+# .validation/rules.json (`adapted`): an export is refused when that file changes there, until
+# the change is carried over here. What differs: actions are pinned by commit, the token is
+# read-only, and .validation/source-checks.sh runs in `pr-evidence` (pull requests) and
+# `ci-result` (pushes). No step holds a credential for the source repository.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # A merge into main used to re-run the whole suite on a commit whose tree
+  # the pull request had already tested — every one of the last 30 merges
+  # landed exactly the tree its PR run checked out, on exactly the base it was
+  # checked out on. This job, on pushes only, proves that from GitHub's records
+  # (see .github/scripts/post-merge-gate.mjs) and answers `reuse=true` only
+  # when every link holds. Anything else — a direct push, a base that moved, a
+  # different tree, a PR run that is missing, pending, failed or incomplete,
+  # an API error, this job failing — leaves `reuse` unset or false, and the
+  # jobs below run in full. When they are not run they show as skipped,
+  # never as passed, and this job's summary links the PR run that tested the
+  # tree. Pull requests never run this job: all of them always run there.
+  post-merge-gate:
+    name: post-merge gate (reuse PR result only for an identical tree)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      reuse: ${{ steps.decide.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: .github/scripts
+      - id: decide
+        name: Compare this push with the PR run that tested it
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/post-merge-gate.mjs
+
+  # Pull requests only: records which merge commit this run tests, for the
+  # gate above to find once the PR is merged. The run's API record carries the
+  # PR head, not the merge commit, so the SHA goes into an artifact's name.
+  # It also runs the gate's own tests, the CI result rule's and the shard
+  # layout's and coverage check's, so a change to any of them is proven by the
+  # same pull request that makes it.
+  pr-evidence:
+    name: record tested merge commit
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0 # the secret scan reads every commit on every branch
+      - name: Source manifest, commit identities and secret scan
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: .validation/source-checks.sh
+      - name: Test the post-merge gate, the CI result rule and the shard checks
+        run: >-
+          node --test .github/scripts/post-merge-gate.test.mjs .github/scripts/ci-result.test.mjs
+          .github/scripts/ci-shards.test.mjs .github/scripts/shard-coverage.test.mjs
+          .github/scripts/playwright-install.test.mjs .github/scripts/cache-confirm.test.mjs
+          .github/scripts/e2e-shard-plan.test.mjs
+      - name: Record the merge commit under test
+        run: git rev-parse HEAD | tee tested-commit.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ci-tested-commit-${{ github.sha }}
+          path: tested-commit.txt
+          retention-days: 14
+
+  # CI-PERF-001: what used to be one `verify` job (typecheck, lint, every
+  # package's tests, build — ~33 minutes, nearly all of it the API suite run
+  # file after file against one database) is now three kinds of job that start
+  # together: `static` and `unit` take a few minutes, and the API suite runs as
+  # `api` shards, each on its own runner with its own PostgreSQL. Nothing about
+  # what is checked changed — the same commands, the same suites, the same
+  # timeouts — only where they run. `shard-coverage` proves afterwards that the
+  # shards together ran every test exactly once.
+  static:
+    name: static (typecheck · lint · build)
+    runs-on: ubuntu-latest
+    needs: post-merge-gate
+    # `!cancelled()` so that a skipped gate (every pull request) does not skip
+    # this job; `!= 'true'` so that only a proven reuse does.
+    if: ${{ !cancelled() && needs.post-merge-gate.outputs.reuse != 'true' }}
+
+    env:
+      # No database here: the URL is what the build and the e2e listing below
+      # read their configuration from, and neither connects to it.
+      DATABASE_URL: postgresql://taktic_user:taktic_password@localhost:5432/taktic?schema=public
+      AUTH_COOKIE_NAME: taktic_session
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 9.15.4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm db:generate
+
+      - name: Release version
+        run: |
+          node --test scripts/release/version-check.test.mjs
+          pnpm version:check
+          echo "release version: $(pnpm --silent version:check --print)"
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      # The e2e tests each Playwright job must run between its shards, written
+      # down before any shard starts: `shard-coverage` compares the shards'
+      # reports with these lists. `--list` loads the specs and starts no
+      # server. The JSON goes to a file because the config prints a line of its
+      # own on stdout.
+      - name: List every e2e test
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/shard-expected"
+          PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/shard-expected/expected-e2e.json" \
+            pnpm --filter @taktic/e2e exec playwright test --list --reporter=json >/dev/null
+          E2E_WEBKIT=1 PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/shard-expected/expected-e2e-webkit.json" \
+            pnpm --filter @taktic/e2e exec playwright test --list --reporter=json --project=webkit >/dev/null
+          for f in "$RUNNER_TEMP"/shard-expected/*.json; do
+            echo "$(basename "$f"): $(node -e 'const r=require(process.argv[1]);let n=0;const v=s=>{for(const p of s.specs??[])n+=p.tests.length;(s.suites??[]).forEach(v)};r.suites.forEach(v);console.log(n)' "$f") tests"
+          done
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: shard-expected
+          path: ${{ runner.temp }}/shard-expected
+          retention-days: 14
+          if-no-files-found: error
+
+      # CI-FONTS-001: the build must not need a font service. Every font host
+      # is unreachable from here on, so a build that still fetches one fails.
+      - name: Block font services
+        run: .github/scripts/block-font-services.sh
+
+      - name: Build
+        run: pnpm build
+
+  # Every package's unit tests except the API's, which run in the `api`
+  # shards below. Seconds, not minutes: none of them needs a database.
+  unit:
+    name: unit (web · admin · shared)
+    runs-on: ubuntu-latest
+    needs: post-merge-gate
+    if: ${{ !cancelled() && needs.post-merge-gate.outputs.reuse != 'true' }}
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 9.15.4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm db:generate
+
+      - name: Unit tests
+        run: >-
+          pnpm exec turbo run test --filter='!@taktic/api' --
+          --reporter=default --reporter=junit --reporter=json
+          --outputFile.junit=reports/junit.xml --outputFile.json=reports/results.json
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: unit-test-reports
+          path: |
+            apps/*/reports
+            packages/*/reports
+          retention-days: 14
+          if-no-files-found: error
+
+      # CI-HARDEN-001: `pnpm test:api` is a local tool and nothing else here
+      # runs it, so these are what notice a change that breaks it. Stand-ins
+      # take the place of `docker` and `pnpm`: no container, no database. Here
+      # rather than in `static`, so a failure hides neither the typecheck nor
+      # the build, and last with `!cancelled()`, so a red unit test hides
+      # neither these nor their own report. The Prisma client above is needed:
+      # the runner's preflight compares it with the schema.
+      - name: Local API runner tests
+        if: ${{ !cancelled() }}
+        run: pnpm test:api:runner
+
+  # The API integration suite (apps/api, Vitest), one slice of its files per
+  # shard. Vitest's --shard orders the files by a hash of their path and gives
+  # each shard an equal count, so a slice is stable from run to run and does
+  # not depend on what ran before. Within a shard nothing changed: one worker,
+  # files one after another (`fileParallelism: false`), every case truncating
+  # the shard's own database — two files never touch one database at once.
+  # `fail-fast: false` so one failing shard does not cancel the others: the
+  # rest still report, and a re-run repeats only the shard that failed.
+  api:
+    name: api tests (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    needs: post-merge-gate
+    if: ${{ !cancelled() && needs.post-merge-gate.outputs.reuse != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    services:
+      # Integration tests need a real PostgreSQL: they exercise Serializable
+      # transactions, unique constraints and the credit ledger, none of which a
+      # mock would reproduce faithfully. Each shard has its own service
+      # container on its own runner, so shards share no database and no server.
+      postgres:
+        image: postgres:16.6-alpine
+        env:
+          POSTGRES_DB: taktic
+          POSTGRES_USER: taktic_user
+          POSTGRES_PASSWORD: taktic_password
+        ports:
+          - 5432:5432
+        # The data directory lives on a tmpfs: every byte PostgreSQL writes in
+        # this job is thrown away with the runner, so a disk is only latency —
+        # and on a hosted runner that latency is what varies from one VM to the
+        # next (the same commit has taken 13 and 47 minutes). Memory does not
+        # vary. 2 GiB is an explicit ceiling, not a reservation: tmpfs takes
+        # only what is written, and the databases here are tens of megabytes.
+        # The WAL is what fills it: with max_wal_size at its 1 GiB default a
+        # shard's resets let it outgrow the ceiling, and PostgreSQL PANICs on
+        # "No space left on device" (CI-002, 2026-12-13). The first step below
+        # caps it at 256 MB with a 30 s checkpoint, as `pnpm test:api` has done
+        # since CI-PERF-002, so the two run the same server. The durability
+        # settings that pair with this are applied by the first step below —
+        # a service takes no command-line arguments.
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=2g
+          --health-cmd "pg_isready -U taktic_user -d taktic"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # The suite derives its own database from this URL and refuses to run
+      # against anything not ending in _test, so the job never touches the
+      # database named here. TEST_DATABASE_SLUG names that database after the
+      # shard (taktic_api_shard_<n>_test), which the step after the tests
+      # checks for.
+      #
+      # connection_limit is pinned: Prisma's default pool is 2 x physical
+      # cores + 1, so it followed the runner. The 2026-11-29 ubuntu-26.04
+      # image reports one physical core (pool 3), and the row-lock race specs
+      # (status-transition-guards, campaign-engine limits) need a holder, a
+      # parked writer and a pg_stat_activity probe at once, plus the app's own
+      # request: with 3 they starve. Pool 3 reproduces it locally; 5 is green.
+      DATABASE_URL: postgresql://taktic_user:taktic_password@localhost:5432/taktic?schema=public&connection_limit=5
+      TEST_DATABASE_SLUG: api_shard_${{ matrix.shard }}
+      AUTH_COOKIE_NAME: taktic_session
+
+    steps:
+      # Durability off, because there is nothing to be durable for: the data
+      # directory is a tmpfs (see the service above) and vanishes with the
+      # runner. fsync, synchronous_commit and full_page_writes only decide when
+      # a write is forced to storage; constraints, transactions and isolation
+      # levels are not touched, so the suite proves exactly what it proved
+      # before. They are set here rather than on the server command line
+      # because a service container takes none: `options` are `docker create`
+      # flags. All three are reloadable, so a reload is enough and nothing
+      # restarts. The step then reads back the mount and the settings and
+      # fails unless both are what this job relies on — the log carries the
+      # evidence, and only that: docker exec speaks over the container's
+      # socket, so no password or connection string appears anywhere.
+      - name: Configure PostgreSQL for disposable CI storage
+        env:
+          PG: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec "$PG" psql -v ON_ERROR_STOP=1 -q -U taktic_user -d taktic \
+            -c "ALTER SYSTEM SET fsync = off" \
+            -c "ALTER SYSTEM SET synchronous_commit = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" \
+            -c "ALTER SYSTEM SET max_wal_size = '256MB'" \
+            -c "ALTER SYSTEM SET checkpoint_timeout = '30s'" \
+            -c "SELECT pg_reload_conf()"
+
+          mount=$(docker exec "$PG" awk '$2 == "/var/lib/postgresql/data" { print $3, $4 }' /proc/mounts)
+          echo "data directory mount: ${mount:-<none>}"
+          case "$mount" in
+            tmpfs*) ;;
+            *) echo "::error::PostgreSQL data directory is not on a tmpfs"; exit 1 ;;
+          esac
+
+          settings=$(docker exec "$PG" psql -v ON_ERROR_STOP=1 -tA -U taktic_user -d taktic \
+            -c "SELECT name || '=' || setting FROM pg_settings WHERE name IN ('checkpoint_timeout', 'fsync', 'full_page_writes', 'max_wal_size', 'synchronous_commit') ORDER BY name")
+          echo "$settings"
+          [ "$(printf '%s\n' "$settings" | tr '\n' ' ')" = "checkpoint_timeout=30 fsync=off full_page_writes=off max_wal_size=256 synchronous_commit=off " ] \
+            || { echo "::error::PostgreSQL durability settings were not applied"; exit 1; }
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 9.15.4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm db:generate
+
+      # `exec vitest run`, not the package's `test` script: through
+      # `pnpm --filter … test`, pnpm parses --shard and --outputFile.* as its
+      # own options and refuses them. The script is `vitest run` and nothing
+      # else, so this is the same command.
+      - name: API tests (this shard's files)
+        run: >-
+          pnpm --filter @taktic/api exec vitest run
+          --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          --reporter=default --reporter=junit --reporter=json
+          --outputFile.junit=reports/junit.xml --outputFile.json=reports/results.json
+
+      # Proof that the shard stayed inside its own database. The service holds
+      # only what this runner created: the base database the suite derives its
+      # name from (never connected to by a test — no row may have been written
+      # in it), the shard's own test database, and the scratch database
+      # match-round-migration.spec.ts creates next to it. Anything else, or the
+      # shard's database missing, fails the job.
+      - name: Prove this shard used only its own database
+        if: ${{ !cancelled() }}
+        env:
+          PG: ${{ job.services.postgres.id }}
+          SHARD_DB: taktic_api_shard_${{ matrix.shard }}_test
+        run: |
+          set -euo pipefail
+          q() { docker exec "$PG" psql -v ON_ERROR_STOP=1 -tA -U taktic_user -d postgres -c "$1"; }
+          q "SELECT datname || ': ' || xact_commit || ' commits, ' || tup_inserted || ' inserted, ' || tup_updated || ' updated, ' || tup_deleted || ' deleted' FROM pg_stat_database WHERE datname IS NOT NULL ORDER BY 1"
+          scratch="${SHARD_DB%_test}_m1_test"
+          others=$(q "SELECT string_agg(datname, ', ') FROM pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres', 'taktic', '$SHARD_DB', '$scratch')")
+          [ -z "$others" ] || { echo "::error::databases other than this shard's on its service: $others"; exit 1; }
+          [ "$(q "SELECT count(*) FROM pg_database WHERE datname = '$SHARD_DB'")" = 1 ] \
+            || { echo "::error::$SHARD_DB was never created: the suite ran against another database"; exit 1; }
+          written=$(q "SELECT tup_inserted + tup_updated + tup_deleted FROM pg_stat_database WHERE datname = 'taktic'")
+          [ "$written" = 0 ] || { echo "::error::$written rows were written to the base database taktic"; exit 1; }
+          echo "shard ${{ matrix.shard }} used $SHARD_DB only"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: test-report-api-${{ matrix.shard }}
+          path: apps/api/reports
+          retention-days: 14
+          if-no-files-found: error
+
+  e2e:
+    name: e2e chromium (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    needs: post-merge-gate
+    if: ${{ !cancelled() && needs.post-merge-gate.outputs.reuse != 'true' }}
+
+    # A separate job, not extra steps on `static`: it needs a browser and boots
+    # six application processes, so keeping it apart means a type error still
+    # fails in a minute instead of waiting behind a browser download.
+    #
+    # Sharded (CI-PERF-001): each shard runs whole spec files (the suite is not
+    # fullyParallel), and each shard is a runner of its own — its own
+    # PostgreSQL, its own six servers on the same ports nobody else uses
+    # there, its own outbox and artifacts directory. Which files a shard runs
+    # is planned from their measured durations (CI-PERF-002C, see the
+    # planning step), not cut by test count as --shard does. Within a shard
+    # the suite runs exactly as before: one worker, files in order, the same
+    # retries and timeouts. A test that asserts on global state ("no refund
+    # transaction exists at all") still sees only its own shard's database.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    services:
+      postgres:
+        image: postgres:16.6-alpine
+        env:
+          POSTGRES_DB: taktic
+          POSTGRES_USER: taktic_user
+          POSTGRES_PASSWORD: taktic_password
+        ports:
+          - 5432:5432
+        # Same tmpfs and ceiling as `api`, for the same reason; the first
+        # step below applies the matching durability settings.
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=2g
+          --health-cmd "pg_isready -U taktic_user -d taktic"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # The suite derives `taktic_e2e` from this URL and refuses to start
+      # against any database whose name does not end in _e2e — the integration
+      # suite's included.
+      DATABASE_URL: postgresql://taktic_user:taktic_password@localhost:5432/taktic?schema=public
+      AUTH_COOKIE_NAME: taktic_session
+      E2E_REPORT_DIR: ${{ github.workspace }}/e2e/.artifacts/shard-report
+
+    steps:
+      # Identical to the step of the same name on `api`; see the notes there.
+      - name: Configure PostgreSQL for disposable CI storage
+        env:
+          PG: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec "$PG" psql -v ON_ERROR_STOP=1 -q -U taktic_user -d taktic \
+            -c "ALTER SYSTEM SET fsync = off" \
+            -c "ALTER SYSTEM SET synchronous_commit = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" \
+            -c "ALTER SYSTEM SET max_wal_size = '256MB'" \
+            -c "ALTER SYSTEM SET checkpoint_timeout = '30s'" \
+            -c "SELECT pg_reload_conf()"
+
+          mount=$(docker exec "$PG" awk '$2 == "/var/lib/postgresql/data" { print $3, $4 }' /proc/mounts)
+          echo "data directory mount: ${mount:-<none>}"
+          case "$mount" in
+            tmpfs*) ;;
+            *) echo "::error::PostgreSQL data directory is not on a tmpfs"; exit 1 ;;
+          esac
+
+          settings=$(docker exec "$PG" psql -v ON_ERROR_STOP=1 -tA -U taktic_user -d taktic \
+            -c "SELECT name || '=' || setting FROM pg_settings WHERE name IN ('checkpoint_timeout', 'fsync', 'full_page_writes', 'max_wal_size', 'synchronous_commit') ORDER BY name")
+          echo "$settings"
+          [ "$(printf '%s\n' "$settings" | tr '\n' ' ')" = "checkpoint_timeout=30 fsync=off full_page_writes=off max_wal_size=256 synchronous_commit=off " ] \
+            || { echo "::error::PostgreSQL durability settings were not applied"; exit 1; }
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 9.15.4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm db:generate
+
+      # CI-PERF-002C: this shard's spec files, balanced by the seconds they
+      # took on earlier runs (.github/scripts/e2e-shard-plan.mjs, history in
+      # e2e-shard-durations.json next to it). Each shard lists the suite the
+      # way `static` does — `--list` starts no server — and computes the same
+      # plan from that and the committed durations; the plan goes next to the
+      # report, where shard-coverage checks it against its own computation and
+      # against what the shard ran. A new spec file without history is
+      # estimated from its test count; a missing or broken history falls back
+      # to test counts with a warning. Playwright's own selection from the
+      # test list is then checked against the plan.
+      - name: Plan this shard's files by measured duration
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/e2e-list.json" \
+            pnpm --filter @taktic/e2e exec playwright test --list --reporter=json >/dev/null
+          node .github/scripts/e2e-shard-plan.mjs plan e2e ${{ matrix.shard }} "$RUNNER_TEMP/e2e-list.json" \
+            "$RUNNER_TEMP/e2e-test-list.txt" "$E2E_REPORT_DIR/plan.json"
+          # --test-list does not fail on a line that matches nothing; check
+          # Playwright's own selection against the plan before any test runs.
+          PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/e2e-selected.json" \
+            pnpm --filter @taktic/e2e exec playwright test --list --reporter=json --test-list="$RUNNER_TEMP/e2e-test-list.txt" >/dev/null
+          node .github/scripts/e2e-shard-plan.mjs verify "$E2E_REPORT_DIR/plan.json" ${{ matrix.shard }} "$RUNNER_TEMP/e2e-selected.json"
+
+      # Chromium only. The critical journeys are about server actions, sessions
+      # and pricing rules — none of which differ by browser engine — so a second
+      # engine would double the runtime of every PR to re-test the same API.
+      # CI-PERF-002A: the browser and its system packages through
+      # playwright-install.sh rather than `playwright install --with-deps`.
+      # The apt files come from a cache only after their SHA256 matches the
+      # signed package index; whatever is missing or wrong is downloaded. Every
+      # phase is bounded; a slow mirror is waited for while it moves, and one
+      # that stalls hands over to Playwright's own install-deps (CI-PERF-002B).
+      # Either way the step fails unless Playwright then reports every system
+      # dependency installed.
+      - name: Resolve Chromium's system packages
+        id: pw-deps
+        run: .github/scripts/playwright-install.sh resolve chromium
+
+      - name: Restore cached system packages
+        id: pw-apt-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ steps.pw-deps.outputs.dir }}
+          key: ${{ steps.pw-deps.outputs.key }}
+          restore-keys: ${{ steps.pw-deps.outputs.restore-prefix }}
+
+      - name: Install Chromium
+        id: pw-install
+        env:
+          PW_CACHE_RESULT: ${{ steps.pw-apt-cache.outputs.cache-hit == 'true' && 'exact' || (steps.pw-apt-cache.outputs.cache-matched-key != '' && 'partial' || 'miss') }}
+        run: .github/scripts/playwright-install.sh install chromium
+
+      # One shard stores the verified files under this exact key; the others
+      # would only race it for the same entry. Only after the verified path
+      # completed: after the install-deps fallback the directory is partial.
+      - name: Save system packages for the next run
+        if: matrix.shard == 1 && steps.pw-apt-cache.outputs.cache-hit != 'true' && steps.pw-install.outputs.cacheable == 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ steps.pw-deps.outputs.dir }}
+          key: ${{ steps.pw-deps.outputs.key }}
+
+      # CI-FONTS-001: the build must not need a font service. Every font host
+      # is unreachable from here on, so a build that still fetches one fails.
+      - name: Block font services
+        run: .github/scripts/block-font-services.sh
+
+      # What `pnpm e2e` runs, in two steps so the log times the build and the
+      # tests apart; the package script still prepares the database first.
+      - name: Build
+        run: pnpm build
+
+      - name: End-to-end tests (this shard's files)
+        run: pnpm --filter @taktic/e2e e2e --test-list="$RUNNER_TEMP/e2e-test-list.txt"
+
+      # Same check as the `api` shards: only the base and the e2e database on
+      # this shard's service, and no row written to the base.
+      - name: Prove this shard used only its own database
+        if: ${{ !cancelled() }}
+        env:
+          PG: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          q() { docker exec "$PG" psql -v ON_ERROR_STOP=1 -tA -U taktic_user -d postgres -c "$1"; }
+          q "SELECT datname || ': ' || xact_commit || ' commits, ' || tup_inserted || ' inserted, ' || tup_updated || ' updated, ' || tup_deleted || ' deleted' FROM pg_stat_database WHERE datname IS NOT NULL ORDER BY 1"
+          others=$(q "SELECT string_agg(datname, ', ') FROM pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres', 'taktic', 'taktic_e2e')")
+          [ -z "$others" ] || { echo "::error::databases other than this shard's on its service: $others"; exit 1; }
+          written=$(q "SELECT tup_inserted + tup_updated + tup_deleted FROM pg_stat_database WHERE datname = 'taktic'")
+          [ "$written" = 0 ] || { echo "::error::$written rows were written to the base database taktic"; exit 1; }
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: test-report-e2e-${{ matrix.shard }}
+          path: e2e/.artifacts/shard-report
+          retention-days: 14
+          if-no-files-found: error
+
+      # Traces, screenshots and videos are only written for failures
+      # (see playwright.config.ts), so this uploads a debugging bundle exactly
+      # when there is something to debug.
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: e2e-artifacts-${{ matrix.shard }}
+          path: |
+            e2e/.artifacts/test-results
+            e2e/.artifacts/report
+          retention-days: 7
+          if-no-files-found: ignore
+
+  e2e-webkit:
+    name: e2e webkit (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    needs: post-merge-gate
+    if: ${{ !cancelled() && needs.post-merge-gate.outputs.reuse != 'true' }}
+
+    # Its own job rather than a second project on the one above, for the reason
+    # that one is Chromium-only: a second engine over the whole suite would
+    # double every pull request to re-test the same API. What WebKit is here for
+    # is the two things an engine really decides — the cookie each sign-in flow
+    # leaves the browser holding, where the reported Safari failure was, and the
+    # panel layouts at phone widths, where the reported iPhone one was. It runs
+    # those specs and nothing else, in parallel with the job above and without
+    # adding a browser download to it. Sharded the same way as `e2e`.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+
+    services:
+      postgres:
+        image: postgres:16.6-alpine
+        env:
+          POSTGRES_DB: taktic
+          POSTGRES_USER: taktic_user
+          POSTGRES_PASSWORD: taktic_password
+        ports:
+          - 5432:5432
+        # Same tmpfs and ceiling as `api`, for the same reason; the first
+        # step below applies the matching durability settings.
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=2g
+          --health-cmd "pg_isready -U taktic_user -d taktic"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # Same derivation and same refusal as the job above: the suite appends
+      # _e2e and will not start against anything else. Every shard of both
+      # jobs has its own service container, so none shares the database.
+      DATABASE_URL: postgresql://taktic_user:taktic_password@localhost:5432/taktic?schema=public
+      AUTH_COOKIE_NAME: taktic_session
+      E2E_REPORT_DIR: ${{ github.workspace }}/e2e/.artifacts/shard-report
+
+    steps:
+      # Identical to the step of the same name on `api`; see the notes there.
+      - name: Configure PostgreSQL for disposable CI storage
+        env:
+          PG: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec "$PG" psql -v ON_ERROR_STOP=1 -q -U taktic_user -d taktic \
+            -c "ALTER SYSTEM SET fsync = off" \
+            -c "ALTER SYSTEM SET synchronous_commit = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" \
+            -c "ALTER SYSTEM SET max_wal_size = '256MB'" \
+            -c "ALTER SYSTEM SET checkpoint_timeout = '30s'" \
+            -c "SELECT pg_reload_conf()"
+
+          mount=$(docker exec "$PG" awk '$2 == "/var/lib/postgresql/data" { print $3, $4 }' /proc/mounts)
+          echo "data directory mount: ${mount:-<none>}"
+          case "$mount" in
+            tmpfs*) ;;
+            *) echo "::error::PostgreSQL data directory is not on a tmpfs"; exit 1 ;;
+          esac
+
+          settings=$(docker exec "$PG" psql -v ON_ERROR_STOP=1 -tA -U taktic_user -d taktic \
+            -c "SELECT name || '=' || setting FROM pg_settings WHERE name IN ('checkpoint_timeout', 'fsync', 'full_page_writes', 'max_wal_size', 'synchronous_commit') ORDER BY name")
+          echo "$settings"
+          [ "$(printf '%s\n' "$settings" | tr '\n' ' ')" = "checkpoint_timeout=30 fsync=off full_page_writes=off max_wal_size=256 synchronous_commit=off " ] \
+            || { echo "::error::PostgreSQL durability settings were not applied"; exit 1; }
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 9.15.4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm db:generate
+
+      # CI-PERF-002C: this shard's spec files, balanced by the seconds they
+      # took on earlier runs (.github/scripts/e2e-shard-plan.mjs, history in
+      # e2e-shard-durations.json next to it). Each shard lists the suite the
+      # way `static` does — `--list` starts no server — and computes the same
+      # plan from that and the committed durations; the plan goes next to the
+      # report, where shard-coverage checks it against its own computation and
+      # against what the shard ran. A new spec file without history is
+      # estimated from its test count; a missing or broken history falls back
+      # to test counts with a warning. Playwright's own selection from the
+      # test list is then checked against the plan.
+      - name: Plan this shard's files by measured duration
+        run: |
+          set -euo pipefail
+          E2E_WEBKIT=1 PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/e2e-list.json" \
+            pnpm --filter @taktic/e2e exec playwright test --list --reporter=json --project=webkit >/dev/null
+          node .github/scripts/e2e-shard-plan.mjs plan e2e-webkit ${{ matrix.shard }} "$RUNNER_TEMP/e2e-list.json" \
+            "$RUNNER_TEMP/e2e-test-list.txt" "$E2E_REPORT_DIR/plan.json"
+          # --test-list does not fail on a line that matches nothing; check
+          # Playwright's own selection against the plan before any test runs.
+          E2E_WEBKIT=1 PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/e2e-selected.json" \
+            pnpm --filter @taktic/e2e exec playwright test --list --reporter=json --project=webkit --test-list="$RUNNER_TEMP/e2e-test-list.txt" >/dev/null
+          node .github/scripts/e2e-shard-plan.mjs verify "$E2E_REPORT_DIR/plan.json" ${{ matrix.shard }} "$RUNNER_TEMP/e2e-selected.json"
+
+      # CI-PERF-002A: the browser and its system packages through
+      # playwright-install.sh rather than `playwright install --with-deps`.
+      # The apt files come from a cache only after their SHA256 matches the
+      # signed package index; whatever is missing or wrong is downloaded. Every
+      # phase is bounded; a slow mirror is waited for while it moves, and one
+      # that stalls hands over to Playwright's own install-deps (CI-PERF-002B).
+      # Either way the step fails unless Playwright then reports every system
+      # dependency installed.
+      - name: Resolve WebKit's system packages
+        id: pw-deps
+        run: .github/scripts/playwright-install.sh resolve webkit
+
+      - name: Restore cached system packages
+        id: pw-apt-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ steps.pw-deps.outputs.dir }}
+          key: ${{ steps.pw-deps.outputs.key }}
+          restore-keys: ${{ steps.pw-deps.outputs.restore-prefix }}
+
+      - name: Install WebKit
+        id: pw-install
+        env:
+          PW_CACHE_RESULT: ${{ steps.pw-apt-cache.outputs.cache-hit == 'true' && 'exact' || (steps.pw-apt-cache.outputs.cache-matched-key != '' && 'partial' || 'miss') }}
+        run: .github/scripts/playwright-install.sh install webkit
+
+      # One shard stores the verified files under this exact key; the others
+      # would only race it for the same entry. Only after the verified path
+      # completed: after the install-deps fallback the directory is partial.
+      - name: Save system packages for the next run
+        if: matrix.shard == 1 && steps.pw-apt-cache.outputs.cache-hit != 'true' && steps.pw-install.outputs.cacheable == 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ steps.pw-deps.outputs.dir }}
+          key: ${{ steps.pw-deps.outputs.key }}
+
+      # CI-FONTS-001: the build must not need a font service. Every font host
+      # is unreachable from here on, so a build that still fetches one fails.
+      - name: Block font services
+        run: .github/scripts/block-font-services.sh
+
+      # What `pnpm e2e:webkit` runs, in two steps so the log times the build
+      # and the tests apart; the package script still prepares the database.
+      - name: Build
+        run: pnpm build
+
+      - name: Sign-in screens and mobile shells, WebKit (this shard's files)
+        run: pnpm --filter @taktic/e2e e2e:webkit --test-list="$RUNNER_TEMP/e2e-test-list.txt"
+
+      # Same check as the `e2e` shards.
+      - name: Prove this shard used only its own database
+        if: ${{ !cancelled() }}
+        env:
+          PG: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          q() { docker exec "$PG" psql -v ON_ERROR_STOP=1 -tA -U taktic_user -d postgres -c "$1"; }
+          q "SELECT datname || ': ' || xact_commit || ' commits, ' || tup_inserted || ' inserted, ' || tup_updated || ' updated, ' || tup_deleted || ' deleted' FROM pg_stat_database WHERE datname IS NOT NULL ORDER BY 1"
+          others=$(q "SELECT string_agg(datname, ', ') FROM pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres', 'taktic', 'taktic_e2e')")
+          [ -z "$others" ] || { echo "::error::databases other than this shard's on its service: $others"; exit 1; }
+          written=$(q "SELECT tup_inserted + tup_updated + tup_deleted FROM pg_stat_database WHERE datname = 'taktic'")
+          [ "$written" = 0 ] || { echo "::error::$written rows were written to the base database taktic"; exit 1; }
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: test-report-e2e-webkit-${{ matrix.shard }}
+          path: e2e/.artifacts/shard-report
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: e2e-webkit-artifacts-${{ matrix.shard }}
+          path: |
+            e2e/.artifacts/test-results
+            e2e/.artifacts/report
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The proof that splitting the suites lost nothing: every API spec file ran
+  # in exactly one `api` shard and every test in it passed; every e2e test the
+  # `static` job listed ran in exactly one shard of its browser's job and ended
+  # passed (or flaky: failed, then passed on the retry the suite allows), and
+  # each e2e shard ran exactly the files its duration plan gave it. A
+  # shard that never reported — dropped from the matrix, cancelled, crashed
+  # before writing its report — fails this job, and so does a skipped test.
+  # It runs even when a shard failed, so the summary says what is missing.
+  shard-coverage:
+    name: shard coverage (every test exactly once)
+    runs-on: ubuntu-latest
+    needs: [post-merge-gate, static, api, e2e, e2e-webkit]
+    if: ${{ !cancelled() && needs.post-merge-gate.outputs.reuse != 'true' }}
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: |
+            .github/scripts
+            apps/api/test
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: test-report-*
+          path: reports
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: shard-expected
+          path: reports
+
+      - name: Every test ran in exactly one shard and passed
+        run: node .github/scripts/shard-coverage.mjs reports
+
+  ops:
+    name: ops (compose · scripts · production images)
+    runs-on: ubuntu-latest
+    needs: post-merge-gate
+    if: ${{ !cancelled() && needs.post-merge-gate.outputs.reuse != 'true' }}
+
+    # The deploy contract (OPS-004 / OPS-006 / OPS-002), proven on every pull
+    # request without touching any real host. Its own job, in parallel with
+    # the others: it needs Docker, not the browser or the integration
+    # database, and its few minutes of image builds sit well inside the e2e
+    # job's runtime, so it adds nothing to a PR's wall-clock time.
+    #
+    #   0. secret scan (STG-003): no credential and no well-known starting
+    #      password in any tracked file; a finding prints its place and a
+    #      redacted preview, never the value
+    #   1. shell scripts: bash -n + shellcheck (warnings and above)
+    #   2. compose security: the audit's own tests, then the audit of the
+    #      real files — docker-compose.prod.yml alone must publish api, web and
+    #      admin on 127.0.0.1 only and PostgreSQL nowhere
+    #   3. the four production images, built from `git archive` of this commit
+    #   4. what is inside them: no .env / .git / dumps, non-root, no dev tools
+    #   5. boot: a throwaway prod stack on an empty database — migrate deploy
+    #      through the guard, api/web/admin healthy, then scripts/ops/smoke.sh.
+    #      Configured as staging runs: NODE_ENV=production (the file's literal),
+    #      APP_ENVIRONMENT=staging, Lemon Squeezy's sandbox provider, Resend
+    #   6. the deploy preflight and `deploy-staging.sh --check` against that
+    #      running stack, then the uploads ownership fix on a real root-owned
+    #      volume, with a second volume proving nothing else is touched
+    #   7. backup + isolated restore rehearsal of that database
+    #   8. P3009 recovery against the real migrate image's Prisma, on a
+    #      throwaway PostgreSQL with no network: a failing migration rolls
+    #      back whole, one that commits half-way does not (and the recovery
+    #      analysis says so), and the guard refuses resolve-rolled-back outside
+    #      staging or unconfirmed, while Prisma refuses a migration that is not
+    #      in a failed state
+    #
+    # Placeholders only: the .env written below holds no secret (Cloudflare's
+    # published always-pass Turnstile test keys and throwaway values in the
+    # shape each reader expects; nothing here contacts Lemon Squeezy or
+    # Resend). The public URLs are example.test names: the stack is reached
+    # over its loopback ports, and the runtime contract wants public https.
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Secret scan
+        run: |
+          node --test scripts/security/secret-scan.test.mjs
+          node scripts/security/secret-scan.mjs
+
+      - name: Shell scripts
+        run: |
+          for f in scripts/ops/*.sh .github/scripts/*.sh; do bash -n "$f"; done
+          shellcheck --version | head -n 2
+          shellcheck -S warning -x -P scripts/ops scripts/ops/*.sh
+          shellcheck -S warning .github/scripts/*.sh
+
+      - name: Compose security
+        run: |
+          node --test scripts/ops/compose-security.test.mjs scripts/ops/runtime-contract.test.mjs scripts/ops/ops-scripts.test.mjs scripts/ops/migration-recovery.test.mjs
+          node scripts/ops/compose-security.mjs prod
+          node scripts/ops/compose-security.mjs dev
+
+      - name: Throwaway stack environment
+        run: |
+          cat > .env <<'EOF'
+          COMPOSE_PROJECT_NAME=taktic-ci
+          APP_ENVIRONMENT=staging
+          POSTGRES_PASSWORD=ci-placeholder
+          NEXT_PUBLIC_API_URL=https://api-staging.example.test
+          NEXT_PUBLIC_WEB_URL=https://staging.example.test
+          API_PUBLIC_URL=https://api-staging.example.test
+          WEB_APP_URL=https://staging.example.test
+          WEB_ORIGIN=https://staging.example.test
+          ADMIN_ORIGIN=https://admin-staging.example.test
+          TURNSTILE_MODE=cloudflare
+          TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+          TURNSTILE_SITE_KEY=1x00000000000000000000AA
+          TURNSTILE_EXPECTED_HOSTNAMES=staging.example.test,admin-staging.example.test
+          TRUST_PROXY=1
+          WEB_TRUST_PROXY=true
+          PROMOTION_FINGERPRINT_KEY=ci-placeholder-fingerprint-key-not-a-secret-0001
+          PROMOTION_FINGERPRINT_KEY_VERSION=1
+          # OBS-ALERT-002: base64 of the 32-byte text "ci-placeholder-recipient-key-001".
+          OPS_ALERT_RECIPIENT_ENC_KEYS=v1:Y2ktcGxhY2Vob2xkZXItcmVjaXBpZW50LWtleS0wMDE=
+          OPS_ALERT_RECIPIENT_ENC_KEY_ACTIVE=v1
+          OPS_ALERT_RECIPIENT_HMAC_KEY=ci-placeholder-recipient-hmac-key-not-a-secret-0001
+          OPS_ALERT_RECIPIENT_HMAC_KEY_VERSION=1
+          EMAIL_TRANSPORT=resend
+          RESEND_API_KEY=re_ciPlaceholderNotARealKey
+          EMAIL_FROM="Taktick <noreply@notify.taktick.com.tr>"
+          PAYMENT_PROVIDER=lemon-squeezy-test
+          LEMON_SQUEEZY_API_KEY=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.ciPlaceholderNotARealCredential
+          LEMON_SQUEEZY_STORE_ID=424242
+          LEMON_SQUEEZY_WEBHOOK_SECRET=ci-placeholder-webhook-secret-not-real
+          LEMON_SQUEEZY_VARIANT_MAP=baslangic:111,profesyonel:222
+          EOF
+          echo "TAKTIC_IMAGE_TAG=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "TAKTIC_BACKUP_DIR=$RUNNER_TEMP/taktic-backups" >> "$GITHUB_ENV"
+
+      - name: Build production images
+        run: scripts/ops/build-images.sh "$TAKTIC_IMAGE_TAG"
+
+      - name: Image contents
+        run: scripts/ops/check-image-contents.sh "$TAKTIC_IMAGE_TAG"
+
+      - name: Boot the production stack and smoke it
+        run: |
+          set -euo pipefail
+          prod() { docker compose -f docker-compose.prod.yml "$@"; }
+          node scripts/ops/compose-security.mjs prod --use-env
+          prod up -d --wait postgres
+          prod --profile tools run --rm --no-deps -T migrate deploy
+          prod --profile tools run --rm --no-deps -T migrate status
+          prod --profile tools run --rm --no-deps -T migrate drift
+          prod up -d --no-deps --wait --wait-timeout 180 api
+          prod up -d --no-deps --wait --wait-timeout 180 web admin
+          scripts/ops/smoke.sh --sha "$TAKTIC_IMAGE_TAG"
+          test "$(docker exec taktic-api printenv NODE_ENV)" = production
+
+      - name: Readiness through a database outage
+        run: |
+          set -euo pipefail
+          # OBS-READY-001 on the real image: readiness reports the migrations
+          # this commit ships; with PostgreSQL stopped it is a 503 while
+          # liveness stays 200 and the API process neither exits nor restarts;
+          # with PostgreSQL back the same process is ready again.
+          ready() { curl -sS -o /tmp/ready.json -w '%{http_code}' --max-time 10 http://127.0.0.1:3001/health/ready || echo 000; }
+          expected="$(find prisma/migrations -mindepth 2 -maxdepth 2 -name migration.sql | wc -l | tr -d ' ')"
+          test "$(ready)" = 200
+          grep -q "\"applied\":$expected}" /tmp/ready.json || { cat /tmp/ready.json; exit 1; }
+          started="$(docker inspect -f '{{.State.StartedAt}}' taktic-api)"
+          restarts="$(docker inspect -f '{{.RestartCount}}' taktic-api)"
+
+          docker stop taktic-postgres >/dev/null
+          code="$(ready)"; cat /tmp/ready.json; echo
+          test "$code" = 503
+          grep -q '"database":"\(unreachable\|timeout\)"' /tmp/ready.json
+          if grep -qi 'postgres\|5432\|taktic_user' /tmp/ready.json; then echo "readiness names the connection" >&2; exit 1; fi
+          test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:3001/health)" = 200
+          # Long enough for the image's healthcheck (10 s × 6 retries) to call
+          # the container unhealthy: an unhealthy status must restart nothing.
+          sleep 75
+          test "$(docker inspect -f '{{.State.Health.Status}}' taktic-api)" = unhealthy
+          test "$(docker inspect -f '{{.State.Running}}' taktic-api)" = true
+          test "$(docker inspect -f '{{.State.StartedAt}}' taktic-api)" = "$started"
+          test "$(docker inspect -f '{{.RestartCount}}' taktic-api)" = "$restarts"
+
+          docker start taktic-postgres >/dev/null
+          for _ in $(seq 1 60); do [ "$(docker inspect -f '{{.State.Health.Status}}' taktic-postgres)" = healthy ] && break; sleep 2; done
+          for _ in $(seq 1 30); do [ "$(ready)" = 200 ] && break; sleep 2; done
+          test "$(ready)" = 200
+          grep -q "\"applied\":$expected}" /tmp/ready.json
+          # The image's healthcheck agrees on its own, with no recreate.
+          for _ in $(seq 1 30); do [ "$(docker inspect -f '{{.State.Health.Status}}' taktic-api)" = healthy ] && break; sleep 2; done
+          test "$(docker inspect -f '{{.State.Health.Status}}' taktic-api)" = healthy
+          test "$(docker inspect -f '{{.State.StartedAt}}' taktic-api)" = "$started"
+
+      - name: Deploy preflight and --check against the running stack
+        run: |
+          set -euo pipefail
+          # Every check passes on the staging contract, including the new
+          # image's own boot checks (5c) and migrate status, and --check
+          # neither fetches nor builds nor writes.
+          scripts/ops/deploy-preflight.sh --sha "$TAKTIC_IMAGE_TAG" --skip-fetch --deploy-ref HEAD --project taktic-ci
+          scripts/ops/deploy-staging.sh --sha "$TAKTIC_IMAGE_TAG" --check --deploy-ref HEAD --project taktic-ci
+          test ! -e "$TAKTIC_BACKUP_DIR"
+
+      - name: Uploads ownership fix on a real volume
+        run: |
+          set -euo pipefail
+          helper() { docker run --rm --network none "$@"; }
+          volume=taktic-ci_taktic-api-uploads
+          sentinel=taktic-ci-ownership-sentinel
+          test "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app/apps/api/uploads"}}{{.Name}}{{end}}{{end}}' taktic-api)" = "$volume"
+          # The staging host's state: a volume the old root dev API wrote, and
+          # a second volume the fix must never touch.
+          helper -v "$volume:/u" postgres:16.6-alpine sh -c 'mkdir -p /u/category-images && printf ci-data > /u/category-images/a.png && chown -R 0:0 /u'
+          docker volume create "$sentinel" >/dev/null
+          helper -v "$sentinel:/s" postgres:16.6-alpine sh -c 'mkdir -p /s/d && printf keep > /s/d/f && chown -R 0:0 /s'
+          before="$(helper -v "$volume:/u:ro" postgres:16.6-alpine sh -c 'cd /u && find . -type f -exec sha256sum {} + | sort')"
+
+          if scripts/ops/deploy-preflight.sh --sha "$TAKTIC_IMAGE_TAG" --skip-fetch --deploy-ref HEAD --project taktic-ci; then
+            echo "the preflight accepted a root-owned uploads volume without --allow-uploads-ownership-fix" >&2
+            exit 1
+          fi
+          scripts/ops/deploy-preflight.sh --sha "$TAKTIC_IMAGE_TAG" --skip-fetch --deploy-ref HEAD --project taktic-ci \
+            --allow-uploads-ownership-fix
+
+          bash -c 'source scripts/ops/lib.sh; uploads_ownership_fix "$1" "$(image_runtime_ids "taktic-api:$2")"' _ "$volume" "$TAKTIC_IMAGE_TAG"
+
+          after="$(helper -v "$volume:/u:ro" postgres:16.6-alpine sh -c 'cd /u && find . -type f -exec sha256sum {} + | sort')"
+          test "$before" = "$after"
+          test -z "$(helper -v "$volume:/u:ro" postgres:16.6-alpine sh -c 'find /u ! -user 1000 -o ! -group 1000')"
+          test "$(helper -v "$sentinel:/s:ro" postgres:16.6-alpine sh -c 'find /s -exec stat -c %u:%g {} + | sort -u')" = "0:0"
+          docker exec taktic-api sh -c 'touch uploads/category-images/.write-probe && rm uploads/category-images/.write-probe'
+          scripts/ops/deploy-preflight.sh --sha "$TAKTIC_IMAGE_TAG" --skip-fetch --deploy-ref HEAD --project taktic-ci
+          docker volume rm "$sentinel" >/dev/null
+
+      - name: Backup and isolated restore rehearsal
+        run: |
+          set -euo pipefail
+          dump="$(scripts/ops/backup-db.sh --label ci | sed -n 's/^BACKUP_FILE=//p')"
+          archive="$(scripts/ops/backup-uploads.sh --label ci --allow-empty | sed -n 's/^UPLOADS_ARCHIVE=//p')"
+          scripts/ops/restore-rehearsal.sh --db-dump "$dump" --uploads-archive "$archive" \
+            --migrate-image "taktic-migrate:$TAKTIC_IMAGE_TAG"
+
+      - name: P3009 recovery against real Prisma and PostgreSQL
+        run: |
+          set -euo pipefail
+          image="taktic-migrate:$TAKTIC_IMAGE_TAG"
+          lab="$RUNNER_TEMP/p3009-lab"
+          net=taktic-p3009-lab
+          pg=taktic-p3009-lab-pg
+          for case in atomic commit; do
+            mkdir -p "$lab/$case/migrations/20990101000000_ok" "$lab/$case/migrations/20990102000000_fail"
+            printf 'datasource db {\n  provider = "postgresql"\n  url      = env("DATABASE_URL")\n}\nmodel Probe {\n  id Int @id\n}\n' >"$lab/$case/schema.prisma"
+            printf 'provider = "postgresql"\n' >"$lab/$case/migrations/migration_lock.toml"
+            printf 'CREATE TABLE "Probe" ("id" INTEGER PRIMARY KEY);\n' >"$lab/$case/migrations/20990101000000_ok/migration.sql"
+          done
+          printf 'CREATE TABLE "LabA" ("id" INTEGER);\nALTER TABLE "Probe" ADD COLUMN "x" INTEGER;\nINSERT INTO "Probe" VALUES (1);\nDO $$ BEGIN RAISE EXCEPTION %s; END $$;\n' "'lab guard'" \
+            >"$lab/atomic/migrations/20990102000000_fail/migration.sql"
+          printf 'CREATE TABLE "LabB" ("id" INTEGER);\nCOMMIT;\nCREATE TABLE "LabC" ("id" INTEGER);\nSELECT 1/0;\n' \
+            >"$lab/commit/migrations/20990102000000_fail/migration.sql"
+          docker network create --internal "$net" >/dev/null
+          docker run -d --name "$pg" --network "$net" -e POSTGRES_USER=lab -e POSTGRES_PASSWORD=lab -e POSTGRES_DB=lab_atomic postgres:16.6-alpine >/dev/null
+          # Over TCP: the image's first-start server (initdb) listens on the
+          # socket only and is then restarted, so a socket check can pass on it.
+          until docker exec "$pg" pg_isready -q -h 127.0.0.1 -U lab -d lab_atomic; do sleep 1; done
+          docker exec "$pg" psql -X -q -U lab -d lab_atomic -c 'CREATE DATABASE lab_commit'
+          url() { echo "postgresql://lab:lab@$pg:5432/$1"; }
+          q() { docker exec -i "$pg" psql -X -tA -v ON_ERROR_STOP=1 -U lab -d "$1" -c "$2"; }
+          for case in atomic commit; do
+            if docker run --rm --network "$net" -e DATABASE_URL="$(url "lab_$case")" -v "$lab/$case:/lab:ro" \
+                --entrypoint /app/node_modules/.bin/prisma "$image" migrate deploy --schema /lab/schema.prisma; then
+              echo "the failing lab migration ($case) applied" >&2; exit 1
+            fi
+            # Prisma records the same thing in both cases: unfinished, 0 steps.
+            test "$(q "lab_$case" "SELECT applied_steps_count FROM _prisma_migrations WHERE migration_name = '20990102000000_fail' AND finished_at IS NULL")" = 0
+          done
+          # Atomic: nothing the file did survived, and the analysis agrees.
+          test "$(q lab_atomic "SELECT to_regclass('\"LabA\"') IS NULL AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'Probe' AND column_name = 'x') AND (SELECT count(*) FROM \"Probe\") = 0")" = t
+          node scripts/ops/migration-recovery.mjs analyze <"$lab/atomic/migrations/20990102000000_fail/migration.sql"
+          test -z "$(node scripts/ops/migration-recovery.mjs verify-sql <"$lab/atomic/migrations/20990102000000_fail/migration.sql" | q lab_atomic "$(cat)" | grep '|1$' || true)"
+          # Commit half-way: LabB survived, and the analysis refuses the file.
+          test "$(q lab_commit "SELECT to_regclass('\"LabB\"') IS NOT NULL AND to_regclass('\"LabC\"') IS NULL")" = t
+          if node scripts/ops/migration-recovery.mjs analyze <"$lab/commit/migrations/20990102000000_fail/migration.sql"; then
+            echo "the analysis accepted a file that commits half-way" >&2; exit 1
+          fi
+          node scripts/ops/migration-recovery.mjs verify-sql <"$lab/commit/migrations/20990102000000_fail/migration.sql" | q lab_commit "$(cat)" | grep -qx 'relation|LabB|1'
+          # The guard of the real image.
+          name=20261006120000_user_phone_e164_check
+          guard() { docker run --rm --network "$net" -e DATABASE_URL="$(url lab_atomic)" "$@"; }
+          set +e
+          guard -e APP_ENVIRONMENT=production -e TAKTIC_RESOLVE_CONFIRM="$name" "$image" resolve-rolled-back "$name"; prod_code=$?
+          guard -e APP_ENVIRONMENT=staging "$image" resolve-rolled-back "$name"; unconfirmed_code=$?
+          guard -e APP_ENVIRONMENT=staging -e TAKTIC_RESOLVE_CONFIRM="$name" "$image" resolve "$name"; bare_code=$?
+          # Confirmed on staging, but the migration is not failed here: Prisma refuses.
+          guard -e APP_ENVIRONMENT=staging -e TAKTIC_RESOLVE_CONFIRM="$name" "$image" resolve-rolled-back "$name"; prisma_code=$?
+          set -e
+          test "$prod_code" = 64 && test "$unconfirmed_code" = 64 && test "$bare_code" = 64
+          test "$prisma_code" -ne 0
+          test "$(q lab_atomic "SELECT count(*) FROM _prisma_migrations WHERE migration_name = '$name'")" = 0
+          docker rm -f "$pg" >/dev/null
+          docker network rm "$net" >/dev/null
+
+      - name: Stack logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml logs --no-color --tail 200 || true
+
+  # CI-PERF-002A: keeps main's apt cache for the Playwright browsers warm.
+  # A pull request can read a cache main saved, never one another pull request
+  # saved — and on main the e2e jobs are usually skipped (the post-merge gate
+  # reuses the PR run), so without this job main would never hold one and
+  # every pull request's first run would download everything again. It runs on
+  # every push to main whatever the gate decided, downloads and verifies the
+  # files (`prefetch`: nothing installed, no browser) and saves them.
+  #
+  # CI-PERF-002B: optional, and it says so instead of turning main red. A cold
+  # cache only makes the next pull request's e2e jobs download again (and fall
+  # back if the mirror stalls); it never makes them test less. So each step
+  # that can fail for a reason outside this repository — the mirror, the cache
+  # service — continues, and the last step reports what did not happen as a
+  # warning on the run. CI result never fails on this job either.
+  playwright-apt-cache:
+    name: playwright apt cache (${{ matrix.browser }})
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+      # cache-confirm.mjs lists main's cache entries.
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 9.15.4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Resolve the system packages
+        id: pw-deps
+        continue-on-error: true
+        run: .github/scripts/playwright-install.sh resolve ${{ matrix.browser }}
+
+      - name: Restore cached system packages
+        id: pw-apt-cache
+        if: steps.pw-deps.outcome == 'success' && steps.pw-deps.outputs.packages != '0'
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ steps.pw-deps.outputs.dir }}
+          key: ${{ steps.pw-deps.outputs.key }}
+          restore-keys: ${{ steps.pw-deps.outputs.restore-prefix }}
+
+      - name: Download and verify what the cache lacks
+        id: pw-prefetch
+        if: steps.pw-apt-cache.outcome == 'success' && steps.pw-apt-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        env:
+          PW_CACHE_RESULT: ${{ steps.pw-apt-cache.outputs.cache-matched-key != '' && 'partial' || 'miss' }}
+        run: .github/scripts/playwright-install.sh prefetch ${{ matrix.browser }}
+
+      - name: Save system packages
+        id: pw-apt-save
+        if: steps.pw-prefetch.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ steps.pw-deps.outputs.dir }}
+          key: ${{ steps.pw-deps.outputs.key }}
+
+      # actions/cache/save reports a failed upload as a warning and succeeds,
+      # so the entry is looked for — through the API, over about a minute: a
+      # lookup right after the save missed an entry that was there (run
+      # 41502413097).
+      - name: Confirm main's cache lists this key
+        id: pw-apt-confirm
+        if: steps.pw-apt-save.outcome == 'success'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          KEY: ${{ steps.pw-deps.outputs.key }}
+          REF: ${{ github.ref }}
+        run: node .github/scripts/cache-confirm.mjs
+
+      - name: Report
+        if: always()
+        env:
+          BROWSER: ${{ matrix.browser }}
+          RESOLVE: ${{ steps.pw-deps.outcome }}
+          PACKAGES: ${{ steps.pw-deps.outputs.packages }}
+          HIT: ${{ steps.pw-apt-cache.outputs.cache-hit }}
+          RESTORE: ${{ steps.pw-apt-cache.outcome }}
+          PREFETCH: ${{ steps.pw-prefetch.outcome }}
+          SAVE: ${{ steps.pw-apt-save.outcome }}
+          CONFIRM: ${{ steps.pw-apt-confirm.outcome }}
+        run: |
+          if [ "$RESOLVE" != success ]; then
+            msg="could not resolve the system packages (resolve: ${RESOLVE:-not run})"
+          elif [ "$PACKAGES" = 0 ]; then
+            echo "playwright apt cache ($BROWSER): nothing to cache, the image has every package"; exit 0
+          elif [ "$HIT" = true ]; then
+            echo "playwright apt cache ($BROWSER): main already holds this exact key"; exit 0
+          elif [ "$RESTORE" != success ]; then
+            msg="the cache restore did not run cleanly (restore: ${RESTORE:-not run})"
+          elif [ "$PREFETCH" != success ]; then
+            msg="the files could not all be downloaded and verified (prefetch: $PREFETCH; its log says why)"
+          elif [ "$SAVE" != success ]; then
+            msg="actions/cache/save failed (save: $SAVE)"
+          elif [ "$CONFIRM" != success ]; then
+            msg="the save reported success, but main's cache does not list the key (confirm: $CONFIRM)"
+          else
+            echo "playwright apt cache ($BROWSER): saved and listed for main"; exit 0
+          fi
+          line="playwright apt cache ($BROWSER) not warmed: $msg. The next pull request's e2e $BROWSER jobs download the packages themselves."
+          echo "::warning::$line"
+          echo "⚠️ $line" >>"$GITHUB_STEP_SUMMARY"
+
+  # The one check branch protection requires on main (CI-PROTECT-001), under a
+  # name that does not change when a job above is renamed or added.
+  #
+  # Not the jobs above themselves: GitHub counts a skipped required check as
+  # passed, and every job here is skipped somewhere by design — the gate on
+  # every pull request, the full jobs on a push whose PR run is reused. This
+  # job runs whatever happened above (`always()`: a cancelled or failed run
+  # still reports, and reports a failure) and decides in
+  # .github/scripts/ci-result.mjs what passing means for each event:
+  #
+  #   pull_request  pr-evidence, static, unit, every shard of api, e2e and
+  #                 e2e-webkit, shard-coverage and ops all succeeded on this
+  #                 exact head; skipped, cancelled or failed is a fail
+  #   push (main)   the gate succeeded, and either it proved reuse and the full
+  #                 jobs skipped for that reason, or every full job succeeded
+  #
+  # Branch protection's "up to date" rule keeps the PR run's tested merge
+  # commit on the current main, which is also what lets the gate prove reuse.
+  ci-result:
+    name: CI result
+    if: always()
+    needs: [post-merge-gate, pr-evidence, static, unit, api, e2e, e2e-webkit, shard-coverage, ops, playwright-apt-cache]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Source manifest, commit identities and secret scan
+        if: github.event_name == 'push'
+        env:
+          EVENT: ${{ github.event_name }}
+        run: .validation/source-checks.sh
+      - name: Every job this event requires succeeded
+        env:
+          EVENT: ${{ github.event_name }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: node .github/scripts/ci-result.mjs
