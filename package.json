@@ -39,5 +39,10 @@
   },
   "dependencies": {
     "tsx": "^4.19.0"
+  },
+  "pnpm": {
+    "patchedDependencies": {
+      "next@15.5.18": "patches/next@15.5.18.patch"
+    }
   }
 }

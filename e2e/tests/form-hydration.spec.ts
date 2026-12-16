@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { Actor, assertNoErrorScreen } from '../src/actors';
 import {
@@ -348,4 +351,79 @@ test.describe('form hydration: Turnstile forms cannot be submitted before hydrat
       await context.close();
     }
   });
+});
+
+/**
+ * FORM-HYDRATION-002 — a script that arrives late must not cost the visitor
+ * what they typed.
+ *
+ * When React reaches an element whose child's script is not there yet, and the
+ * script arrives at that very moment, React renders the element a second time.
+ * The React inside Next 15.5 then looks for the element *after* the one it had
+ * already claimed, finds nothing, reports a mismatch (#418) on markup that
+ * matches and redraws the whole page in the browser: every field starts empty.
+ * `patches/next@15.5.18.patch` carries the fix React 19.3 has.
+ *
+ * On the real pages that moment was a matter of luck (about one visit in seven
+ * with a late script), so it is built here on purpose — one element, one child
+ * that is ready a moment after it is asked for — on the very React Next sends
+ * to the browser. Without the patch this fails every time.
+ */
+test('a script that arrives while React hydrates: React keeps the element and the text typed into it', async ({ page }) => {
+  const nextPackage = createRequire(resolve(__dirname, '../../apps/web/package.json')).resolve('next/package.json');
+  const compiled = resolve(nextPackage, '../dist/compiled');
+  const modules = Object.entries({
+    scheduler: 'scheduler/cjs/scheduler.production.js',
+    react: 'react/cjs/react.production.js',
+    'react-dom': 'react-dom/cjs/react-dom.production.js',
+    'react-dom/client': 'react-dom/cjs/react-dom-client.production.js',
+  }).map(([name, file]) => {
+    const source = readFileSync(resolve(compiled, file), 'utf8');
+    return `${JSON.stringify(`next/dist/compiled/${name}`)}: function (module, exports, require) {\n${source}\n}`;
+  });
+
+  await page.setContent('<div id="root"><div class="app-shell"><textarea></textarea></div></div>');
+  await page.addScriptTag({
+    content: `(() => {
+      const sources = {${modules.join(',\n')}};
+      const loaded = {};
+      const load = (name) => {
+        if (!loaded[name]) {
+          loaded[name] = { exports: {} };
+          sources[name](loaded[name], loaded[name].exports, load);
+        }
+        return loaded[name].exports;
+      };
+      window.nextReact = { React: load('next/dist/compiled/react'), client: load('next/dist/compiled/react-dom/client') };
+    })();`,
+  });
+  await page.locator('textarea').fill('hidrasyondan önce yazıldı');
+
+  const outcome = await page.evaluate(async () => {
+    const { React, client } = (window as unknown as { nextReact: any }).nextReact;
+    const field = document.querySelector('textarea')!;
+    const errors: string[] = [];
+    // Not there when React asks for it, there a moment later. Next's pieces of
+    // a page carry their state on the promise; React resumes only with those.
+    const arrival: Promise<unknown> & { status?: string } = Promise.resolve({
+      default: React.createElement('textarea'),
+    });
+    arrival.status = 'pending';
+    void arrival.then(() => (arrival.status = 'fulfilled'));
+    const late = React.lazy(() => arrival);
+    // In a transition, the way Next hydrates a page.
+    React.startTransition(() => {
+      client.hydrateRoot(
+        document.getElementById('root'),
+        React.createElement('div', { className: 'app-shell' }, late),
+        { onRecoverableError: (error: Error) => errors.push(error.message) },
+      );
+    });
+    await new Promise((done) => setTimeout(done, 100));
+    const now = document.querySelector('textarea')!;
+    return { errors, sameElement: now === field, owned: Object.keys(now).some((key) => key.startsWith('__reactProps')) };
+  });
+
+  expect(outcome).toEqual({ errors: [], sameElement: true, owned: true });
+  await expect(page.locator('textarea')).toHaveValue('hidrasyondan önce yazıldı');
 });
