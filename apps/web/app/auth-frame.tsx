@@ -80,7 +80,9 @@ export function AuthFrame({
       </section>
 
       <aside className="auth-poster" aria-label="TakTick hesabı">
-        <span className="kicker">TakTick hesabı</span>
+        <span className="kicker">
+          <span className="brand-word">TakTick</span> hesabı
+        </span>
         <h2 className="auth-poster-title">Talepler, teklifler ve eşleşmeler tek yerde.</h2>
         <p className="auth-poster-sub">
           Bir hesapla talep aç, gelen teklifleri karşılaştır, kabul ettiğin ustayla iletişime geç.

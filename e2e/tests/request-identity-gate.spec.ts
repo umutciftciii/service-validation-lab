@@ -23,7 +23,7 @@ import {
   waitForLatestActivationUrl,
   waitForLatestSmsCode,
 } from '../src/outbox';
-import { primaryRuntime } from '../src/runtime';
+import { contactSharingRuntime, primaryRuntime } from '../src/runtime';
 import { seedApprovedShowcaseCard, seedLiveShowcasePlacement, showcaseAreaKey } from '../src/showcase-fixtures';
 
 /**
@@ -1278,6 +1278,80 @@ test.describe('kimlik gate’i: her iki talep formu', () => {
       await visitor.close();
     }
   });
+});
+
+/**
+ * The e-mail field's blur starts the check, and the blur is the press itself
+ * when the visitor goes straight from the field to the disclosure box. A line
+ * that pushed the box away between mouse down and mouse up used to swallow
+ * that click, so nothing below the notice may move while the check runs or
+ * when it passes.
+ *
+ * Pressed and released separately on purpose: `click()` and `check()` release
+ * at once, before the page has had a chance to move. Runs on the
+ * contact-sharing stack, the one that draws the box.
+ */
+test.describe('bilgilendirme kutusunun ilk tıklaması', () => {
+  for (const kind of FORMS) {
+    for (const width of [320, 390, 1280]) {
+      test(`${FORM_LABEL[kind]} ${width}px: e-postadan hemen sonra basılan kutu kaymaz ve işaretlenir`, async ({
+        browser,
+      }, testInfo) => {
+        const stage = await seedStage(kind, 'E2E Gate Kutu');
+        const visitor = await Actor.open(browser, 'web', contactSharingRuntime, {
+          viewport: { width, height: 800 },
+          extraHTTPHeaders: { 'x-forwarded-for': nextClientAddress(testInfo) },
+        });
+        const page = visitor.page;
+        const contact = freshContact('Kutu');
+
+        let releaseAnswer!: () => void;
+        const answerHeld = new Promise<void>((resolve) => {
+          releaseAnswer = resolve;
+        });
+
+        try {
+          await openForm(visitor, stage);
+          await page.route('**/api/auth/request-identity-check', async (route) => {
+            await answerHeld;
+            await route.continue();
+          });
+
+          const fields = contactFields(page, kind);
+          const box = page.getByTestId('contact-disclosure-accept');
+          await expectHydrated(fields.email);
+          await fields.name.fill(contact.name);
+          await fields.phone.fill(contact.phone);
+          await fields.email.fill(contact.email);
+          await expect(fields.email).toBeFocused();
+
+          // Where the box sits in the document, whatever the scroll position.
+          const boxTop = () =>
+            box.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+
+          await box.scrollIntoViewIfNeeded();
+          const before = await boxTop();
+          const target = (await box.boundingBox())!;
+          await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2);
+          await page.mouse.down();
+          await expect(page.getByTestId('identity-checking')).toBeVisible();
+          const whileChecking = await boxTop();
+          await page.mouse.up();
+
+          await expect(box).toBeChecked();
+          expect(whileChecking, 'the box moved under a held press').toBeCloseTo(before, 0);
+
+          releaseAnswer();
+          await expectIdentityGateOpen(page);
+          expect(await boxTop(), 'the box moved when the check passed').toBeCloseTo(before, 0);
+          await expect(box).toBeChecked();
+        } finally {
+          releaseAnswer();
+          await visitor.close();
+        }
+      });
+    }
+  }
 });
 
 /**

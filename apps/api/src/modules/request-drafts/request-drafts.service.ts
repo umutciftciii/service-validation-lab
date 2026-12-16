@@ -17,6 +17,9 @@ export type CurrentDraft =
   | { kind: 'payload'; payload: RequestDraftPayload }
   | { kind: 'wrong-account' };
 
+/** Where a half-way draft belongs. Never its contents, and never whose it is. */
+export type PendingDraft = DraftKey & { routerSelections: NonNullable<RequestDraftPayload['routerSelections']> };
+
 function sameKey(row: DraftKey, key: DraftKey): boolean {
   return row.formType === key.formType && row.categorySlug === key.categorySlug && (row.cardId ?? null) === (key.cardId ?? null);
 }
@@ -124,6 +127,26 @@ export class RequestDraftsService implements OnModuleDestroy, BackgroundWorkOwne
       await this.prisma.requestDraft.update({ where: { id: row.id }, data: { userId: sessionUserId } });
     }
     return { kind: 'payload', payload: row.payload as RequestDraftPayload };
+  }
+
+  /**
+   * Which form the signed-in person left half-way in this browser, so signing
+   * in or activating can put them back on it (TT-ACT-001). Both halves are
+   * required: the browser's own token, and a session for the very account the
+   * draft is protected for. An anonymous draft, another account's, an expired
+   * or a consumed one answers null. Only what names the form is returned — its
+   * key and the routed steps that led to it; the contents are still read by
+   * `current`, on the form itself.
+   */
+  async pending(token: string | null, sessionUserId: string | null): Promise<PendingDraft | null> {
+    if (!token || !sessionUserId) return null;
+    const row = await this.prisma.requestDraft.findFirst({
+      where: { tokenHash: hashDraftToken(token), expectedUserId: sessionUserId, ...liveWhere(new Date()) },
+      select: { formType: true, categorySlug: true, cardId: true, payload: true },
+    });
+    if (!row) return null;
+    const { payload, ...key } = row;
+    return { ...key, routerSelections: (payload as RequestDraftPayload | null)?.routerSelections ?? [] };
   }
 
   /**
