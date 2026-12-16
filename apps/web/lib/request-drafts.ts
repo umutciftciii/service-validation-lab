@@ -4,11 +4,11 @@ import { cookies } from 'next/headers';
 import { apiUrl } from '../app/api-base';
 import { appCookieOptions } from '../app/session-cookie';
 import { clientForwardingHeaders } from './forwarded-for';
+import { REQUEST_DRAFT_COOKIE } from './request-draft-cookie';
 import { decodeRouterSelections } from './request-flow';
 import { readFormString, readOptionalFormString } from './service-request-payload';
 import { parseLiraToMinor } from './lira-input';
 
-const COOKIE_NAME = 'taktic_request_draft';
 const TTL_SECONDS = 24 * 60 * 60;
 
 export type DraftFormType = 'MARKETPLACE' | 'SHOWCASE_LEAD';
@@ -47,13 +47,13 @@ export async function saveRequestDraftAction(input: {
   replace?: boolean;
 }): Promise<SaveDraftResult> {
   const cookieStore = await cookies();
-  const existing = cookieStore.get(COOKIE_NAME)?.value;
+  const existing = cookieStore.get(REQUEST_DRAFT_COOKIE)?.value;
   const response = await fetch(`${apiUrl}/request-drafts`, {
     method: 'POST',
     cache: 'no-store',
     headers: {
       'content-type': 'application/json',
-      ...(existing ? { cookie: `${COOKIE_NAME}=${existing}` } : {}),
+      ...(existing ? { cookie: `${REQUEST_DRAFT_COOKIE}=${existing}` } : {}),
       ...(await clientForwardingHeaders()),
     },
     body: JSON.stringify({
@@ -83,7 +83,7 @@ export async function saveRequestDraftAction(input: {
   // `appCookieOptions` already reads whether this request arrived over TLS at
   // runtime — see session-cookie.ts for why that, and not a build-time
   // NODE_ENV check, is the only thing allowed to decide `secure` here.
-  cookieStore.set(COOKIE_NAME, token, await appCookieOptions({ maxAge: TTL_SECONDS }));
+  cookieStore.set(REQUEST_DRAFT_COOKIE, token, await appCookieOptions({ maxAge: TTL_SECONDS }));
   return { ok: true };
 }
 
@@ -102,7 +102,7 @@ export async function discardRequestDraftAction(key: {
   cardId?: string | null;
 }): Promise<{ deleted: boolean }> {
   const cookieStore = await cookies();
-  if (!cookieStore.get(COOKIE_NAME)) return { deleted: false };
+  if (!cookieStore.get(REQUEST_DRAFT_COOKIE)) return { deleted: false };
   const query = new URLSearchParams({
     formType: key.formType,
     categorySlug: key.categorySlug,
@@ -128,7 +128,7 @@ export async function discardRequestDraftAction(key: {
 }
 
 export async function clearRequestDraftCookie(): Promise<void> {
-  (await cookies()).set(COOKIE_NAME, '', { ...(await appCookieOptions({ maxAge: 0 })), maxAge: 0 });
+  (await cookies()).set(REQUEST_DRAFT_COOKIE, '', { ...(await appCookieOptions({ maxAge: 0 })), maxAge: 0 });
 }
 
 export async function readCurrentDraft(key: {
@@ -136,7 +136,7 @@ export async function readCurrentDraft(key: {
   categorySlug: string;
   cardId?: string | null;
 }): Promise<{ kind: 'none' } | { kind: 'payload'; payload: RequestDraftPayload } | { kind: 'wrong-account' }> {
-  if (!(await cookies()).get(COOKIE_NAME)) return { kind: 'none' as const };
+  if (!(await cookies()).get(REQUEST_DRAFT_COOKIE)) return { kind: 'none' as const };
   const query = new URLSearchParams({
     formType: key.formType,
     categorySlug: key.categorySlug,

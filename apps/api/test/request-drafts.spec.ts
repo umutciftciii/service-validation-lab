@@ -316,6 +316,77 @@ describe('GET /request-drafts/current', () => {
   });
 });
 
+/**
+ * TT-ACT-001: where sign-in and activation send somebody back to. It opens for
+ * the browser that holds the draft *and* the account it is protected for, and
+ * for neither of them alone.
+ */
+describe('GET /request-drafts/pending', () => {
+  const pending = (cookie?: string, session?: string) => {
+    const cookies = [cookie ? `${COOKIE}=${cookie}` : null, session ?? null].filter(Boolean).join('; ');
+    const req = request(ctx.server).get('/request-drafts/pending');
+    return cookies ? req.set('Cookie', cookies) : req;
+  };
+
+  async function ownerWithDraft(body: Record<string, unknown> = marketplace) {
+    const owner = await createUser(ctx.prisma, { role: UserRole.CUSTOMER, phone: '05554440001', email: 'draft@example.test' });
+    const { body: saved } = await post(body).expect(201);
+    return { owner, token: saved.token as string, session: await loginAs(ctx.prisma, owner.id) };
+  }
+
+  it('names the form for its own account in its own browser, and returns none of its contents', async () => {
+    const { token, session } = await ownerWithDraft();
+    const response = await pending(token, session).expect(200);
+    expect(response.body).toEqual({
+      formType: 'MARKETPLACE',
+      categorySlug: 'klima-servisi',
+      cardId: null,
+      routerSelections: [],
+    });
+  });
+
+  it('carries a vitrin card and the routed steps that led to a form', async () => {
+    const routerSelections = [{ questionKey: 'tur', optionKey: 'montaj' }];
+    const { token, session } = await ownerWithDraft({ ...showcase, payload: { ...showcase.payload, routerSelections } });
+    const response = await pending(token, session).expect(200);
+    expect(response.body).toEqual({
+      formType: 'SHOWCASE_LEAD',
+      categorySlug: 'klima-servisi',
+      cardId: 'card-1',
+      routerSelections,
+    });
+  });
+
+  it('answers 204 to the cookie alone, the account alone, and another account holding the cookie', async () => {
+    const { token, session } = await ownerWithDraft();
+    const stranger = await createUser(ctx.prisma, { role: UserRole.CUSTOMER });
+    const strangerSession = await loginAs(ctx.prisma, stranger.id);
+
+    for (const response of [await pending(token), await pending(undefined, session), await pending(token, strangerSession)]) {
+      expect(response.status).toBe(204);
+      expect(response.text).toBe('');
+    }
+    // Nothing was deleted or bound by asking.
+    await pending(token, session).expect(200);
+  });
+
+  it('never offers an anonymous draft: nobody proved it is theirs', async () => {
+    const { body: saved } = await post(marketplace).expect(201);
+    const someone = await createUser(ctx.prisma, { role: UserRole.CUSTOMER });
+    await pending(saved.token, await loginAs(ctx.prisma, someone.id)).expect(204);
+  });
+
+  it('answers 204 once the draft expired or was consumed', async () => {
+    const { token, session } = await ownerWithDraft();
+    await ctx.prisma.requestDraft.updateMany({ data: { expiresAt: new Date(Date.now() - 1000) } });
+    await pending(token, session).expect(204);
+    await ctx.prisma.requestDraft.updateMany({
+      data: { expiresAt: new Date(Date.now() + 60_000), consumedAt: new Date() },
+    });
+    await pending(token, session).expect(204);
+  });
+});
+
 describe('foreign keys', () => {
   it('deletes a protected draft with its expected user — it never becomes anonymous', async () => {
     const owner = await createUser(ctx.prisma, { role: UserRole.CUSTOMER, phone: '05554440001', email: 'draft@example.test' });

@@ -458,6 +458,13 @@ function nextServer(runtime: Runtime, app: 'web' | 'admin') {
  *                    and history traffic, a submit before hydration — on the
  *                    engine that drops an in-flight fetch when a goto starts
  *
+ * And the activation links (TT-ACT-001), for the cookie reason and the layout
+ * reason at once:
+ *
+ *   customer-activation-links  the way back to a half-way request, which needs
+ *                              the draft cookie and a session issued a moment
+ *                              earlier, and the link's own screens on a phone
+ *
  * Set E2E_WEBKIT=1 (and install the browser with `pnpm e2e:install:webkit`) to
  * add it. Unset, the run is exactly the Chromium suite it was before, which is
  * what keeps the existing CI job's browser download and wall clock unchanged;
@@ -472,7 +479,7 @@ function webkitProject() {
     {
       name: 'webkit',
       testMatch:
-        /(action-redirect|login-screen|stale-auth-forms|admin-password-reset|auth-session-cookie|admin-shell|admin-accessibility|admin-dashboard-metrics|admin-route-scan|admin-notifications-list|admin-requests-offers|admin-unanswered-requests|admin-people-support-screens|admin-cross-domain-projection|admin-finance-package-screens|admin-form-components|admin-rbac-permissions|admin-destructive-confirmation(?:-paket-a)?|admin-paket-b-confirmation|admin-lifecycle-confirmation|admin-showcase-review-screens|provider-claim|responsive-shell|mobile-public-shell|landing-steps|form-hydration|form-native-submit|account-menu-reachability|request-identity-gate|request-auto-publish|request-report-flow|request-contact-filter|request-success-screen|request-date-range|request-provider-choice|offer-experience|offer-view-impressions|provider-review-flow|turnstile-protection|landing-publish-copy|customer-request-content|customer-request-reach|admin-customer-verification|admin-campaign-drafts|admin-campaign-channel|admin-campaign-lifecycle|admin-campaign-operations|admin-campaign-engine-toggle|admin-campaign-settings-screens|admin-catalog-screens|admin-system-screens|admin-system-health|admin-ops-alert-recipients|admin-action-audit|admin-backend-truth-002|provider-promo-credits|customer-activation-proof|provider-contact-proof|purchase-terms-checkout|package-refund-request|provider-package-purchase-detail|provider-business-registration|service-issue|service-incident-adjudication|match-review-recovery|remote-hybrid-matching|showcase-[a-z-]+)\.spec\.ts/,
+        /(action-redirect|login-screen|stale-auth-forms|admin-password-reset|auth-session-cookie|admin-shell|admin-accessibility|admin-dashboard-metrics|admin-route-scan|admin-notifications-list|admin-requests-offers|admin-unanswered-requests|admin-people-support-screens|admin-cross-domain-projection|admin-finance-package-screens|admin-form-components|admin-rbac-permissions|admin-destructive-confirmation(?:-paket-a)?|admin-paket-b-confirmation|admin-lifecycle-confirmation|admin-showcase-review-screens|provider-claim|responsive-shell|mobile-public-shell|landing-steps|form-hydration|form-native-submit|account-menu-reachability|request-identity-gate|request-auto-publish|request-report-flow|request-contact-filter|request-success-screen|request-date-range|request-provider-choice|offer-experience|offer-view-impressions|provider-review-flow|turnstile-protection|landing-publish-copy|customer-request-content|customer-request-reach|admin-customer-verification|admin-campaign-drafts|admin-campaign-channel|admin-campaign-lifecycle|admin-campaign-operations|admin-campaign-engine-toggle|admin-campaign-settings-screens|admin-catalog-screens|admin-system-screens|admin-system-health|admin-ops-alert-recipients|admin-action-audit|admin-backend-truth-002|provider-promo-credits|customer-activation-links|customer-activation-proof|provider-contact-proof|purchase-terms-checkout|package-refund-request|provider-package-purchase-detail|provider-business-registration|service-issue|service-incident-adjudication|match-review-recovery|remote-hybrid-matching|showcase-[a-z-]+)\.spec\.ts/,
       use: { ...devices['Desktop Safari'] },
     },
   ];

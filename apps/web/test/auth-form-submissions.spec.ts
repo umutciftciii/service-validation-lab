@@ -15,6 +15,7 @@ const jar = new Map<string, { value: string; options: unknown }>();
 
 vi.mock('next/headers', () => ({
   cookies: async () => ({
+    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)!.value } : undefined),
     set: (name: string, value: string, options: unknown) => jar.set(name, { value, options }),
     delete: (name: string) => jar.delete(name),
     toString: () => [...jar].map(([name, { value }]) => `${name}=${value}`).join('; '),
@@ -27,6 +28,7 @@ const { changePassword } = await import('../app/account/change-password');
 const { registerCustomer } = await import('../app/register/register');
 const { requestPasswordReset } = await import('../app/sifre-unuttum/request-reset');
 const { requestActivationResend } = await import('../app/login/aktivasyon/request-activation');
+const { submitCustomerActivation } = await import('../app/activate-customer/activate');
 const { POST: logout } = await import('../app/logout/route');
 const { POST: loginRoute } = await import('../app/login/submit/route');
 
@@ -118,6 +120,82 @@ describe('signIn', () => {
 
     await expect(signIn(form({ email: 'a@b.c', password: 'pw' }))).resolves.toBe('/login?error=verification');
     expect(new Headers(calls[0]?.init?.headers).has('x-turnstile-token')).toBe(false);
+  });
+});
+
+/**
+ * TT-ACT-001: signing in or activating goes back to the form this browser left
+ * half-way — when the API says the draft is this account's, and only then.
+ */
+describe('returning to a half-way request', () => {
+  const DRAFT = { value: 'draft-token', options: {} };
+  const signedIn = () => json(200, { id: 'u1', role: 'CUSTOMER' }, { 'set-cookie': SESSION_SET_COOKIE });
+  const activated = () => json(201, { success: true }, { 'set-cookie': SESSION_SET_COOKIE });
+  const none = () => new Response(null, { status: 204 });
+  const marketplace = { formType: 'MARKETPLACE', categorySlug: 'klima-servisi', cardId: null, routerSelections: [] };
+  const activation = (fields: Record<string, string> = {}) =>
+    form({ token: 'tok', password: 'fixture-new-value-1', passwordConfirm: 'fixture-new-value-1', ...fields });
+
+  it('asks with the draft cookie and the session just issued, and opens that form after sign-in', async () => {
+    jar.set('taktic_request_draft', DRAFT);
+    const calls = apiAnswers(signedIn(), json(200, marketplace), json(201, { categorySlug: 'klima-servisi' }));
+
+    await expect(signIn(form({ email: 'a', password: 'b' }))).resolves.toBe('/categories/klima-servisi');
+    expect(calls[1]?.url).toMatch(/\/request-drafts\/pending$/);
+    expect(new Headers(calls[1]?.init?.headers).get('cookie')).toBe('taktic_session=abc123; taktic_request_draft=draft-token');
+  });
+
+  it('puts an activation on the current draft, ahead of the destination an older link carries', async () => {
+    jar.set('taktic_request_draft', DRAFT);
+    apiAnswers(activated(), json(200, marketplace), json(201, { categorySlug: 'klima-servisi' }));
+    await expect(submitCustomerActivation(activation({ redirectTo: '/requests/r1/offers' }))).resolves.toBe(
+      '/categories/klima-servisi',
+    );
+  });
+
+  it('opens a routed form on its leaf with its steps, and a vitrin form on its card', async () => {
+    jar.set('taktic_request_draft', DRAFT);
+    const routerSelections = [{ questionKey: 'tur', optionKey: 'montaj' }];
+    const calls = apiAnswers(
+      activated(),
+      json(200, { ...marketplace, categorySlug: 'klima', routerSelections }),
+      json(201, { categorySlug: 'klima-montaji' }),
+    );
+    const path = new URL(await submitCustomerActivation(activation()), 'http://localhost');
+    expect(path.pathname).toBe('/categories/klima-montaji');
+    expect(path.searchParams.get('entry')).toBe('klima');
+    expect(path.searchParams.get('r')).toBe('[["tur","montaj"]]');
+    expect(JSON.parse(String(calls[2]?.init?.body))).toEqual({ entryCategorySlug: 'klima', selections: routerSelections });
+
+    apiAnswers(activated(), json(200, { ...marketplace, formType: 'SHOWCASE_LEAD', cardId: 'card-1' }), json(200, {}));
+    await expect(submitCustomerActivation(activation())).resolves.toBe('/vitrin/card-1?step=form');
+  });
+
+  it('keeps the destination it had without a draft, with a refused one, and when the form is closed', async () => {
+    const calls = apiAnswers(activated());
+    await expect(submitCustomerActivation(activation({ redirectTo: '/requests/r1/offers' }))).resolves.toBe('/requests/r1/offers');
+    expect(calls).toHaveLength(1);
+
+    jar.set('taktic_request_draft', DRAFT);
+    apiAnswers(activated(), none());
+    await expect(submitCustomerActivation(activation({ redirectTo: '/requests/r1/offers' }))).resolves.toBe('/requests/r1/offers');
+    apiAnswers(signedIn(), json(200, marketplace), json(404, {}));
+    await expect(signIn(form({ email: 'a', password: 'b' }))).resolves.toBe('/requests/my');
+    apiAnswers(signedIn(), json(500, {}));
+    await expect(signIn(form({ email: 'a', password: 'b' }))).resolves.toBe('/requests/my');
+  });
+
+  it('an explicit destination on the sign-in form still comes first', async () => {
+    jar.set('taktic_request_draft', DRAFT);
+    const calls = apiAnswers(signedIn());
+    await expect(signIn(form({ email: 'a', password: 'b', redirectTo: '/account/profile' }))).resolves.toBe('/account/profile');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('a refused activation carries no API text in the address', async () => {
+    apiAnswers(json(400, { code: 'ACTIVATION_LINK_EXPIRED', message: 'Bağlantının süresi dolmuş.' }));
+    await expect(submitCustomerActivation(activation())).resolves.toBe('/activate-customer?error=submit&token=tok');
+    expect(jar.size).toBe(0);
   });
 });
 

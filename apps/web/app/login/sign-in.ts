@@ -1,6 +1,7 @@
 import { safeRedirectPathOrNull } from '@taktic/shared';
 import { persistSessionCookie, type ParsedSessionCookie } from '../session-cookie';
 import { clientForwardingHeaders } from '../../lib/forwarded-for';
+import { pendingDraftPath } from '../../lib/pending-draft';
 import { credentialRefusalOf, readTurnstileFormToken, turnstileHeaders } from '../../lib/turnstile';
 
 const apiUrl = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
@@ -89,7 +90,9 @@ async function resolveDefaultRedirect(
   }
 
   if (user.role === 'CUSTOMER') {
-    return '/requests/my';
+    // Nobody named a destination, so a request left half-way in this browser
+    // is the one to go back to; an explicit `redirectTo` still comes first.
+    return (session ? await pendingDraftPath(session) : null) ?? '/requests/my';
   }
 
   return '/';

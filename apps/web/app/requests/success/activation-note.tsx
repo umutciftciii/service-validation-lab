@@ -25,8 +25,8 @@ export function GuestActivationNote() {
       <strong data-testid="request-success-activation-title">Sonraki adım: hesabınızı etkinleştirin</strong>
       <p style={{ margin: '6px 0 0' }}>
         Talebinizle birlikte bu iletişim bilgilerine bağlı bir TakTick hesabı açıldı. Talebinizi
-        takip edebilmeniz için e-posta adresinize bir etkinleştirme bağlantısı gönderdik; bağlantıyla
-        şifrenizi belirleyin.
+        takip edebilmeniz için e-posta adresinize ulaşacak etkinleştirme bağlantısıyla şifrenizi
+        belirleyin.
       </p>
       <p style={{ margin: '6px 0 0' }}>
         E-posta birkaç dakika içinde ulaşmazsa gereksiz (spam) klasörünü kontrol edin ya da{' '}
