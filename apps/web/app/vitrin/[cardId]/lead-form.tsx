@@ -244,6 +244,8 @@ export function ShowcaseLeadForm({
    */
   const [draftIntent, setDraftIntent] = useState<DraftIntent | null>(null);
   const [draftExists, setDraftExists] = useState(false);
+  /** The save that just failed was one the customer had agreed may replace the earlier draft. */
+  const [replaceAgreed, setReplaceAgreed] = useState(false);
   const [draftError, setDraftError] = useState<
     'DRAFT_BUSY' | 'DRAFT_FAILED' | 'ACTIVATION_FAILED' | null
   >(null);
@@ -260,6 +262,7 @@ export function ShowcaseLeadForm({
   useEffect(() => {
     setDraftError(null);
     setDraftExists(false);
+    setReplaceAgreed(false);
     setActivationSent(false);
     setDraftIntent(null);
   }, [guestPhone, guestEmail]);
@@ -407,11 +410,19 @@ export function ShowcaseLeadForm({
   async function saveDraft(replace: boolean): Promise<boolean> {
     const form = formRef.current;
     if (!form) return false;
+    // The question is answered once the save it asked about has been tried:
+    // what came of it takes its place, and a retry repeats the same answer.
+    const refuse = (code: 'DRAFT_BUSY' | 'DRAFT_FAILED') => {
+      setDraftExists(false);
+      setReplaceAgreed(replace);
+      setDraftError(code);
+    };
     setDraftBusy(true);
     try {
       const result = await saveShowcaseDraftAction(new FormData(form), replace);
       if (result.ok) {
         setDraftExists(false);
+        setReplaceAgreed(false);
         setDraftError(null);
         return true;
       }
@@ -419,13 +430,15 @@ export function ShowcaseLeadForm({
         setDraftExists(true);
       } else if (result.code === 'DRAFT_NOT_CONTINUABLE') {
         // The customer record changed under us; ask again and act on the new answer.
+        setDraftExists(false);
+        setReplaceAgreed(false);
         identity.check();
       } else {
-        setDraftError(result.code);
+        refuse(result.code);
       }
       return false;
     } catch {
-      setDraftError('DRAFT_FAILED');
+      refuse('DRAFT_FAILED');
       return false;
     } finally {
       setDraftBusy(false);
@@ -535,7 +548,9 @@ export function ShowcaseLeadForm({
       setDraftError(null);
       if (draftError && draftIntent) {
         // The retry after a failed park or a failed link repeats the same road.
-        if (draftIntent === 'login') void onLogin();
+        // An earlier draft is replaced without asking only if that was already agreed to.
+        if (replaceAgreed) void onReplaceDraft();
+        else if (draftIntent === 'login') void onLogin();
         else void onActivate();
         return;
       }

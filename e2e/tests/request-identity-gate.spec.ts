@@ -80,14 +80,15 @@ const NEW_PASSWORD = generateFixturePassword();
  * A client address nobody else in this run uses.
  *
  * Deterministic per test slot so a failure is reproducible, and distinct per
- * retry: Playwright starts a retry in a fresh worker process while the API's
- * throttle buckets outlive it, so an address reused across attempts would hand
- * the retry a budget the first attempt already spent.
+ * worker process: Playwright starts a new one after every failure, for a retry
+ * and for the next browser project, which starts this counter over while the
+ * API's throttle buckets outlive it. An address reused across workers would
+ * hand a test a budget an earlier one already spent.
  */
 let addressSerial = 0;
 function nextClientAddress(testInfo: TestInfo): string {
   addressSerial += 1;
-  return `10.${77 + testInfo.retry}.${Math.floor(addressSerial / 200)}.${(addressSerial % 200) + 1}`;
+  return `10.77.${testInfo.workerIndex % 256}.${(addressSerial % 250) + 1}`;
 }
 
 /** A visitor with their own draft budget — see the note on client addresses. */
@@ -489,6 +490,23 @@ async function activateWithPassword(page: Page): Promise<void> {
 async function draftCookie(actor: Actor) {
   const cookies = await actor.context.cookies();
   return cookies.find((cookie) => cookie.name === DRAFT_COOKIE) ?? null;
+}
+
+/**
+ * Spends what is left of one client address's draft budget, so the next save
+ * from it meets the API's own 429. The limit is counted before the body is
+ * read: an empty body costs a slot and parks nothing.
+ */
+async function spendDraftBudget(address: string): Promise<void> {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const response = await fetch(`${primaryRuntime.apiUrl}/request-drafts`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': address },
+      body: '{}',
+    });
+    if (response.status === 429) return;
+  }
+  throw new Error(`the draft budget of ${address} never ran out`);
 }
 
 /** The counts a scenario has to leave unchanged. */
@@ -1186,6 +1204,145 @@ test.describe('kimlik gate’i: her iki talep formu', () => {
       await visitor.close();
     }
   });
+
+  // ── 13a ─────────────────────────────────────────────────────────────────
+  for (const kind of FORMS) {
+    test(`${FORM_LABEL[kind]}: "Evet, geç" kaydedilemezse hata görünür; "Tekrar dene" yeniden sormadan taslağı değiştirir`, async ({
+      browser,
+    }, testInfo) => {
+      const earlier = await seedStage('marketplace', 'E2E Gate Önceki');
+      const stage = await seedStage(kind, 'E2E Gate Değişen');
+      const customer = await createCustomer('E2E Gate Değiştiren');
+      const address = nextClientAddress(testInfo);
+      const visitor = await Actor.open(browser, 'web', primaryRuntime, {
+        extraHTTPHeaders: { 'x-forwarded-for': address },
+      });
+      const page = visitor.page;
+      const contact = { name: customer.name, phone: customer.phone, email: customer.email };
+
+      try {
+        await openForm(visitor, earlier);
+        await typeContactExpecting(page, 'marketplace', contact, 'identity-login-required');
+        await leaveThroughLoginCta(page, formPath(earlier));
+        const first = await prisma().requestDraft.findFirstOrThrow({ where: { expectedUserId: customer.id } });
+        const firstCookie = await draftCookie(visitor);
+
+        await openForm(visitor, stage);
+        await typeContactExpecting(page, kind, contact, 'identity-login-required');
+        await page.getByTestId('identity-login-cta').click();
+        const question = page.getByTestId('identity-draft-exists');
+        await expect(question).toBeVisible();
+
+        // ── The replacement is refused: said so, and the earlier draft stands ──
+        await spendDraftBudget(address);
+        await question.getByRole('button', { name: 'Evet, geç' }).click();
+        const refusal = page.getByTestId('identity-draft-error');
+        await expect(refusal).toBeVisible();
+        await expect(refusal).toContainText('Taslak şu anda kaydedilemedi. Birkaç dakika sonra tekrar deneyin.');
+        await expect(question).toHaveCount(0);
+        await expect(page).not.toHaveURL(/\/login/);
+        expect(await prisma().requestDraft.findMany({ where: { expectedUserId: customer.id } })).toEqual([first]);
+        expect((await draftCookie(visitor))?.value).toBe(firstCookie?.value);
+
+        // ── Allowed again: the retry is the replacement already agreed to ──
+        await visitor.context.setExtraHTTPHeaders({ 'x-forwarded-for': nextClientAddress(testInfo) });
+        await refusal.getByRole('button', { name: 'Tekrar dene' }).click();
+        await expect(page).toHaveURL(/\/login\?/);
+        expect(new URL(page.url()).searchParams.get('redirectTo')).toBe(formPath(stage));
+        const rows = await prisma().requestDraft.findMany({ where: { expectedUserId: customer.id } });
+        expect(rows).toHaveLength(1);
+        expect(rows[0]!.categorySlug).toBe(stage.category.slug);
+        expect(rows[0]!.tokenHash).not.toBe(first.tokenHash);
+      } finally {
+        await visitor.close();
+      }
+    });
+
+    test(`${FORM_LABEL[kind]}: onay verilmeden düşen kayıtta "Tekrar dene" önceki taslağı silmez, sorar`, async ({
+      browser,
+    }, testInfo) => {
+      const earlier = await seedStage('marketplace', 'E2E Gate Önceki');
+      const stage = await seedStage(kind, 'E2E Gate Sorulan');
+      const customer = await createCustomer('E2E Gate Sorulan');
+      const address = nextClientAddress(testInfo);
+      const visitor = await Actor.open(browser, 'web', primaryRuntime, {
+        extraHTTPHeaders: { 'x-forwarded-for': address },
+      });
+      const page = visitor.page;
+      const contact = { name: customer.name, phone: customer.phone, email: customer.email };
+
+      try {
+        await openForm(visitor, earlier);
+        await typeContactExpecting(page, 'marketplace', contact, 'identity-login-required');
+        await leaveThroughLoginCta(page, formPath(earlier));
+        const first = await prisma().requestDraft.findFirstOrThrow({ where: { expectedUserId: customer.id } });
+
+        await openForm(visitor, stage);
+        await typeContactExpecting(page, kind, contact, 'identity-login-required');
+        await spendDraftBudget(address);
+        await page.getByTestId('identity-login-cta').click();
+        const refusal = page.getByTestId('identity-draft-error');
+        await expect(refusal).toBeVisible();
+
+        await visitor.context.setExtraHTTPHeaders({ 'x-forwarded-for': nextClientAddress(testInfo) });
+        await refusal.getByRole('button', { name: 'Tekrar dene' }).click();
+        await expect(page.getByTestId('identity-draft-exists')).toBeVisible();
+        await expect(refusal).toHaveCount(0);
+        expect(await prisma().requestDraft.findMany({ where: { expectedUserId: customer.id } })).toEqual([first]);
+      } finally {
+        await visitor.close();
+      }
+    });
+
+    test(`${FORM_LABEL[kind]}: "Evet, geç" anında hesap bilgisi değişmişse soru kapanır, yeni kontrolün yanıtı görünür`, async ({
+      browser,
+    }, testInfo) => {
+      const earlier = await seedStage('marketplace', 'E2E Gate Önceki');
+      const stage = await seedStage(kind, 'E2E Gate Süremeyen');
+      const customer = await createCustomer('E2E Gate Süremeyen');
+      const phoneTaker = await createCustomer('E2E Gate Numarayı Alan');
+      const visitor = await openVisitor(browser, testInfo);
+      const page = visitor.page;
+      const contact = { name: customer.name, phone: customer.phone, email: customer.email };
+
+      try {
+        await openForm(visitor, earlier);
+        await typeContactExpecting(page, 'marketplace', contact, 'identity-login-required');
+        await leaveThroughLoginCta(page, formPath(earlier));
+        const first = await prisma().requestDraft.findFirstOrThrow({ where: { expectedUserId: customer.id } });
+        const firstCookie = await draftCookie(visitor);
+
+        await openForm(visitor, stage);
+        await typeContactExpecting(page, kind, contact, 'identity-login-required');
+        await page.getByTestId('identity-login-cta').click();
+        const question = page.getByTestId('identity-draft-exists');
+        await expect(question).toBeVisible();
+
+        // Between the question and the answer the number becomes another
+        // customer's, so the save is refused as DRAFT_NOT_CONTINUABLE.
+        const released = freshContact('Yeni Numara');
+        await prisma().user.update({ where: { id: customer.id }, data: { phone: storedPhone(released.phone) } });
+        await prisma().user.update({ where: { id: phoneTaker.id }, data: { phone: storedPhone(customer.phone) } });
+
+        const saved = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith(formPath(stage)));
+        await question.getByRole('button', { name: 'Evet, geç' }).click();
+        expect(await (await saved).text()).toContain('DRAFT_NOT_CONTINUABLE');
+
+        // ── The question is gone and what the new check answered is readable ──
+        await expect(page.getByTestId('identity-conflict')).toHaveText(CONFLICT_SENTENCE);
+        await expect(question).toHaveCount(0);
+        await expect(page.getByTestId('identity-draft-error')).toHaveCount(0);
+        await expectGateShut(page, kind);
+        await expect(page).not.toHaveURL(/\/login/);
+
+        // Agreed to or not, a save that was refused leaves the earlier draft alone.
+        expect(await prisma().requestDraft.findMany({ where: { expectedUserId: customer.id } })).toEqual([first]);
+        expect((await draftCookie(visitor))?.value).toBe(firstCookie?.value);
+      } finally {
+        await visitor.close();
+      }
+    });
+  }
 
   // ── 13 ──────────────────────────────────────────────────────────────────
   test('bir formun taslağı dururken diğerinde giriş yapmak sorar; Vazgeç eskisini korur, Evet geç yenisini bırakır', async ({
