@@ -7,10 +7,12 @@
  * never had one. A screen added to one and not the other is either unreachable
  * or wrapped in a sidebar that cannot load.
  *
- * ADMIN-AUTH-001 added the two password-reset screens.
+ * ADMIN-AUTH-001 added the two password-reset screens, ADMIN-MFA-001 the
+ * second sign-in step: its session is not signed in until the code is proved.
  */
 export const SIGNED_OUT_SCREENS: ReadonlySet<string> = new Set([
   '/login',
+  '/login/dogrulama',
   '/admin-invite',
   '/sifre-unuttum',
   '/sifre-sifirla',

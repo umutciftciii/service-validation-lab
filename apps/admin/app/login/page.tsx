@@ -13,6 +13,13 @@ type LoginPageProps = {
   searchParams: Promise<{ error?: string; reason?: string }>;
 };
 
+/** Why the second step, or the security screen, sent somebody back here (ADMIN-MFA-001). */
+const MFA_NOTICES: Record<string, string> = {
+  'mfa-expired': 'Doğrulama süresi doldu. Yeniden giriş yapın.',
+  'mfa-reset':
+    'Doğrulama uygulamanız kaldırıldı ve tüm oturumlarınız kapatıldı. Yenisini kurmak için giriş yapın.',
+};
+
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const { error, reason } = await searchParams;
   // An operator who was working a moment ago and is suddenly back here deserves
@@ -53,6 +60,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             {isCredentialRefusal(error)
               ? CREDENTIAL_REFUSAL_MESSAGES[error]
               : 'Giriş başarısız. E-posta ve şifrenizi kontrol edin.'}
+          </div>
+        ) : null}
+        {reason && MFA_NOTICES[reason] && !error ? (
+          <div className="admin-session-notice" role="status" data-testid="mfa-notice">
+            {MFA_NOTICES[reason]}
           </div>
         ) : null}
         {sessionEnded && !error ? (

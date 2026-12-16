@@ -15,6 +15,7 @@
     "canonicalize:user-phones": "tsx src/scripts/canonicalize-user-phones.ts",
     "customer-email:release": "tsx src/scripts/release-customer-email.ts",
     "quality:backfill": "tsx src/scripts/backfill-quality-score-v2.ts",
+    "staff-authenticator:reset": "tsx src/scripts/reset-staff-authenticator.ts",
     "super-admin:transition": "tsx src/scripts/super-admin-transition.ts"
   },
   "dependencies": {

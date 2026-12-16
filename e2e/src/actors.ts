@@ -1,5 +1,6 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { recordRouterTraffic } from './action-redirect';
+import { e2ePrisma } from './database';
 import type { Runtime } from './runtime';
 
 /**
@@ -86,8 +87,27 @@ export class Actor {
     await this.page.locator('input[name="password"]').fill(password);
     await this.page.getByRole('button', { name: 'Giriş Yap' }).click();
 
+    await this.provideSecondFactor();
     await expect(this.page).not.toHaveURL(/\/login/);
     await assertNoErrorScreen(this.page);
+  }
+
+  /**
+   * Past the authenticator step after a staff password (ADMIN-MFA-001).
+   *
+   * The proof is written to the session rather than typed: every other spec is
+   * about something else, and a code is accepted only once per half minute.
+   * admin-authenticator.spec.ts is the one that walks through the step itself.
+   */
+  async provideSecondFactor() {
+    await expect(this.page).toHaveURL(/\/login\/dogrulama$/);
+    const session = (await this.context.cookies()).find((cookie) => cookie.name === 'taktic_session');
+    const { count } = await e2ePrisma().session.updateMany({
+      where: { id: session?.value ?? '', mfaVerifiedAt: null },
+      data: { mfaVerifiedAt: new Date() },
+    });
+    expect(count, 'the sign-in must have left one waiting session').toBe(1);
+    await this.gotoAdmin('/');
   }
 }
 

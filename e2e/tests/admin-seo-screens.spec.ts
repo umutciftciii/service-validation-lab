@@ -35,7 +35,7 @@ async function openAs(browser: Parameters<typeof Actor.open>[0], permissions: st
 async function adminCookie(): Promise<string> {
   const admin = await createAdmin();
   const id = `e2e-seo-ui-${randomUUID()}`;
-  await prisma().session.create({ data: { id, userId: admin.id, expiresAt: new Date(Date.now() + 60 * 60 * 1000) } });
+  await prisma().session.create({ data: { id, userId: admin.id, expiresAt: new Date(Date.now() + 60 * 60 * 1000), mfaVerifiedAt: new Date() } });
   return `taktic_session=${id}`;
 }
 

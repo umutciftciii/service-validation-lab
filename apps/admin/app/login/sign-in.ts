@@ -40,7 +40,9 @@ export async function signIn(formData: FormData): Promise<string> {
   // session-cookie.ts.
   await persistSessionCookie(response);
 
-  return '/';
+  // ADMIN-MFA-001: a staff password opens the second step, not the panel.
+  const user = (await response.json().catch(() => null)) as { mfaRequired?: boolean } | null;
+  return user?.mfaRequired ? '/login/dogrulama' : '/';
 }
 
 function readFormString(formData: FormData, key: string) {

@@ -35,6 +35,8 @@ export type EmailOutboxEntry = {
   template: string;
   to: string;
   actionUrl: string | null;
+  /** ADMIN-MFA-001: the code a staff account is mailed before its set-up. */
+  setupCode?: string;
   sentAt: string;
 };
 

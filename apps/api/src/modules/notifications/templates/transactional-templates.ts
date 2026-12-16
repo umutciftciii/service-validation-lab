@@ -266,6 +266,9 @@ export const TRANSACTIONAL_EMAIL_TEMPLATES = [
   // class, counters, times, the event id and one fixed panel link — never an
   // address, a message, a token or a provider's error text.
   'ops-alert',
+  // ADMIN-MFA-001: the code a staff account types before it is shown an
+  // authenticator to set up, so the password alone never sets one up.
+  'staff-authenticator-setup',
 ] as const;
 
 export type TransactionalEmailTemplate = (typeof TRANSACTIONAL_EMAIL_TEMPLATES)[number];
@@ -300,6 +303,9 @@ export function transactionalSubject(
   switch (template) {
     case 'password-reset':
       return 'TakTick şifrenizi sıfırlayın';
+    case 'staff-authenticator-setup':
+      // The code stays out of the subject: subjects show on locked screens.
+      return 'TakTick Yönetim kurulum kodunuz';
     case 'email-verification':
       return "TakTick'e hoş geldiniz — e-postanızı doğrulayın";
     case 'provider-email-verification':
@@ -518,6 +524,8 @@ export function buildDocument(
   switch (template) {
     case 'password-reset':
       return passwordReset(subject, fullName, data, message.actionUrl);
+    case 'staff-authenticator-setup':
+      return staffAuthenticatorSetup(subject, fullName, data);
     case 'email-verification':
       return emailVerification(subject, fullName, data, message.actionUrl);
     case 'provider-email-verification':
@@ -691,6 +699,37 @@ function passwordReset(
       ]),
       spacer(20),
       note('Bu talebi siz yapmadıysanız bu e-postayı yok sayabilirsiniz; şifreniz değişmez.'),
+    ]),
+  };
+}
+
+// ───────────────────── 01b · staff authenticator set-up code ──────────────────
+
+function staffAuthenticatorSetup(subject: string, fullName: string, data: Data): EmailDocument {
+  return {
+    subject,
+    preheader: 'Doğrulama uygulamanızı kurmadan önce bu kodu girin.',
+    audience: 'HESAP',
+    kicker: 'Güvenlik',
+    heading: 'Kurulum kodunuz',
+    fullName,
+    accountUrl: null,
+    blocks: compact([
+      paragraph(
+        'TakTick Yönetim paneline şifrenizle giriş yapıldı. Doğrulama uygulamasını kurmaya başlamak için ' +
+          'giriş ekranına aşağıdaki kodu yazın.',
+      ),
+      spacer(6),
+      dataTable([
+        row('Kurulum kodu', text(data.setupCode)),
+        row('Geçerlilik', int(data.expiryMinutes) === null ? null : `${int(data.expiryMinutes)} dakika`),
+        row('Giriş zamanı', formatDateTime(data.requestedAt)),
+      ]),
+      spacer(20),
+      note(
+        'Bu girişi siz yapmadıysanız şifreniz başkasının elindedir. Kodu kimseyle paylaşmayın ve şifrenizi ' +
+          'hemen sıfırlayın.',
+      ),
     ]),
   };
 }

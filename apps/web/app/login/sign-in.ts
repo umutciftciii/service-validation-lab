@@ -9,6 +9,8 @@ const apiUrl = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?
 type LoggedInUser = {
   id: string;
   role: 'SUPER_ADMIN' | 'CUSTOMER' | 'PROVIDER' | 'ADMIN';
+  /** ADMIN-MFA-001: a staff account, whose second step only the panel has. */
+  mfaRequired?: boolean;
 };
 
 /**
@@ -61,17 +63,23 @@ export async function signIn(formData: FormData): Promise<string> {
     return `/login?${params.toString()}`;
   }
 
-  // The API decided how long this session lives, whether its cookie survives
-  // the browser closing and whether it requires TLS; this only re-issues that
-  // decision on this origin. See session-cookie.ts.
-  const session = await persistSessionCookie(response);
-
   let user: LoggedInUser | null = null;
   try {
     user = (await response.json()) as LoggedInUser;
   } catch {
     user = null;
   }
+
+  // A session nothing here would accept: say where to go instead of landing
+  // signed out on the home page.
+  if (user?.mfaRequired) {
+    return '/login?error=staff';
+  }
+
+  // The API decided how long this session lives, whether its cookie survives
+  // the browser closing and whether it requires TLS; this only re-issues that
+  // decision on this origin. See session-cookie.ts.
+  const session = await persistSessionCookie(response);
 
   return explicitRedirect || (await resolveDefaultRedirect(user, session));
 }

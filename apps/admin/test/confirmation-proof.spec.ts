@@ -345,6 +345,15 @@ const CASES: Case[] = [
     refused: refusedRedirect('/users/u-1?statusError='),
   },
   {
+    name: 'users: Doğrulama uygulamasını sıfırla',
+    key: 'user.authenticator',
+    run: async (proof) => {
+      const { resetStaffAuthenticatorAction } = await import('../app/users/actions');
+      return resetStaffAuthenticatorAction(form({ userId: 'u-1' }, proof));
+    },
+    refused: refusedRedirect('/users/u-1?statusError='),
+  },
+  {
     name: 'roles: Rol ata',
     key: 'role.assign',
     run: async (proof) => {

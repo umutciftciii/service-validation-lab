@@ -13,8 +13,9 @@ import policy from '@taktic/shared/staff-password-policy.json';
  * see service-request-limits.ts for why the package's TS entry point cannot be
  * required from the compiled API.
  *
- * Length, variety and a short list of words a made-up password tends to carry.
- * No character-class rule: a person choosing a long passphrase at a form is
+ * 12–128 characters and a short list of words a made-up password tends to carry.
+ * A password alone no longer opens the panel (ADMIN-MFA-001), so the rule does
+ * not also count distinct characters. No character-class rule: a person choosing a long passphrase at a form is
  * better served by length than by being made to add a digit and a symbol. The
  * bootstrap rule (bootstrap-password.ts) is this rule plus the composition and
  * whitespace checks a generator's output always passes.
@@ -26,12 +27,11 @@ import policy from '@taktic/shared/staff-password-policy.json';
  */
 export const STAFF_PASSWORD_MIN_LENGTH: number = policy.minLength;
 export const STAFF_PASSWORD_MAX_LENGTH: number = policy.maxLength;
-export const STAFF_PASSWORD_MIN_DISTINCT_CHARACTERS: number = policy.minDistinctCharacters;
 export const STAFF_PASSWORD_GUESSABLE_FRAGMENTS: readonly string[] = policy.guessableFragments;
 
 export const STAFF_PASSWORD_POLICY_CODE = 'STAFF_PASSWORD_POLICY';
 
-export type StaffPasswordRule = 'minLength' | 'maxLength' | 'distinctCharacters' | 'guessable';
+export type StaffPasswordRule = 'minLength' | 'maxLength' | 'guessable';
 
 const STAFF_ROLES: readonly UserRole[] = [UserRole.SUPER_ADMIN, UserRole.ADMIN];
 
@@ -56,7 +56,6 @@ export function staffPasswordViolations(value: string): StaffPasswordRule[] {
   const violations: StaffPasswordRule[] = [];
   if (value.length < STAFF_PASSWORD_MIN_LENGTH) violations.push('minLength');
   if (value.length > STAFF_PASSWORD_MAX_LENGTH) violations.push('maxLength');
-  if (new Set(value).size < STAFF_PASSWORD_MIN_DISTINCT_CHARACTERS) violations.push('distinctCharacters');
   if (containsGuessableFragment(value)) violations.push('guessable');
   return violations;
 }

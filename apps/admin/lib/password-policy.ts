@@ -20,10 +20,9 @@ import policy from '@taktic/shared/staff-password-policy.json';
  */
 export const PASSWORD_MIN_LENGTH: number = policy.minLength;
 export const PASSWORD_MAX_LENGTH: number = policy.maxLength;
-export const PASSWORD_MIN_DISTINCT_CHARACTERS: number = policy.minDistinctCharacters;
 export const PASSWORD_GUESSABLE_FRAGMENTS: readonly string[] = policy.guessableFragments;
 
-export type PasswordRule = 'minLength' | 'maxLength' | 'distinctCharacters' | 'guessable';
+export type PasswordRule = 'minLength' | 'maxLength' | 'guessable';
 
 /** The API's `code` when it refuses a staff password by this rule. */
 export const STAFF_PASSWORD_POLICY_CODE = 'STAFF_PASSWORD_POLICY';
@@ -45,13 +44,12 @@ export function passwordViolations(value: string): PasswordRule[] {
   const violations: PasswordRule[] = [];
   if (value.length < PASSWORD_MIN_LENGTH) violations.push('minLength');
   if (value.length > PASSWORD_MAX_LENGTH) violations.push('maxLength');
-  if (new Set(value).size < PASSWORD_MIN_DISTINCT_CHARACTERS) violations.push('distinctCharacters');
   if (containsGuessableFragment(value)) violations.push('guessable');
   return violations;
 }
 
 export type PasswordCriterion = {
-  key: 'length' | 'distinct' | 'guessable' | 'match';
+  key: 'length' | 'guessable' | 'match';
   label: string;
   met: boolean;
 };
@@ -65,11 +63,6 @@ export function passwordCriteria(password: string, confirm: string): PasswordCri
       key: 'length',
       label: `En az ${PASSWORD_MIN_LENGTH}, en fazla ${PASSWORD_MAX_LENGTH} karakter`,
       met: !violations.has('minLength') && !violations.has('maxLength'),
-    },
-    {
-      key: 'distinct',
-      label: `En az ${PASSWORD_MIN_DISTINCT_CHARACTERS} farklı karakter`,
-      met: !violations.has('distinctCharacters'),
     },
     {
       key: 'guessable',

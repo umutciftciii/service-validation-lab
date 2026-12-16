@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Inject,
   Param,
   Patch,
@@ -22,10 +24,14 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { ListUsersDto } from './dto/list-users.dto';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto';
 import { UsersService } from './users.service';
+import { StaffAuthenticatorService } from '../auth/staff-authenticator.service';
 
 @Controller('users')
 export class UsersController {
-  constructor(@Inject(UsersService) private readonly usersService: UsersService) {}
+  constructor(
+    @Inject(UsersService) private readonly usersService: UsersService,
+    @Inject(StaffAuthenticatorService) private readonly authenticators: StaffAuthenticatorService,
+  ) {}
 
   @Get()
   @UseGuards(AuthGuard, AdminAccessGuard, PermissionsGuard)
@@ -72,5 +78,15 @@ export class UsersController {
   @Roles(UserRole.SUPER_ADMIN)
   createInviteLink(@Param('id') id: string, @CurrentUser() actor: AuthUser) {
     return this.usersService.createInviteLink(id, actor);
+  }
+
+  /** ADMIN-MFA-001: for a colleague who lost the phone and the recovery codes. */
+  @Post(':id/authenticator/reset')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  async resetAuthenticator(@Param('id') id: string, @CurrentUser() actor: AuthUser) {
+    await this.authenticators.resetFor(id, actor.id);
+    return { ok: true };
   }
 }
