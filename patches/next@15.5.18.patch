@@ -1,8 +1,35 @@
 diff --git a/dist/compiled/react-dom/cjs/react-dom-client.development.js b/dist/compiled/react-dom/cjs/react-dom-client.development.js
-index 4376913076151ad78dcc4059ad4152fad25478da..acfe822ba423aef22832121e1b696212b36fb8d1 100644
+index 4376913076151ad78dcc4059ad4152fad25478da..d046de53f96231b850fb157d97f8da0b54029d1c 100644
 --- a/dist/compiled/react-dom/cjs/react-dom-client.development.js
 +++ b/dist/compiled/react-dom/cjs/react-dom-client.development.js
-@@ -15776,6 +15776,14 @@
+@@ -1908,7 +1908,7 @@
+       element.defaultValue =
+         null != defaultValue ? "" + getToStringValue(defaultValue) : "";
+     }
+-    function initTextarea(element, value, defaultValue, children) {
++    function initTextarea(element, value, defaultValue, children, isHydrating) {
+       if (null == value) {
+         if (null != children) {
+           if (null != defaultValue)
+@@ -1931,6 +1931,7 @@
+       children === defaultValue &&
+         "" !== children &&
+         null !== children &&
++        (!isHydrating || element.value === children) &&
+         (element.value = children);
+       track(element);
+     }
+@@ -4578,7 +4579,8 @@
+               didHydrate,
+               props.value,
+               props.defaultValue,
+-              props.children
++              props.children,
++              !0
+             );
+       }
+       type = props.children;
+@@ -15776,6 +15778,14 @@
            break;
          case 5:
            resetHooksOnUnwind(unitOfWork);
@@ -18,10 +45,36 @@ index 4376913076151ad78dcc4059ad4152fad25478da..acfe822ba423aef22832121e1b696212
            unwindInterruptedWork(current, unitOfWork),
              (unitOfWork = workInProgress =
 diff --git a/dist/compiled/react-dom/cjs/react-dom-client.production.js b/dist/compiled/react-dom/cjs/react-dom-client.production.js
-index 755076a5cf15273f024c18fdc6a8805f1e36860b..9f656d03b19857cc91150746382d28c2451031fb 100644
+index 755076a5cf15273f024c18fdc6a8805f1e36860b..b92e29b4032495332475bee21b1e525a1e5bd76f 100644
 --- a/dist/compiled/react-dom/cjs/react-dom-client.production.js
 +++ b/dist/compiled/react-dom/cjs/react-dom-client.production.js
-@@ -11210,6 +11210,14 @@ function replaySuspendedUnitOfWork(unitOfWork) {
+@@ -1233,7 +1233,7 @@ function updateTextarea(element, value, defaultValue) {
+   element.defaultValue =
+     null != defaultValue ? "" + getToStringValue(defaultValue) : "";
+ }
+-function initTextarea(element, value, defaultValue, children) {
++function initTextarea(element, value, defaultValue, children, isHydrating) {
+   if (null == value) {
+     if (null != children) {
+       if (null != defaultValue) throw Error(formatProdErrorMessage(92));
+@@ -1252,6 +1252,7 @@ function initTextarea(element, value, defaultValue, children) {
+   children === defaultValue &&
+     "" !== children &&
+     null !== children &&
++    (!isHydrating || element.value === children) &&
+     (element.value = children);
+   track(element);
+ }
+@@ -2800,7 +2801,7 @@ function prepareToHydrateHostInstance(fiber) {
+       break;
+     case "textarea":
+       listenToNonDelegatedEvent("invalid", instance),
+-        initTextarea(instance, props.value, props.defaultValue, props.children);
++        initTextarea(instance, props.value, props.defaultValue, props.children, !0);
+   }
+   type = props.children;
+   ("string" !== typeof type &&
+@@ -11210,6 +11211,14 @@ function replaySuspendedUnitOfWork(unitOfWork) {
        break;
      case 5:
        resetHooksOnUnwind(next);
@@ -37,10 +90,37 @@ index 755076a5cf15273f024c18fdc6a8805f1e36860b..9f656d03b19857cc91150746382d28c2
        unwindInterruptedWork(current, next),
          (next = workInProgress =
 diff --git a/dist/compiled/react-dom/cjs/react-dom-profiling.development.js b/dist/compiled/react-dom/cjs/react-dom-profiling.development.js
-index 43d0363849598f796873fffaf33117d54b76de19..3cf4608fb168b457254aeaa0c874a1fe90b81da0 100644
+index 43d0363849598f796873fffaf33117d54b76de19..3ac3ccaa3bc3110dccd8d410d158afa3f6976f1a 100644
 --- a/dist/compiled/react-dom/cjs/react-dom-profiling.development.js
 +++ b/dist/compiled/react-dom/cjs/react-dom-profiling.development.js
-@@ -15784,6 +15784,14 @@
+@@ -1916,7 +1916,7 @@
+       element.defaultValue =
+         null != defaultValue ? "" + getToStringValue(defaultValue) : "";
+     }
+-    function initTextarea(element, value, defaultValue, children) {
++    function initTextarea(element, value, defaultValue, children, isHydrating) {
+       if (null == value) {
+         if (null != children) {
+           if (null != defaultValue)
+@@ -1939,6 +1939,7 @@
+       children === defaultValue &&
+         "" !== children &&
+         null !== children &&
++        (!isHydrating || element.value === children) &&
+         (element.value = children);
+       track(element);
+     }
+@@ -4586,7 +4587,8 @@
+               didHydrate,
+               props.value,
+               props.defaultValue,
+-              props.children
++              props.children,
++              !0
+             );
+       }
+       type = props.children;
+@@ -15784,6 +15786,14 @@
            break;
          case 5:
            resetHooksOnUnwind(unitOfWork);
@@ -56,10 +136,36 @@ index 43d0363849598f796873fffaf33117d54b76de19..3cf4608fb168b457254aeaa0c874a1fe
            unwindInterruptedWork(current, unitOfWork),
              (unitOfWork = workInProgress =
 diff --git a/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js b/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js
-index 85185b07d38d122ada8ed308523b181da102ccad..beb4491a97d552383107bb243121bb1f23a3ee26 100644
+index 85185b07d38d122ada8ed308523b181da102ccad..0bdd850206637d0a64fb20c40560cf62bfeef334 100644
 --- a/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js
 +++ b/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js
-@@ -11814,6 +11814,14 @@ function replaySuspendedUnitOfWork(unitOfWork) {
+@@ -1315,7 +1315,7 @@ function updateTextarea(element, value, defaultValue) {
+   element.defaultValue =
+     null != defaultValue ? "" + getToStringValue(defaultValue) : "";
+ }
+-function initTextarea(element, value, defaultValue, children) {
++function initTextarea(element, value, defaultValue, children, isHydrating) {
+   if (null == value) {
+     if (null != children) {
+       if (null != defaultValue) throw Error(formatProdErrorMessage(92));
+@@ -1334,6 +1334,7 @@ function initTextarea(element, value, defaultValue, children) {
+   children === defaultValue &&
+     "" !== children &&
+     null !== children &&
++    (!isHydrating || element.value === children) &&
+     (element.value = children);
+   track(element);
+ }
+@@ -2894,7 +2895,7 @@ function prepareToHydrateHostInstance(fiber) {
+       break;
+     case "textarea":
+       listenToNonDelegatedEvent("invalid", instance),
+-        initTextarea(instance, props.value, props.defaultValue, props.children);
++        initTextarea(instance, props.value, props.defaultValue, props.children, !0);
+   }
+   type = props.children;
+   ("string" !== typeof type &&
+@@ -11814,6 +11815,14 @@ function replaySuspendedUnitOfWork(unitOfWork) {
        break;
      case 5:
        resetHooksOnUnwind(next);

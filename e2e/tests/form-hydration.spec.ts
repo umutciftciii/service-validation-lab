@@ -427,3 +427,188 @@ test('a script that arrives while React hydrates: React keeps the element and th
   expect(outcome).toEqual({ errors: [], sameElement: true, owned: true });
   await expect(page.locator('textarea')).toHaveValue('hidrasyondan önce yazıldı');
 });
+
+/**
+ * FORM-HYDRATION-003 — a text field that arrives with text in it.
+ *
+ * React 19 writes a textarea's original text back while hydrating it, with no
+ * error: a description changed before the scripts arrived returned to its old
+ * wording, and saving stored the old one. An input was never affected. The
+ * second part of `patches/next@15.5.18.patch` keeps what is on screen.
+ */
+async function editHeldTextarea(page: Page, open: () => Promise<unknown>, original: string) {
+  const release = await holdNextScripts(page);
+  await open();
+  const description = page.locator('textarea[name="description"]').first();
+  await expect(description).toHaveValue(original);
+  await expectNotHydrated(description);
+  await description.fill('Hidrasyondan önce değişti');
+
+  release();
+  await expectHydrated(description);
+  await expect(description).toHaveValue('Hidrasyondan önce değişti');
+  return description;
+}
+
+test('web: a prefilled text field edited before hydration keeps the edit', async ({ browser }) => {
+  const category = await createCategory(3, { namePrefix: 'E2E Hidrasyon Dolu Alan' });
+  const seeded = await createProvider({ categoryId: category.id, location: uniqueLocation(), credits: 0 });
+  const provider = await Actor.open(browser, 'web', primaryRuntime);
+  try {
+    await provider.loginToWeb(seeded.email, seeded.password);
+    const page = await provider.page.context().newPage();
+    const url = provider.webUrl(`/providers/${seeded.id}/edit`);
+    const description = await editHeldTextarea(page, () => page.goto(url, { waitUntil: 'commit' }), 'Uçtan uca test işletmesi');
+
+    // An untouched one still shows the stored text.
+    await page.reload();
+    await expectHydrated(description);
+    await expect(description).toHaveValue('Uçtan uca test işletmesi');
+  } finally {
+    await provider.close();
+  }
+});
+
+test('admin: a prefilled text field edited before hydration keeps the edit', async ({ browser }) => {
+  const account = await createAdmin();
+  const category = await createCategory(3, { namePrefix: 'E2E Hidrasyon Dolu Alan' });
+  const admin = await Actor.open(browser, 'admin', primaryRuntime);
+  try {
+    await admin.loginToAdmin(account.email, account.password);
+    const page = await admin.page.context().newPage();
+    const url = admin.adminUrl(`/categories/${category.slug}`);
+    await editHeldTextarea(page, () => page.goto(url, { waitUntil: 'commit' }), 'Uçtan uca test kategorisi');
+  } finally {
+    await admin.close();
+  }
+});
+
+/**
+ * The fields whose text React keeps in state. Their DOM value survives the
+ * hydration by itself, but the state behind it stayed empty, so the first
+ * render afterwards — another field being typed into is enough — emptied them.
+ */
+test('admin: a credit operation typed before hydration survives the next edit', async ({ browser }) => {
+  const account = await createAdmin();
+  const category = await createCategory(3, { namePrefix: 'E2E Hidrasyon Kredi' });
+  const seeded = await createProvider({ categoryId: category.id, location: uniqueLocation(), credits: 0 });
+  const admin = await Actor.open(browser, 'admin', primaryRuntime);
+  try {
+    await admin.loginToAdmin(account.email, account.password);
+    const page = await admin.page.context().newPage();
+    const release = await holdNextScripts(page);
+    await page.goto(admin.adminUrl(`/providers/${seeded.id}/credits`), { waitUntil: 'commit' });
+    const amount = page.getByTestId('credit-operation-amount');
+    const reason = page.getByTestId('credit-operation-reason');
+    await expectNotHydrated(amount);
+    await amount.fill('25');
+    await reason.fill('Hidrasyondan önce yazıldı');
+
+    release();
+    await expectHydrated(amount);
+    // Drawn after hydration: from here on the form has rendered again.
+    await expect(page.getByTestId('credit-operation-key')).not.toHaveValue('');
+    await expect(amount).toHaveValue('25');
+    await reason.press('End');
+    await reason.pressSequentially('!');
+    await expect(amount).toHaveValue('25');
+    await expect(reason).toHaveValue('Hidrasyondan önce yazıldı!');
+    // The state has it too, not only the screen.
+    await expect(page.locator('.balance-preview-delta')).toHaveText('+25');
+  } finally {
+    await admin.close();
+  }
+});
+
+test('web: a support ticket written before hydration keeps its topic and text', async ({ browser }) => {
+  const customer = await createCustomer('E2E Hidrasyon Destek');
+  const actor = await Actor.open(browser, 'web', primaryRuntime);
+  try {
+    await actor.loginToWeb(customer.email, customer.password);
+    const page = await actor.page.context().newPage();
+    const release = await holdNextScripts(page);
+    await page.goto(actor.webUrl('/destek/yeni'), { waitUntil: 'commit' });
+    const subject = page.locator('input[name="subject"]');
+    const body = page.locator('textarea').first();
+    await expectNotHydrated(subject);
+    await subject.fill('Hidrasyondan önce konu');
+    await body.fill('Hidrasyondan önce mesaj');
+
+    release();
+    await expectHydrated(subject);
+    await body.press('End');
+    await body.pressSequentially('!');
+    await expect(subject).toHaveValue('Hidrasyondan önce konu');
+    await expect(body).toHaveValue('Hidrasyondan önce mesaj!');
+  } finally {
+    await actor.close();
+  }
+});
+
+test('web: several fields of one form filled before hydration all stay', async ({ page }) => {
+  const category = await createCategory(3, { namePrefix: 'E2E Hidrasyon Çok Alan' });
+  const release = await holdNextScripts(page);
+  await page.goto(`${primaryRuntime.webUrl}/categories/${category.slug}`, { waitUntil: 'commit' });
+  const { name, phone, email } = guestFields(page);
+  await expectNotHydrated(name);
+  await name.fill(NAME);
+  await phone.fill('0555 000 11 22');
+  await email.fill('e2e-hidrasyon@example.test');
+
+  release();
+  await expectHydrated(name);
+  // An edit in one field renders the others again from the form's state.
+  await name.fill(`${NAME} Demir`);
+  await expect(name).toHaveValue(`${NAME} Demir`);
+  await expect(phone).toHaveValue(/555 ?000 ?11 ?22/);
+  await expect(email).toHaveValue('e2e-hidrasyon@example.test');
+});
+
+test('web: a box ticked before hydration is ticked for the form too', async ({ browser }) => {
+  const customer = await createCustomer('E2E Hidrasyon Kutu');
+  const category = await createCategory(3, { namePrefix: 'E2E Hidrasyon Kutu' });
+  const actor = await Actor.open(browser, 'web', primaryRuntime);
+  try {
+    await actor.loginToWeb(customer.email, customer.password);
+    const page = await actor.page.context().newPage();
+    const release = await holdNextScripts(page);
+    await page.goto(actor.webUrl(`/categories/${category.slug}`), { waitUntil: 'commit' });
+    const box = page.getByTestId('use-alternate-contact');
+    await expectNotHydrated(box);
+    await box.check({ force: true });
+
+    release();
+    await expectHydrated(box);
+    await expect(box).toBeChecked();
+    // Drawn only when the form itself knows the box is ticked.
+    await expect(guestFields(page).name).toBeVisible();
+  } finally {
+    await actor.close();
+  }
+});
+
+test('web: a city chosen before hydration brings its own districts', async ({ browser }) => {
+  const category = await createCategory(3, { namePrefix: 'E2E Hidrasyon İl' });
+  const seeded = await createProvider({ categoryId: category.id, location: uniqueLocation(), credits: 0 });
+  const provider = await Actor.open(browser, 'web', primaryRuntime);
+  try {
+    await provider.loginToWeb(seeded.email, seeded.password);
+    const page = await provider.page.context().newPage();
+    const release = await holdNextScripts(page);
+    await page.goto(provider.webUrl(`/providers/${seeded.id}/edit`), { waitUntil: 'commit' });
+    const city = page.getByTestId('location-city-city');
+    const district = page.getByTestId('location-district-district');
+    await expectNotHydrated(city);
+    const other = (await city.inputValue()) === 'Bayburt' ? 'Ardahan' : 'Bayburt';
+    await city.selectOption(other);
+
+    release();
+    await expectHydrated(city);
+    await expect(city).toHaveValue(other);
+    // The old city's district is gone; the new city's are on offer.
+    await expect(district).toHaveValue('');
+    await expect(district.locator('option', { hasText: other === 'Bayburt' ? 'Aydıntepe' : 'Göle' })).toHaveCount(1);
+  } finally {
+    await provider.close();
+  }
+});
