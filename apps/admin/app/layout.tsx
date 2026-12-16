@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { AdminShell } from './admin-shell';
+import { EarlyInput } from './early-input';
 import { readAdminAccess, readAdminIdentity } from '../lib/api';
 import { summarizeAdminAccount } from '../lib/admin-account';
 import { filterNavMenu, type NavMenu } from '../lib/nav';
@@ -44,6 +45,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
     <html lang="tr">
       <body>
         <AdminShell navMenu={menu} account={account}>{children}</AdminShell>
+        <EarlyInput />
       </body>
     </html>
   );
