@@ -13,6 +13,8 @@
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
+# Patched dependencies (package.json, pnpm.patchedDependencies).
+!patches/
 
 !apps/api/package.json
 !apps/api/tsconfig.json

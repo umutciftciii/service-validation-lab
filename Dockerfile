@@ -50,6 +50,8 @@ WORKDIR /repo
 # first so a source-only change reuses this layer.
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# pnpm install refuses to run without the patches package.json names.
+COPY patches/ patches/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/admin/package.json apps/admin/
@@ -137,6 +139,8 @@ RUN --mount=type=cache,id=taktic-pnpm-store,target=/pnpm/store \
 # migration image needs the CLI and its engines, not the applications.
 FROM base AS migrate-deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# pnpm install refuses to run without the patches package.json names.
+COPY patches/ patches/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/admin/package.json apps/admin/
