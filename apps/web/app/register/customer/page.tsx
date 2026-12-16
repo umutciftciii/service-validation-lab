@@ -34,14 +34,14 @@ export default async function CustomerRegisterPage({ searchParams }: CustomerReg
         {notice === 'activation-sent' ? (
           <div className="auth-screen-notice notice-prose" role="status" data-testid="register-activation-sent">
             Bu iletişim bilgileriyle daha önce talep oluşturulduğu için adınıza bir TakTick hesabı
-            açılmış; yeni bir hesap açmanız gerekmiyor. Hesabınıza kayıtlı e-posta adresine bir
-            etkinleştirme bağlantısı gönderdik. Bağlantıyla şifrenizi belirledikten sonra
-            taleplerinize ve tekliflerinize erişebilirsiniz. Bağlantı birkaç dakika içinde ulaşmazsa
-            gereksiz (spam) klasörünü kontrol edin ya da{' '}
+            açılmış; yeni bir hesap açmanız gerekmiyor. Hesabınıza kayıtlı e-posta adresine
+            ulaşan en son etkinleştirme bağlantısıyla şifrenizi belirledikten sonra taleplerinize ve
+            tekliflerinize erişebilirsiniz. Bağlantıyı bulamazsanız gereksiz (spam) klasörünü kontrol
+            edin ya da{' '}
             <Link href={ACTIVATION_RESEND_PATH} style={{ textDecoration: 'underline' }}>
               yeniden isteyin
             </Link>
-            ; az önce gönderilmiş bir bağlantı geçerliliğini korur.
+            . Az önce bir bağlantı istendiyse yenisi gönderilmeyebilir; son bağlantınız geçerliliğini korur.
           </div>
         ) : null}
 
