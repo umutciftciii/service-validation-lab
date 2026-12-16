@@ -21,6 +21,7 @@ import {
   type TestContext,
 } from './harness';
 import { alignRoundWithRequest } from './match-round-fixtures';
+import { withoutRecordIds } from './opaque-ids';
 
 /**
  * Where a provider's rating is *shown*, as opposed to where it is computed.
@@ -387,6 +388,12 @@ describe('the vitrin feed and the public card', () => {
     });
     const rated = await providerFixture(category.id);
     const unrated = await providerFixture(category.id);
+    // An id that spells a phone prefix, as a random one does now and then
+    // (#185): the body scans below must not take it for a phone number.
+    rated.provider = await ctx.prisma.providerProfile.update({
+      where: { id: rated.provider.id },
+      data: { id: 'cmvgnkp8c00555abcd1500wxy' },
+    });
     await threeReviews(rated, 4);
     await review(unrated, { rating: 5, comment: 'Yorum metni.' });
 
@@ -403,11 +410,11 @@ describe('the vitrin feed and the public card', () => {
       reviewSummary: { count: 3, average: 4 },
     });
     expect(cards(unratedCard.id).provider.reviewSummary).toBeNull();
-    expect(JSON.stringify(feed.body)).not.toMatch(REVIEW_BODY_PATTERN);
+    expect(withoutRecordIds(feed.body)).not.toMatch(REVIEW_BODY_PATTERN);
 
     const card = await request(ctx.server).get(cardUrl(ratedCard.id)).expect(200);
     expect(card.body.provider).toEqual(cards(ratedCard.id).provider);
-    expect(JSON.stringify(card.body)).not.toMatch(REVIEW_BODY_PATTERN);
+    expect(withoutRecordIds(card.body)).not.toMatch(REVIEW_BODY_PATTERN);
 
     // Switch off: null everywhere public, nothing else changes.
     await setReviewsEnabled(false);

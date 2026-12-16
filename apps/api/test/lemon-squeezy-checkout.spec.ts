@@ -587,13 +587,19 @@ describe('the mock provider keeps its own behaviour', () => {
     // credential and opens no socket, so this is the whole of the switch.
     process.env.PAYMENT_PROVIDER = 'mock';
     const mockApp = await createTestApp();
-    expect(mockApp.app.get(PaymentProviderPort)).toBeInstanceOf(MockPaymentAdapter);
-    await mockApp.app.close();
+    try {
+      expect(mockApp.app.get(PaymentProviderPort)).toBeInstanceOf(MockPaymentAdapter);
+    } finally {
+      await mockApp.app.close();
+    }
 
     configureLemonSqueezy('paket-x');
     const sandboxApp = await createTestApp();
-    expect(sandboxApp.app.get(PaymentProviderPort)).toBeInstanceOf(LemonSqueezyCheckoutAdapter);
-    await sandboxApp.app.close();
+    try {
+      expect(sandboxApp.app.get(PaymentProviderPort)).toBeInstanceOf(LemonSqueezyCheckoutAdapter);
+    } finally {
+      await sandboxApp.app.close();
+    }
   });
 
   it('opens an in-app checkout with no hosted page and still settles through mock-pay', async () => {
