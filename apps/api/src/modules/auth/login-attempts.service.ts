@@ -23,6 +23,10 @@ import { PrismaService } from '../../prisma/prisma.service';
  * attempts against a scope with five left, exactly five reach the password
  * check and the rest are refused without a bcrypt call.
  *
+ * A fourth scope stands on its own: STAFF_MFA counts wrong authenticator and
+ * recovery codes of one staff account (ADMIN-MFA-001). Reaching it takes the
+ * account's password, so nobody else can use it to lock the owner out.
+ *
  * What the caller learns is the same whether or not the e-mail belongs to an
  * account. An unknown e-mail is counted and locked exactly like a known one,
  * so "too many attempts" is never a membership oracle.
@@ -31,7 +35,7 @@ import { PrismaService } from '../../prisma/prisma.service';
  * refused with it, rather than the check being skipped.
  */
 
-export type AttemptScope = 'ACCOUNT' | 'IP' | 'IP_ACCOUNT';
+export type AttemptScope = 'ACCOUNT' | 'IP' | 'IP_ACCOUNT' | 'STAFF_MFA';
 
 export type AttemptPolicy = {
   /** Attempts that may reach the password check within one window. */
@@ -52,6 +56,7 @@ export const LOGIN_ATTEMPT_POLICIES: Readonly<Record<AttemptScope, AttemptPolicy
   IP_ACCOUNT: { limit: 5, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE },
   ACCOUNT: { limit: 10, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE },
   IP: { limit: 50, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE },
+  STAFF_MFA: { limit: 5, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE },
 };
 
 /** Rows untouched for this long are swept; no window or lock outlives it. */
@@ -108,6 +113,10 @@ export function loginAttemptKeys(email: string, ip: string | null): AttemptKeys 
     { scope: 'IP_ACCOUNT', keyHash: attemptKeyHash('IP_ACCOUNT', `${address}\n${email}`), accountKeyHash: account },
     { scope: 'ACCOUNT', keyHash: account, accountKeyHash: null },
   ];
+}
+
+export function staffAuthenticatorAttemptKeys(userId: string): AttemptKeys {
+  return [{ scope: 'STAFF_MFA', keyHash: attemptKeyHash('STAFF_MFA', userId), accountKeyHash: null }];
 }
 
 type ClaimRow = { attempts: number; lockedUntil: Date | null };

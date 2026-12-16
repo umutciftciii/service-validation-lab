@@ -508,8 +508,10 @@ test.describe('admin sign-in, sign-out and invite from a stale tab', () => {
       await expectNoStaleActionFailure(admin.page, tab);
 
       await fillLogin(admin.page, adminAccount.email, adminAccount.password);
-      await expect(admin.page).toHaveURL(`${primaryRuntime.adminUrl}/`);
+      await expect(admin.page).toHaveURL(/\/login\/dogrulama$/);
       await expectNoStaleActionFailure(admin.page, tab);
+      await admin.provideSecondFactor();
+      await expect(admin.page).toHaveURL(`${primaryRuntime.adminUrl}/`);
 
       await admin.page.getByRole('button', { name: 'Çıkış' }).click();
       await expect(admin.page).toHaveURL(`${primaryRuntime.adminUrl}/login`);
@@ -552,7 +554,8 @@ test.describe('admin sign-in, sign-out and invite from a stale tab', () => {
 
       await invitee.gotoAdmin('/login');
       await fillLogin(invitee.page, email, NEW_PASSWORD);
-      await expect(invitee.page).not.toHaveURL(/\/login/);
+      // A first sign-in goes to setting up the authenticator (ADMIN-MFA-001).
+      await expect(invitee.page).toHaveURL(/\/login\/dogrulama$/);
       await expectNoStaleActionFailure(invitee.page, tab);
     } finally {
       await invitee.close();

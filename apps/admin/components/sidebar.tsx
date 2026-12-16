@@ -159,9 +159,17 @@ export function Sidebar({ menu, account, rail, onToggleRail, onExpandRail, onNav
 
       {account ? (
         <div className="admin-sidebar-account" data-testid="admin-account">
-          <span className="admin-sidebar-account-initials" aria-hidden="true">
+          {/* The rail has room for the tile only, so the tile leads there too. */}
+          <Link
+            className="admin-sidebar-account-initials"
+            href="/hesap-guvenligi"
+            title="Hesap güvenliği"
+            aria-hidden="true"
+            tabIndex={-1}
+            onClick={onNavigate}
+          >
             {account.initials}
-          </span>
+          </Link>
           <span className="admin-sidebar-account-text">
             {account.displayName ? (
               <span className="admin-sidebar-account-name">{account.displayName}</span>
@@ -169,6 +177,9 @@ export function Sidebar({ menu, account, rail, onToggleRail, onExpandRail, onNav
             <span className="admin-sidebar-account-role" data-testid="admin-account-role">
               {account.roleLabel}
             </span>
+            <Link className="admin-sidebar-account-link" href="/hesap-guvenligi" onClick={onNavigate}>
+              Hesap güvenliği
+            </Link>
           </span>
         </div>
       ) : null}

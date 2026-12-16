@@ -1,6 +1,5 @@
 import {
   STAFF_PASSWORD_MAX_LENGTH,
-  STAFF_PASSWORD_MIN_DISTINCT_CHARACTERS,
   STAFF_PASSWORD_MIN_LENGTH,
   containsGuessableFragment,
 } from './staff-password-policy';
@@ -12,8 +11,8 @@ import {
  * (typed at a hidden terminal prompt, `scripts/terminal-secret.ts`).
  *
  * The staff rule (staff-password-policy.ts, ADMIN-AUTH-002) and then some. A
- * staff member choosing their own password at a form gets length, variety and
- * the guessable-word list; a value that opens the account with every
+ * staff member choosing their own password at a form gets length and the
+ * guessable-word list; a value that opens the account with every
  * capability there is, typed into a shell, must also look like the output of a
  * generator — `openssl rand -base64 24` passes — so it adds the
  * character-class and whitespace checks. The shared parts read the same
@@ -26,7 +25,6 @@ import {
 export const BOOTSTRAP_PASSWORD_MIN_LENGTH = STAFF_PASSWORD_MIN_LENGTH;
 export const BOOTSTRAP_PASSWORD_MAX_LENGTH = STAFF_PASSWORD_MAX_LENGTH;
 const MIN_CHARACTER_CLASSES = 3;
-const MIN_DISTINCT_CHARACTERS = STAFF_PASSWORD_MIN_DISTINCT_CHARACTERS;
 
 export class BootstrapPasswordRefused extends Error {}
 
@@ -47,9 +45,6 @@ export function bootstrapPasswordProblem(value: string | undefined | null): stri
   const classes = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((pattern) => pattern.test(value)).length;
   if (classes < MIN_CHARACTER_CLASSES) {
     return `uses fewer than ${MIN_CHARACTER_CLASSES} of: lower case, upper case, digits, symbols`;
-  }
-  if (new Set(value).size < MIN_DISTINCT_CHARACTERS) {
-    return `has fewer than ${MIN_DISTINCT_CHARACTERS} distinct characters`;
   }
   if (containsGuessableFragment(value)) {
     return 'contains a guessable word or sequence';

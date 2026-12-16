@@ -129,7 +129,7 @@ describe('sidebar row ↔ page gate', () => {
 
 describe('every signed-in screen ↔ its sidebar row ↔ its gate (ADMIN-DESIGN-001)', () => {
   /**
-   * All 63 signed-in page.tsx files, kept by hand. The first test fails the
+   * All 65 signed-in page.tsx files, kept by hand. The first test fails the
    * moment a page is added or removed without this table changing with it, so
    * a new screen cannot arrive without somebody deciding which row lights on
    * it and which gate it asks for.
@@ -229,6 +229,8 @@ describe('every signed-in screen ↔ its sidebar row ↔ its gate (ADMIN-DESIGN-
     '/promotion-eligibility/[eventId]': { row: '/promotion-eligibility', gate: ['PROMOTION_ELIGIBILITY_REVIEW'] },
     '/notifications': { row: '/notifications', gate: ['NOTIFICATION_LOGS_READ'] },
     '/notifications/[id]': { row: '/notifications', gate: ['NOTIFICATION_LOGS_READ'] },
+    // ADMIN-MFA-001: one's own authenticator; reached from the account block.
+    '/hesap-guvenligi': { row: null, gate: [] },
     '/users': { row: '/users', gate: ['ADMIN_USERS_READ'] },
     '/users/new': {
       row: '/users',
@@ -242,7 +244,7 @@ describe('every signed-in screen ↔ its sidebar row ↔ its gate (ADMIN-DESIGN-
   };
 
   /** Reached without a session, or the refusal itself: no shell row, no gate. */
-  const OUTSIDE_THE_SHELL = ['/login', '/admin-invite', '/sifre-unuttum', '/sifre-sifirla', '/yetkisiz'];
+  const OUTSIDE_THE_SHELL = ['/login', '/login/dogrulama', '/admin-invite', '/sifre-unuttum', '/sifre-sifirla', '/yetkisiz'];
 
   function pageRoutes(): string[] {
     return [...PAGE_FILES.keys()];
@@ -257,7 +259,7 @@ describe('every signed-in screen ↔ its sidebar row ↔ its gate (ADMIN-DESIGN-
       .filter((route) => !OUTSIDE_THE_SHELL.includes(route))
       .sort();
     expect(onDisk).toEqual(Object.keys(SCREENS).sort());
-    expect(onDisk).toHaveLength(64);
+    expect(onDisk).toHaveLength(65);
   });
 
   it.each(Object.entries(SCREENS))('%s asks for exactly its recorded gate', (route, screen) => {

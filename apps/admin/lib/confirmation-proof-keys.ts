@@ -121,6 +121,8 @@ export const CONFIRMATION_PROOF_KEYS = [
   'showcase-package.deactivate',
   'support.status',
   'support.resolve',
+  // ADMIN-MFA-001: taking a colleague's authenticator app away.
+  'user.authenticator',
   'user.status',
 ] as const;
 

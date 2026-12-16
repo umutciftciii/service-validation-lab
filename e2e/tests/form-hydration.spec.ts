@@ -292,6 +292,7 @@ test.describe('form hydration: Turnstile forms cannot be submitted before hydrat
         expect(posts).toHaveLength(0);
 
         await submit.click();
+        if (app === 'admin') await actor.provideSecondFactor();
         await expect(actor.page).not.toHaveURL(/\/login/);
         await assertNoErrorScreen(actor.page);
         expect(posts).toHaveLength(1);

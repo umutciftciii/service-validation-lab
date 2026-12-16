@@ -53,6 +53,12 @@ const FULL_DATA: Record<TransactionalEmailTemplate, Record<string, string | null
     requestedAt: '2026-08-27T11:12:00.000Z',
     expiryMinutes: '30',
   },
+  'staff-authenticator-setup': {
+    fullName: 'Deniz Yılmaz',
+    setupCode: '40718265',
+    requestedAt: '2026-08-27T11:12:00.000Z',
+    expiryMinutes: '30',
+  },
   'email-verification': { fullName: 'Deniz Yılmaz', expiryDays: '7' },
   'provider-email-verification': { fullName: 'Murat Şahin', expiryDays: '7' },
   'provider-application-received': {
@@ -768,7 +774,7 @@ describe('transactional e-mail rendering', () => {
     // SHOWCASE-ALLOWANCE-004 adds the provider's free-offer void notice.
     // PROVIDER-STATUS-001 adds the rejection, suspension and re-activation notices.
     // OBS-ALERT-001 adds the operations alert.
-    expect(TRANSACTIONAL_EMAIL_TEMPLATES).toHaveLength(66);
+    expect(TRANSACTIONAL_EMAIL_TEMPLATES).toHaveLength(67);
     expect(Object.keys(FULL_DATA).sort()).toEqual([...TRANSACTIONAL_EMAIL_TEMPLATES].sort());
   });
 
@@ -980,6 +986,7 @@ describe('transactional e-mail rendering', () => {
 
     expect(subjects).toEqual({
       'password-reset': 'TakTick şifrenizi sıfırlayın',
+      'staff-authenticator-setup': 'TakTick Yönetim kurulum kodunuz',
       'email-verification': "TakTick'e hoş geldiniz — e-postanızı doğrulayın",
       'provider-email-verification': 'Hesap e-postanızı doğrulayın — TakTick hizmet veren paneli',
       'provider-application-received': 'Başvurunuzu aldık — TakTick hizmet veren kaydı',

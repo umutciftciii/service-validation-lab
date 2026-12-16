@@ -128,6 +128,27 @@ function parseBackendMessage(raw: string, fallback = 'İşlem başarısız oldu.
   return raw || fallback;
 }
 
+/** ADMIN-MFA-001: for a colleague who lost both the phone and the recovery codes. */
+export async function resetStaffAuthenticatorAction(formData: FormData) {
+  const userId = readFormString(formData, 'userId');
+  if (!userId) {
+    return;
+  }
+  if (!(await hasConfirmationProof(formData, 'user.authenticator'))) {
+    redirect(`/users/${userId}?statusError=${encodeURIComponent(CONFIRMATION_PROOF_REFUSAL_MESSAGE)}`);
+  }
+  try {
+    await apiFetch<{ ok: true }>(`/users/${userId}/authenticator/reset`, { method: 'POST' });
+  } catch (error) {
+    rethrowNextControlFlow(error);
+    const fallback = 'Doğrulama uygulaması sıfırlanamadı.';
+    const message = error instanceof Error ? parseBackendMessage(error.message, fallback) : fallback;
+    redirect(`/users/${userId}?statusError=${encodeURIComponent(message)}`);
+  }
+  revalidatePath(`/users/${userId}`);
+  redirect(`/users/${userId}?ok=authenticator-reset`);
+}
+
 function readFormString(formData: FormData, key: string) {
   const value = formData.get(key);
   return typeof value === 'string' ? value : '';

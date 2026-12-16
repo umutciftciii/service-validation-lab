@@ -835,6 +835,77 @@ section {
   font-size: 12px;
 }
 
+/* ADMIN-MFA-001: the second sign-in step and the account's own security screen. */
+.mfa-steps {
+  display: grid;
+  gap: 18px;
+  margin-top: 12px;
+}
+
+.mfa-steps .auth-meta {
+  margin: 0;
+}
+
+.mfa-heading {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.mfa-qr {
+  display: block;
+  width: 200px;
+  height: 200px;
+  margin: 0 auto 8px;
+  border: 1px solid var(--color-neutral-300);
+}
+
+.mfa-secret {
+  display: block;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  user-select: all;
+}
+
+.mfa-codes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  margin: 10px 0 12px;
+  padding: 12px;
+  list-style: none;
+  background: var(--color-neutral-100);
+  font-size: 13px;
+}
+
+.mfa-recovery {
+  margin-top: 18px;
+  font-size: 13px;
+}
+
+.mfa-recovery summary {
+  cursor: pointer;
+}
+
+.mfa-reset {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  max-width: 360px;
+  margin-top: 14px;
+}
+
+.mfa-reset .form-row {
+  width: 100%;
+}
+
+.admin-sidebar-account-link {
+  color: inherit;
+  font-size: 11.5px;
+  text-decoration: underline;
+}
+
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--border);

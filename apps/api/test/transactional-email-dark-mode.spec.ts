@@ -102,7 +102,7 @@ function textTags(markup: string): string[] {
 
 /** One representative per family the brief names, so a regression is named by family. */
 const FAMILIES: Record<string, TransactionalEmailTemplate[]> = {
-  aktivasyon: ['customer-activation', 'email-verification', 'password-reset', 'provider-claim'],
+  aktivasyon: ['customer-activation', 'email-verification', 'password-reset', 'staff-authenticator-setup', 'provider-claim'],
   'telefon doğrulama': ['request-received'],
   'talep/teklif yaşam döngüsü': [
     'request-published',

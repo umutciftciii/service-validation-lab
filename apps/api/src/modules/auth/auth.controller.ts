@@ -25,6 +25,7 @@ import { TurnstileAction } from '../turnstile/turnstile.decorators';
 import { TurnstileGuard } from '../turnstile/turnstile.guard';
 import { TURNSTILE_ACTIONS } from '../turnstile/turnstile.constants';
 import { RegisterDto } from './dto/register.dto';
+import { StaffAuthenticatorService } from './staff-authenticator.service';
 
 /** Signals the client that this e-mail needs mailbox verification, not a password. */
 export const ACTIVATION_REQUIRED_CODE = 'ACTIVATION_REQUIRED';
@@ -39,6 +40,8 @@ export class AuthController {
     private readonly activationService: CustomerActivationService,
     @Inject(EmailVerificationService)
     private readonly emailVerification: EmailVerificationService,
+    @Inject(StaffAuthenticatorService)
+    private readonly staffAuthenticator: StaffAuthenticatorService,
   ) {}
 
   /**
@@ -55,6 +58,7 @@ export class AuthController {
       userAgent: request.headers?.['user-agent'] ?? null,
       currentSessionId: getSessionIdFromRequest(request),
     });
+    if ('mfaRequired' in result.user) await this.staffAuthenticator.mailSetupCode(result.sessionId);
 
     response.setHeader(
       'Set-Cookie',

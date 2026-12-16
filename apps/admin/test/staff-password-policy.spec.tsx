@@ -8,7 +8,6 @@ import { confirmPasswordReset } from '../app/sifre-sifirla/confirm-reset';
 import ResetPasswordPage from '../app/sifre-sifirla/page';
 import {
   PASSWORD_MAX_LENGTH,
-  PASSWORD_MIN_DISTINCT_CHARACTERS,
   PASSWORD_MIN_LENGTH,
   PASSWORD_RULE_MESSAGES,
   passwordCriteria,
@@ -45,13 +44,12 @@ afterEach(() => {
 });
 
 describe('the shared table', () => {
-  it('is 20–128 characters, with the sentences stating the same numbers', () => {
-    expect(PASSWORD_MIN_LENGTH).toBe(20);
+  it('is 12–128 characters, with the sentences stating the same numbers', () => {
+    expect(PASSWORD_MIN_LENGTH).toBe(12);
     expect(PASSWORD_MAX_LENGTH).toBe(128);
-    expect(PASSWORD_MIN_DISTINCT_CHARACTERS).toBe(policy.minDistinctCharacters);
+    expect(PASSWORD_RULE_MESSAGES).toEqual(policy.messages);
     expect(PASSWORD_RULE_MESSAGES.minLength).toContain(`${PASSWORD_MIN_LENGTH} karakter`);
     expect(PASSWORD_RULE_MESSAGES.maxLength).toContain(`${PASSWORD_MAX_LENGTH} karakter`);
-    expect(PASSWORD_RULE_MESSAGES.distinctCharacters).toContain(`${PASSWORD_MIN_DISTINCT_CHARACTERS} farklı`);
   });
 });
 
@@ -62,18 +60,18 @@ describe('passwordViolations', () => {
   });
 
   it('pins the length boundaries', () => {
-    const nineteen = 'abcdefghijklmnopqrs';
-    expect(nineteen).toHaveLength(19);
-    expect(passwordViolations(nineteen)).toEqual(['minLength']);
-    expect(passwordViolations(`${nineteen}t`)).toEqual([]);
+    const eleven = 'abcdefghijk';
+    expect(eleven).toHaveLength(11);
+    expect(passwordViolations(eleven)).toEqual(['minLength']);
+    expect(passwordViolations(`${eleven}l`)).toEqual([]);
     const max = `${'abcdefghij'.repeat(12)}klmnopqr`;
     expect(max).toHaveLength(128);
     expect(passwordViolations(max)).toEqual([]);
     expect(passwordViolations(`${max}s`)).toEqual(['maxLength']);
   });
 
-  it('refuses a repetitive value however long', () => {
-    expect(passwordViolations('ab'.repeat(15))).toEqual(['distinctCharacters']);
+  it('does not count distinct characters', () => {
+    expect(passwordViolations('ab'.repeat(6))).toEqual([]);
   });
 
   it('refuses a guessable word in either case, Turkish letters included', () => {
@@ -83,33 +81,33 @@ describe('passwordViolations', () => {
   });
 
   it('lists every broken rule in order', () => {
-    expect(passwordViolations('admin')).toEqual(['minLength', 'distinctCharacters', 'guessable']);
+    expect(passwordViolations('admin')).toEqual(['minLength', 'guessable']);
   });
 });
 
 describe('the criteria the form lists', () => {
   it('ticks each criterion only when its rule is met', () => {
     const empty = passwordCriteria('', '');
-    expect(empty.map((criterion) => criterion.key)).toEqual(['length', 'distinct', 'guessable', 'match']);
+    expect(empty.map((criterion) => criterion.key)).toEqual(['length', 'guessable', 'match']);
     expect(empty.every((criterion) => !criterion.met)).toBe(true);
 
     const met = passwordCriteria(GOOD, GOOD);
     expect(met.every((criterion) => criterion.met)).toBe(true);
 
-    const short = passwordCriteria('Kisa-sifre-1', 'Kisa-sifre-1');
+    const short = passwordCriteria('Kisa-kedi-1', 'Kisa-kedi-1');
     expect(short.find((criterion) => criterion.key === 'length')?.met).toBe(false);
     expect(short.find((criterion) => criterion.key === 'match')?.met).toBe(true);
   });
 
-  it('renders the four criteria, with the length bounds on both inputs', () => {
+  it('renders the three criteria, with the length bounds on both inputs', () => {
     const html = renderToStaticMarkup(<PasswordFields />);
     expect(html).toContain(`En az ${PASSWORD_MIN_LENGTH}, en fazla ${PASSWORD_MAX_LENGTH} karakter`);
-    expect(html).toContain(`En az ${PASSWORD_MIN_DISTINCT_CHARACTERS} farklı karakter`);
+    expect(html).not.toContain('farklı karakter');
     expect(html).toContain('tahmin edilebilir kelime yok');
     expect(html).toContain('Şifreler eşleşiyor');
     expect(html.match(new RegExp(`minLength="${PASSWORD_MIN_LENGTH}"`, 'g'))).toHaveLength(2);
     expect(html.match(new RegExp(`maxLength="${PASSWORD_MAX_LENGTH}"`, 'g'))).toHaveLength(2);
-    for (const key of ['length', 'distinct', 'guessable', 'match']) {
+    for (const key of ['length', 'guessable', 'match']) {
       expect(html).toContain(`data-testid="password-criterion-${key}"`);
     }
   });
@@ -134,11 +132,11 @@ describe('accepting an invite', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
-        jsonResponse(400, { code: 'STAFF_PASSWORD_POLICY', message: 'whatever', rules: ['distinctCharacters'] }),
+        jsonResponse(400, { code: 'STAFF_PASSWORD_POLICY', message: 'whatever', rules: ['guessable'] }),
       ),
     );
     expect(await submitAdminInvite(form({ token: 't1', password: GOOD, passwordConfirm: GOOD }))).toBe(
-      '/admin-invite?token=t1&error=policy&rule=distinctCharacters',
+      '/admin-invite?token=t1&error=policy&rule=guessable',
     );
   });
 

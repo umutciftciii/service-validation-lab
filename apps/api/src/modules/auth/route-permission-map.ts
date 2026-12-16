@@ -14,7 +14,8 @@ import { AdminPermission } from '@prisma/client';
  *
  * What is deliberately *not* here:
  *
- *  - The two root routes (`POST /users`, `POST /users/:id/invite-link`) and the
+ *  - The root routes (`POST /users`, `POST /users/:id/invite-link`,
+ *    `POST /users/:id/authenticator/reset`) and the
  *    role-management routes. They keep `@Roles(UserRole.SUPER_ADMIN)` because
  *    their capabilities are absent from `AdminPermission` altogether (RG-7
  *    §12.1) and so cannot be delegated to any role.
@@ -311,6 +312,8 @@ export const ROOT_ONLY_ROUTES: readonly { method: AdminRoutePermission['method']
   // Creating a staff account, and minting the link that activates it.
   { method: 'POST', path: '/users' },
   { method: 'POST', path: '/users/:id/invite-link' },
+  // ADMIN-MFA-001: taking a colleague's second factor away.
+  { method: 'POST', path: '/users/:id/authenticator/reset' },
   // Defining roles and handing them out: the capability that would let a role
   // widen itself, which is why it is not a permission.
   { method: 'GET', path: '/admin/roles' },
