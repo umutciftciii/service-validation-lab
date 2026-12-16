@@ -271,6 +271,12 @@ main:not(.auth-screen):not(.cat-page):not(.req-page) {
   color: var(--color-accent);
 }
 
+/*
+ * The brand keeps its own spelling inside an upper-cased label. The page is
+ * Turkish, where `uppercase` turns "i" into "İ" and "TakTick" into "TAKTİCK".
+ */
+.brand-word { text-transform: none; }
+
 .lp-eyebrow-light { color: var(--color-accent-300); }
 
 .hr,
@@ -6479,6 +6485,19 @@ body.has-drawer-open {
 
 .identity-notice > span {
   flex: 1 1 240px;
+}
+
+/*
+ * The checking line keeps its room while there is nothing to check
+ * (identity-notice.tsx), pulled up towards the e-mail field's help text so the
+ * reserved line does not read as a gap in the form.
+ */
+.identity-checking {
+  margin: calc(-1 * var(--space-3)) 0 0;
+}
+
+.identity-checking.is-room {
+  visibility: hidden;
 }
 
 /*

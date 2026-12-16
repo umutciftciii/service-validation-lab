@@ -21,7 +21,7 @@ import { GuestActivationNote } from '../app/requests/success/activation-note';
 const TEXT =
   'Sonraki adım: hesabınızı etkinleştirin' +
   'Talebinizle birlikte bu iletişim bilgilerine bağlı bir TakTick hesabı açıldı. Talebinizi takip ' +
-  'edebilmeniz için e-posta adresinize bir etkinleştirme bağlantısı gönderdik; bağlantıyla şifrenizi belirleyin.' +
+  'edebilmeniz için e-posta adresinize ulaşacak etkinleştirme bağlantısıyla şifrenizi belirleyin.' +
   'E-posta birkaç dakika içinde ulaşmazsa gereksiz (spam) klasörünü kontrol edin ya da etkinleştirme ' +
   'bağlantısını yeniden isteyin. Yeni bir hesap açmanıza gerek yok.';
 

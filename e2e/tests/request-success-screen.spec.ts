@@ -54,7 +54,7 @@ const CLAIMS = ['yayınlandı', 'yayında', 'ön inceleme', 'onay', 'teklif', 'i
 const ACTIVATION_NOTE =
   'Sonraki adım: hesabınızı etkinleştirin ' +
   'Talebinizle birlikte bu iletişim bilgilerine bağlı bir TakTick hesabı açıldı. Talebinizi takip ' +
-  'edebilmeniz için e-posta adresinize bir etkinleştirme bağlantısı gönderdik; bağlantıyla şifrenizi belirleyin. ' +
+  'edebilmeniz için e-posta adresinize ulaşacak etkinleştirme bağlantısıyla şifrenizi belirleyin. ' +
   'E-posta birkaç dakika içinde ulaşmazsa gereksiz (spam) klasörünü kontrol edin ya da etkinleştirme ' +
   'bağlantısını yeniden isteyin. Yeni bir hesap açmanıza gerek yok.';
 

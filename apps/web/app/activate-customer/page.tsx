@@ -2,6 +2,7 @@ import { formatDateTime, safeRedirectPathOrNull } from '@taktic/shared';
 import Link from 'next/link';
 import { PASSWORD_MIN_LENGTH } from '../../lib/password-policy';
 import { PasswordFields } from '../password-criteria';
+import { ActivationLinkRefusal, ActivationLinkUnchecked } from './link-refusal';
 
 const apiUrl =
   process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
@@ -10,7 +11,6 @@ type SearchParams = {
   token?: string;
   success?: string;
   error?: string;
-  errorMessage?: string;
   redirectTo?: string;
 };
 
@@ -31,7 +31,10 @@ type ValidateSuccess = {
 
 type ValidateResult =
   | { kind: 'ok'; payload: ValidateSuccess }
-  | { kind: 'error'; message: string };
+  /** The API's answer about the link: its code, or null when it gave none. */
+  | { kind: 'refused'; code: string | null }
+  /** No answer about the link at all. */
+  | { kind: 'unchecked' };
 
 async function validateActivationToken(token: string): Promise<ValidateResult> {
   try {
@@ -43,32 +46,26 @@ async function validateActivationToken(token: string): Promise<ValidateResult> {
       },
     );
 
+    // Only a 400 is an answer about the link. Anything else (a rate limit, an
+    // outage) says nothing about it, and must not read as "invalid".
+    if (response.status === 400) {
+      return { kind: 'refused', code: await readRefusalCode(response) };
+    }
     if (!response.ok) {
-      const message = await safeReadMessage(response);
-      return { kind: 'error', message: message ?? 'Bağlantı geçersiz veya süresi dolmuş.' };
+      return { kind: 'unchecked' };
     }
 
     const payload = (await response.json()) as ValidateSuccess;
     return { kind: 'ok', payload };
   } catch {
-    return { kind: 'error', message: 'Bağlantı doğrulanamadı. Lütfen tekrar deneyin.' };
+    return { kind: 'unchecked' };
   }
 }
 
-async function safeReadMessage(response: Response): Promise<string | null> {
+async function readRefusalCode(response: Response): Promise<string | null> {
   try {
-    const text = await response.text();
-    if (!text) return null;
-    try {
-      const parsed = JSON.parse(text) as { message?: unknown };
-      if (typeof parsed?.message === 'string') return parsed.message;
-      if (Array.isArray(parsed?.message) && typeof parsed.message[0] === 'string') {
-        return parsed.message[0];
-      }
-    } catch {
-      return text;
-    }
-    return null;
+    const { code } = (await response.json()) as { code?: unknown };
+    return typeof code === 'string' ? code : null;
   } catch {
     return null;
   }
@@ -81,7 +78,7 @@ async function safeReadMessage(response: Response): Promise<string | null> {
 const formatExpiry = formatDateTime;
 
 export default async function ActivateCustomerPage({ searchParams }: ActivateCustomerPageProps) {
-  const { token, success, error, errorMessage, redirectTo } = await searchParams;
+  const { token, success, error, redirectTo } = await searchParams;
 
   if (success === '1') {
     return (
@@ -101,37 +98,19 @@ export default async function ActivateCustomerPage({ searchParams }: ActivateCus
   }
 
   if (!token || !token.trim()) {
-    return (
-      <main className="auth-screen">
-        <div className="auth-screen-card auth-screen-card-compact">
-          <img className="auth-brand-logo" src="/brand/logo.png" alt="TakTick" />
-          <h1 className="auth-screen-title">Bağlantı geçersiz</h1>
-          <p className="auth-screen-subtitle">
-            Aktivasyon bağlantısı bulunamadı. Lütfen size gönderilen bağlantıyı kontrol edin.
-          </p>
-          <Link className="auth-screen-submit" href="/" style={{ textAlign: 'center' }}>
-            Ana sayfaya dön
-          </Link>
-        </div>
-      </main>
-    );
+    return <ActivationLinkRefusal code={null} />;
   }
 
   const result = await validateActivationToken(token);
 
-  if (result.kind === 'error') {
-    return (
-      <main className="auth-screen">
-        <div className="auth-screen-card auth-screen-card-compact">
-          <img className="auth-brand-logo" src="/brand/logo.png" alt="TakTick" />
-          <h1 className="auth-screen-title">Bağlantı geçersiz</h1>
-          <p className="auth-screen-subtitle">{result.message}</p>
-          <Link className="auth-screen-submit" href="/" style={{ textAlign: 'center' }}>
-            Ana sayfaya dön
-          </Link>
-        </div>
-      </main>
-    );
+  if (result.kind === 'refused') {
+    return <ActivationLinkRefusal code={result.code} />;
+  }
+
+  if (result.kind === 'unchecked') {
+    const safeRedirectTo = safeRedirectPathOrNull(redirectTo ?? '');
+    const retry = new URLSearchParams({ token, ...(safeRedirectTo ? { redirectTo: safeRedirectTo } : {}) });
+    return <ActivationLinkUnchecked retryHref={`/activate-customer?${retry.toString()}`} />;
   }
 
   const { customer, expiresAt } = result.payload;
@@ -143,7 +122,7 @@ export default async function ActivateCustomerPage({ searchParams }: ActivateCus
       : error === 'mismatch'
         ? 'Şifreler eşleşmiyor.'
         : error === 'submit'
-          ? errorMessage || 'Şifre belirlenemedi. Bağlantınız geçersiz veya süresi dolmuş olabilir.'
+          ? 'Şifre belirlenemedi. Lütfen tekrar deneyin.'
           : null;
 
   return (
