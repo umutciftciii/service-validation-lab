@@ -1,4 +1,5 @@
 import { safeRedirectPathOrNull } from '@taktic/shared';
+import { pendingDraftPath } from '../../lib/pending-draft';
 import { persistSessionCookie } from '../session-cookie';
 
 const apiUrl =
@@ -36,11 +37,9 @@ export async function submitCustomerActivation(formData: FormData): Promise<stri
   });
 
   if (!response.ok) {
-    const message = await safeReadErrorMessage(response);
+    // No reason is carried in the address: the page asks the API about the link
+    // again, and a link that stopped working meanwhile says so itself.
     const params = buildErrorParams({ token, error: 'submit', redirectTo });
-    if (message) {
-      params.set('errorMessage', message);
-    }
     return `/activate-customer?${params.toString()}`;
   }
 
@@ -49,7 +48,9 @@ export async function submitCustomerActivation(formData: FormData): Promise<stri
   // screen — that is the whole point of the claim flow.
   const session = await persistSessionCookie(response);
   if (session) {
-    return redirectTo ?? '/requests/my';
+    // The request this browser left half-way comes before the link's own
+    // destination, which may predate it: see lib/pending-draft.ts.
+    return (await pendingDraftPath(session)) ?? redirectTo ?? '/requests/my';
   }
 
   return '/activate-customer?success=1';
@@ -68,25 +69,6 @@ function buildErrorParams(fields: {
     params.set('redirectTo', fields.redirectTo);
   }
   return params;
-}
-
-async function safeReadErrorMessage(response: Response): Promise<string | null> {
-  try {
-    const text = await response.text();
-    if (!text) return null;
-    try {
-      const parsed = JSON.parse(text) as { message?: unknown };
-      if (typeof parsed?.message === 'string') return parsed.message;
-      if (Array.isArray(parsed?.message) && typeof parsed.message[0] === 'string') {
-        return parsed.message[0];
-      }
-    } catch {
-      return text;
-    }
-    return null;
-  } catch {
-    return null;
-  }
 }
 
 function readFormString(formData: FormData, key: string) {

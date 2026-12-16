@@ -2,6 +2,8 @@
 
 import type { IdentityStatus } from './identity-check';
 
+const CHECKING_TEXT = 'İletişim bilgileriniz kontrol ediliyor…';
+
 type Props = {
   status: IdentityStatus;
   onRetry: () => void;
@@ -61,7 +63,7 @@ export function IdentityNotice(p: Props) {
   }
   switch (p.status) {
     case 'checking':
-      return <p className="help-text" role="status" data-testid="identity-checking">İletişim bilgileriniz kontrol ediliyor…</p>;
+      return <p key="checking" className="help-text identity-checking" role="status" data-testid="identity-checking">{CHECKING_TEXT}</p>;
     case 'identity-conflict':
       return (
         <div className="notice cdash-notice-error identity-notice" role="alert" data-testid="identity-conflict">
@@ -79,7 +81,19 @@ export function IdentityNotice(p: Props) {
       return (
         <div className="notice identity-notice" role="alert" data-testid="identity-activation-required">
           {p.activationSent ? (
-            <span data-testid="identity-activation-sent">Bağlantıyı hesabınıza kayıtlı e-posta adresine gönderdik. Şifrenizi belirlediğinizde kaldığınız yerden devam edeceksiniz.</span>
+            <>
+              {/*
+                True whatever came of the request. The API does not say whether
+                a mail left (a recent one, the daily limit and a failed send all
+                answer alike), so neither does this: it never claims "sent".
+              */}
+              <span data-testid="identity-activation-sent">
+                İsteğiniz alındı. Hesabınıza kayıtlı e-posta adresine ulaşan en son etkinleştirme bağlantısını bu
+                tarayıcıda açıp şifrenizi belirleyin; talebinize kaldığınız yerden devam edersiniz. Az önce bir bağlantı
+                istendiyse yenisi gönderilmeyebilir, son bağlantınız geçerliliğini korur.
+              </span>
+              <button type="button" className="btn btn-secondary" onClick={() => void p.onActivate()} disabled={p.busy} data-testid="identity-activate-again">Yeniden iste</button>
+            </>
           ) : (
             <>
               <span>Bu bilgilerle daha önce oluşturulmuş hesabınızı etkinleştirin.</span>
@@ -102,6 +116,10 @@ export function IdentityNotice(p: Props) {
         </div>
       );
     default:
-      return null;
+      // Nothing to say, but the checking line's room is kept. The check starts
+      // on blur, so on the very press that leaves the field: a line appearing
+      // then would push the control being pressed away before the release, and
+      // the click would be lost. Same text, so it wraps to the same height.
+      return <p key="room" className="help-text identity-checking is-room" aria-hidden="true">{CHECKING_TEXT}</p>;
   }
 }
