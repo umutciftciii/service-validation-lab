@@ -29,8 +29,7 @@ import {
  *
  * Three properties are pinned from the outside, over HTTP:
  *
- * - **Staff get the staff rule.** 20–128 characters, at least ten distinct, no
- *   guessable word — refused with a 400 carrying `code` and `rules`, and the
+ * - **Staff get the staff rule.** 12–128 characters, no guessable word — refused with a 400 carrying `code` and `rules`, and the
  *   account's stored hash untouched.
  * - **The marketplace keeps its own.** A customer or provider still sets an
  *   eight-character password on the same routes.
@@ -55,41 +54,41 @@ beforeEach(async () => {
 });
 
 const STRONG = 'Dort-mavi-kedi-bulutta-7';
-const NINETEEN = 'Mavi-bulut-kedi-7xy';
-const TWENTY = `${NINETEEN}z`;
+const TOO_SHORT = 'Mavi-bulut7';
+const SHORTEST = `${TOO_SHORT}z`;
 /** Sets its own legacy password: shorter than the staff rule, set before it. */
-const LEGACY_SHORT = 'Eski-sifre-9';
+const LEGACY_SHORT = 'Eski-kedi';
 const SHORT_FOR_STAFF = 'Sekiz-12';
 
 describe('the rule itself', () => {
   it('reads the shared table the panel reads', () => {
-    expect(STAFF_PASSWORD_MIN_LENGTH).toBe(20);
+    expect(STAFF_PASSWORD_MIN_LENGTH).toBe(12);
     expect(STAFF_PASSWORD_MAX_LENGTH).toBe(128);
     expect(STAFF_PASSWORD_RULE_MESSAGES).toEqual(policy.messages);
-    expect(STAFF_PASSWORD_RULE_MESSAGES.minLength).toContain('20 karakter');
+    expect(STAFF_PASSWORD_RULE_MESSAGES.minLength).toContain('12 karakter');
     expect(STAFF_PASSWORD_RULE_MESSAGES.maxLength).toContain('128 karakter');
   });
 
   it('pins the boundaries and the rule order', () => {
-    expect(NINETEEN).toHaveLength(19);
-    expect(staffPasswordViolations(NINETEEN)).toEqual(['minLength']);
-    expect(staffPasswordViolations(TWENTY)).toEqual([]);
+    expect(TOO_SHORT).toHaveLength(11);
+    expect(staffPasswordViolations(TOO_SHORT)).toEqual(['minLength']);
+    expect(staffPasswordViolations(SHORTEST)).toEqual([]);
     const max = `${'abcdefghij'.repeat(12)}klmnopqr`;
     expect(staffPasswordViolations(max)).toEqual([]);
     expect(staffPasswordViolations(`${max}s`)).toEqual(['maxLength']);
-    expect(staffPasswordViolations('ab'.repeat(15))).toEqual(['distinctCharacters']);
     expect(staffPasswordViolations('Benim-ADMIN-hesabim-9x')).toEqual(['guessable']);
     expect(staffPasswordViolations('YENİ-ŞİFRE-bulut-mavi-7')).toEqual(['guessable']);
-    expect(staffPasswordViolations('admin')).toEqual(['minLength', 'distinctCharacters', 'guessable']);
+    expect(staffPasswordViolations('admin')).toEqual(['minLength', 'guessable']);
   });
 
-  it('asks for no character class: a lower-case passphrase passes', () => {
+  it('counts neither character classes nor distinct characters', () => {
+    expect(staffPasswordViolations('ab'.repeat(6))).toEqual([]);
     expect(staffPasswordViolations('dört mavi kedi bulutta uyuyor')).toEqual([]);
   });
 
   it('stays the floor of the bootstrap rule, which adds the generator checks', () => {
     // Everything the staff rule refuses, the bootstrap rule refuses too.
-    for (const value of [NINETEEN, 'ab'.repeat(15), 'Benim-ADMIN-hesabim-9x']) {
+    for (const value of [TOO_SHORT, 'Benim-ADMIN-hesabim-9x']) {
       expect(bootstrapPasswordProblem(value), value).not.toBeNull();
     }
     // And it adds composition: the staff rule's lower-case passphrase is not a
@@ -113,9 +112,8 @@ async function issueInvite(): Promise<{ userId: string; token: string }> {
 
 describe('accepting an invite', () => {
   it.each([
-    ['minLength', NINETEEN],
+    ['minLength', TOO_SHORT],
     ['maxLength', `${'abcdefghij'.repeat(12)}klmnopqrs`],
-    ['distinctCharacters', 'ab'.repeat(15)],
     ['guessable', 'Benim-admin-hesabim-mavi-9'],
   ])('refuses a password breaking %s and sets nothing', async (rule, password) => {
     const { userId, token } = await issueInvite();
@@ -143,11 +141,11 @@ describe('accepting an invite', () => {
     expect(response.body.message).toBe(STAFF_PASSWORD_RULE_MESSAGES.minLength);
   });
 
-  it('accepts a password of exactly twenty characters', async () => {
+  it('accepts a password of exactly twelve characters', async () => {
     const { userId, token } = await issueInvite();
-    await request(ctx.server).post('/auth/admin-invite').send({ token, password: TWENTY }).expect(201);
+    await request(ctx.server).post('/auth/admin-invite').send({ token, password: SHORTEST }).expect(201);
     const stored = await ctx.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    expect(await bcrypt.compare(TWENTY, stored.passwordHash!)).toBe(true);
+    expect(await bcrypt.compare(SHORTEST, stored.passwordHash!)).toBe(true);
   });
 
   it('still says a dead link is dead before judging the password', async () => {
@@ -183,7 +181,7 @@ describe('completing a reset link', () => {
 
       const response = await request(ctx.server)
         .post('/auth/password-reset/confirm')
-        .send({ token, password: NINETEEN })
+        .send({ token, password: TOO_SHORT })
         .expect(400);
       expect(response.body.code).toBe(STAFF_PASSWORD_POLICY_CODE);
       expect(response.body.rules).toEqual(['minLength']);
@@ -237,7 +235,7 @@ describe('changing a password while signed in', () => {
   it('does not reveal the rule to a caller who gets the current password wrong', async () => {
     const admin = await createUser(ctx.prisma, { role: UserRole.SUPER_ADMIN, password: TEST_ACCOUNT_PASSWORD });
     const cookie = await loginAs(ctx.prisma, admin.id);
-    const response = await changePassword(cookie, 'yanlis-sifre-000', NINETEEN).expect(400);
+    const response = await changePassword(cookie, 'yanlis-sifre-000', TOO_SHORT).expect(400);
     expect(response.body.code).toBeUndefined();
     expect(response.body.message).toBe('Mevcut şifreniz doğrulanamadı.');
   });
@@ -253,12 +251,12 @@ describe('staff passwords set before the rule', () => {
   it('still sign in, and are accepted as the current password when replaced', async () => {
     const admin = await createUser(ctx.prisma, { role: UserRole.SUPER_ADMIN, password: LEGACY_SHORT });
 
-    const login = await request(ctx.server)
+    await request(ctx.server)
       .post('/auth/login')
       .send({ email: admin.email, password: LEGACY_SHORT })
       .expect(201);
-    const cookie = String(login.headers['set-cookie']?.[0] ?? '').split(';')[0]!;
-    expect(cookie).toContain('=');
+    // Signed in with the second factor too (staff-authenticator.spec.ts).
+    const cookie = await loginAs(ctx.prisma, admin.id);
 
     // The new one must meet the rule; the old one only has to match its hash.
     await changePassword(cookie, LEGACY_SHORT, LEGACY_SHORT + 'x').expect(400);

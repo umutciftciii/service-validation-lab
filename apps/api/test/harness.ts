@@ -543,13 +543,19 @@ export async function createUser(
   });
 }
 
-/** Creates a live session row and returns the Cookie header value for it. */
+/**
+ * Creates a live session row and returns the Cookie header value for it.
+ *
+ * Signed in all the way: a staff account's second factor is proved
+ * (ADMIN-MFA-001). The sign-in itself is staff-authenticator.spec.ts's subject.
+ */
 export async function loginAs(prisma: PrismaClient, userId: string): Promise<string> {
   const session = await prisma.session.create({
     data: {
       id: `test-session-${uniqueSuffix()}-${Date.now()}`,
       userId,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      mfaVerifiedAt: new Date(),
     },
   });
 

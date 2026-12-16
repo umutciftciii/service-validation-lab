@@ -26,6 +26,8 @@ export type EmailOutboxEntry = {
   template: string;
   to: string;
   actionUrl: string | null;
+  /** The one code an e-mail carries (ADMIN-MFA-001); absent on every other message. */
+  setupCode?: string;
   sentAt: string;
 };
 
@@ -69,6 +71,7 @@ export class FileOutboxNotificationAdapter extends NotificationPort {
       template: message.template,
       to: message.to,
       actionUrl: message.actionUrl ?? null,
+      ...(message.data?.setupCode ? { setupCode: message.data.setupCode } : {}),
       sentAt: new Date().toISOString(),
     };
 

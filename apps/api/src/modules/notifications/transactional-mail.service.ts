@@ -176,6 +176,30 @@ export class TransactionalMailService {
     );
   }
 
+  // ───────────────────── 01b · staff authenticator set-up code ───────────────
+
+  /** The caller owns the code, as it owns a reset link; no dedupe key for the same reason. */
+  sendStaffAuthenticatorSetup(input: {
+    userId: string;
+    email: string;
+    fullName: string | null;
+    setupCode: string;
+    requestedAt: Date;
+    expiryMinutes: number;
+  }) {
+    return this.send(
+      'staff-authenticator-setup',
+      input.email,
+      {
+        fullName: input.fullName,
+        setupCode: input.setupCode,
+        requestedAt: input.requestedAt.toISOString(),
+        expiryMinutes: String(input.expiryMinutes),
+      },
+      { userId: input.userId },
+    );
+  }
+
   // ───────────────────────── 02 · e-mail verification ────────────────────────
 
   /** Same reasoning as the reset link, including the absence of a dedupe key. */

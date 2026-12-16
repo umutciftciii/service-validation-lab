@@ -58,7 +58,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             */}
             {isCredentialRefusal(error)
               ? CREDENTIAL_REFUSAL_MESSAGES[error]
-              : 'E-posta veya şifre hatalı. Lütfen tekrar deneyin.'}
+              : error === 'staff'
+                ? 'Yönetici hesapları yönetim panelinden giriş yapar.'
+                : 'E-posta veya şifre hatalı. Lütfen tekrar deneyin.'}
           </div>
         ) : null}
 

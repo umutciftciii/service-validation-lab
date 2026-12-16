@@ -444,6 +444,7 @@ test.describe('session lifecycle', () => {
       await admin.page.locator('input[name="email"]').fill(adminAccount.email);
       await admin.page.locator('input[name="password"]').fill(adminAccount.password);
       await admin.page.getByRole('button', { name: 'Giriş Yap' }).click();
+      await admin.provideSecondFactor();
       await expect(admin.page).not.toHaveURL(/\/login/);
 
       const sessionId = await sessionIdOf(admin.page);

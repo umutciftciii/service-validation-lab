@@ -572,6 +572,10 @@ model User {
   /// table: who changed what outlives the account that did it.
   accountStatusChanges            AccountStatusChange[]                @relation("AccountStatusChangeTarget")
   accountStatusChangesMade        AccountStatusChange[]                @relation("AccountStatusChangeActor")
+  /// ADMIN-MFA-001: staff accounts only.
+  staffAuthenticator              StaffAuthenticator?
+  staffAuthenticatorEvents        StaffAuthenticatorEvent[]            @relation("StaffAuthenticatorEventTarget")
+  staffAuthenticatorEventsMade    StaffAuthenticatorEvent[]            @relation("StaffAuthenticatorEventActor")
   schedulerRunsStarted            SchedulerRun[]                       @relation("SchedulerRunActor")
   opsAlertRecipientsCreated       OpsAlertRecipient[]                  @relation("OpsAlertRecipientCreatedBy")
   opsAlertRecipientsUpdated       OpsAlertRecipient[]                  @relation("OpsAlertRecipientUpdatedBy")
@@ -1051,9 +1055,9 @@ model OpsAlertRecipient {
   createdAt          DateTime                @default(now())
   updatedAt          DateTime                @updatedAt
 
-  createdBy  User                       @relation("OpsAlertRecipientCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  updatedBy  User                       @relation("OpsAlertRecipientUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
-  deletedBy  User?                      @relation("OpsAlertRecipientDeletedBy", fields: [deletedById], references: [id], onDelete: Restrict)
+  createdBy  User                        @relation("OpsAlertRecipientCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy  User                        @relation("OpsAlertRecipientUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  deletedBy  User?                       @relation("OpsAlertRecipientDeletedBy", fields: [deletedById], references: [id], onDelete: Restrict)
   deliveries OpsAlertDelivery[]
   auditLogs  OpsAlertRecipientAuditLog[]
 
@@ -1127,14 +1131,14 @@ model OpsAlertEngineState {
 /// `lastSeenAt` is touched at most once per touch interval rather than on every
 /// request, so an active user does not turn one row into a write hot spot.
 model Session {
-  id         String    @id
-  userId     String
-  expiresAt  DateTime
-  revokedAt  DateTime?
-  ipAddress  String?
-  userAgent  String?
-  createdAt  DateTime  @default(now())
-  lastSeenAt DateTime  @default(now())
+  id            String    @id
+  userId        String
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  ipAddress     String?
+  userAgent     String?
+  createdAt     DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
   /// Whether the person ticked "Beni hatırla" when this session was issued.
   ///
   /// It selects a whole policy, not a longer cookie: this session's own idle
@@ -1149,7 +1153,17 @@ model Session {
   ///
   /// `false` for every session issued before this column existed, which is what
   /// those sessions actually were.
-  rememberMe Boolean   @default(false)
+  rememberMe    Boolean   @default(false)
+  /// ADMIN-MFA-001: when this session proved the second factor. Read for staff
+  /// accounts only: a staff session without it answers as signed out
+  /// everywhere except on the authenticator step itself. NULL on every
+  /// customer and provider session, and on staff sessions older than the column.
+  mfaVerifiedAt DateTime?
+  /// The authenticator being set up in this session (secret and recovery
+  /// codes), sealed. It belongs to the session, not the account: a secret shown
+  /// to somebody who knew the password but never finished is not one the real
+  /// owner could later confirm. Cleared when the set-up completes.
+  mfaEnrolment  String?
 
   user User @relation(fields: [userId], references: [id])
 
@@ -1158,6 +1172,59 @@ model Session {
   @@index([revokedAt])
   /// The idle sweep and the "is this session still alive" read both key on it.
   @@index([lastSeenAt])
+}
+
+/// ADMIN-MFA-001: a staff account's confirmed authenticator app (TOTP).
+///
+/// One per account. No row means "set one up at the next sign-in"; nothing
+/// turns the requirement off. `secretSealed` is AES-256-GCM bound to the user.
+model StaffAuthenticator {
+  userId       String   @id
+  secretSealed String
+  /// The time step of the last accepted code: a code is never accepted twice.
+  lastUsedStep Int
+  confirmedAt  DateTime @default(now())
+
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recoveryCodes StaffRecoveryCode[]
+}
+
+/// A single-use recovery code, stored as a digest only.
+model StaffRecoveryCode {
+  id       String    @id @default(cuid())
+  userId   String
+  codeHash String    @unique
+  usedAt   DateTime?
+
+  authenticator StaffAuthenticator @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum StaffAuthenticatorAction {
+  ENROLLED
+  RECOVERY_CODE_USED
+  /// The owner, from their own security screen, with a current code.
+  RESET_BY_OWNER
+  /// A super admin, for somebody else.
+  RESET_BY_SUPER_ADMIN
+  /// The operator on the host (staff-authenticator:reset). No actor account.
+  RESET_ON_HOST
+}
+
+/// What happened to a staff account's authenticator, and who did it.
+model StaffAuthenticatorEvent {
+  id        String                   @id @default(cuid())
+  userId    String
+  action    StaffAuthenticatorAction
+  actorId   String?
+  createdAt DateTime                 @default(now())
+
+  user  User  @relation("StaffAuthenticatorEventTarget", fields: [userId], references: [id], onDelete: Restrict)
+  actor User? @relation("StaffAuthenticatorEventActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([actorId])
 }
 
 model ServiceCategory {
@@ -2107,17 +2174,17 @@ model PhoneVerification {
 /// recipient beyond a mask: no code, no token, no action URL, no message body,
 /// no raw phone or e-mail address.
 model NotificationLog {
-  id                String              @id @default(cuid())
-  channel           NotificationChannel
-  template          String
+  id                     String              @id @default(cuid())
+  channel                NotificationChannel
+  template               String
   /// e.g. "u***@example.com" or "+90 *** *** ** 34".
-  maskedRecipient   String
-  status            NotificationStatus  @default(PENDING)
-  providerMessageId String?
+  maskedRecipient        String
+  status                 NotificationStatus  @default(PENDING)
+  providerMessageId      String?
   /// Safe, enumerable failure class — never a raw provider error string.
-  errorCode         String?
-  requestId         String?
-  userId            String?
+  errorCode              String?
+  requestId              String?
+  userId                 String?
   /// Which provider application a message was about — the audit link behind
   /// "how many claim invitations went out for this application, and did the
   /// last one leave the building".
@@ -2126,7 +2193,7 @@ model NotificationLog {
   /// existed carries NULL, and messages that are not about a provider still do.
   /// It is an id and nothing else — no address, no token, no action URL — so it
   /// does not widen what this table holds.
-  providerId        String?
+  providerId             String?
   /// The state transition this message belongs to, as a short opaque string —
   /// "offer-accepted:<offerId>", "request-approved:<requestId>:<approvedAt>".
   ///
@@ -2141,37 +2208,37 @@ model NotificationLog {
   ///
   /// It is derived from ids and timestamps only. No address, no token, no
   /// amount — nothing that would widen what this table holds.
-  dedupeKey         String?
+  dedupeKey              String?
   /// How many times this one message has been handed to a transport — the
   /// first dispatch plus every admin-triggered retry of the same row.
   ///
   /// Starts at 1 because a row only exists once a send has been attempted, and
   /// the default backfills rows written before the column existed with the one
   /// attempt they really had.
-  attemptCount      Int                 @default(1)
+  attemptCount           Int                 @default(1)
   /// When the most recent attempt was claimed. Distinct from sentAt/failedAt:
   /// those record an outcome, this records that the work started, so a row
   /// stuck in PENDING still says when.
-  lastAttemptAt     DateTime?
+  lastAttemptAt          DateTime?
   /// G11-A. When a request for this row was first handed to a transport —
   /// written by the dispatcher's pre-send gate, immediately before the request
   /// leaves, and never moved afterwards. The provider's idempotency window is
   /// measured from here, and it is this build's evidence that the row's error
   /// class was assigned by the current classifier.
-  firstSubmittedAt  DateTime?
+  firstSubmittedAt       DateTime?
   /// G11-A. Digest (versioned, domain-separated SHA-256) of the exact request
   /// last handed to the transport. A repeat of an attempt whose outcome is
   /// unknown is only sent when the rebuilt request digests the same. Never
   /// returned over HTTP; it does not let anybody rebuild the message.
-  payloadDigest     String?
+  payloadDigest          String?
   /// G11-A. Set whenever an outcome of this row says the provider may have
   /// accepted it (the latest such moment), and never cleared by a later failure. A row that was
   /// once uncertain stays uncertain whatever a later attempt's refusal says —
   /// a 429 on the repeat of a timed-out send does not make the first one unsent.
   deliveryUncertainSince DateTime?
-  createdAt         DateTime            @default(now())
-  sentAt            DateTime?
-  failedAt          DateTime?
+  createdAt              DateTime            @default(now())
+  sentAt                 DateTime?
+  failedAt               DateTime?
 
   retryAudits NotificationRetryAudit[]
 

@@ -21,6 +21,7 @@ import { readAccountStatusHistory } from '../../common/account-status-history';
 import { PrismaService } from '../../prisma/prisma.service';
 import { isSuperAdmin, STAFF_ROLES } from '../auth/admin-permissions';
 import { AuthUser } from '../auth/auth.types';
+import { staffAuthenticatorSummary } from '../auth/staff-authenticator.service';
 import { AdminInviteService } from './admin-invite.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import {
@@ -273,6 +274,7 @@ export class UsersService {
               userId: { in: userIds },
               revokedAt: null,
               expiresAt: { gt: new Date() },
+              mfaVerifiedAt: { not: null },
             },
             _count: { _all: true },
           });
@@ -338,6 +340,8 @@ export class UsersService {
         userId: id,
         revokedAt: null,
         expiresAt: { gt: now },
+        // A password without its second factor is not signed in (ADMIN-MFA-001).
+        mfaVerifiedAt: { not: null },
       },
     });
 
@@ -357,6 +361,7 @@ export class UsersService {
       metrics: {
         activeSessionCount,
       },
+      authenticator: await staffAuthenticatorSummary(this.prisma, id),
     };
   }
 

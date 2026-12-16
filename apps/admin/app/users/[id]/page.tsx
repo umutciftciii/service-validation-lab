@@ -20,7 +20,8 @@ import { DetailHeader } from '../../../components/detail-header';
 import { KeyValueList } from '../../../components/key-value-list';
 import { SectionCard } from '../../../components/section-card';
 import type { SummaryItem } from '../../../components/summary-strip';
-import { updateUserStatusAction } from '../actions';
+import { resetLabel } from '../../../lib/mfa';
+import { resetStaffAuthenticatorAction, updateUserStatusAction } from '../actions';
 import { AdminInviteLinkForm } from './admin-invite-link-form';
 import { AdminRoleAssignmentCard, labelPermissions } from './role-assignment-card';
 import { UserActivateConsequence, type ActivationScope } from './user-activate-consequence';
@@ -38,6 +39,7 @@ type SearchParams = {
 const ROLE_OK_MESSAGES: Record<string, string> = {
   'role-assigned': 'Rol atandı.',
   'role-revoked': 'Rol geri alındı.',
+  'authenticator-reset': 'Doğrulama uygulaması sıfırlandı; hesap bir sonraki girişte yenisini kuracak.',
 };
 
 type AdminUserDetailPageProps = {
@@ -70,7 +72,7 @@ export default async function AdminUserDetailPage({ params, searchParams }: Admi
   // Unknown or malformed id: the 404 screen, as on every other detail.
   const response = await fetchOrNotFound(() => apiFetch<AdminUserDetailResponse>(`/users/${id}`));
 
-  const { user, metrics } = response;
+  const { user, metrics, authenticator } = response;
   const isSelf = actor.id === user.id;
   const isSuperAdminTarget = user.role === 'SUPER_ADMIN';
   // A super admin's status is a super admin's to change (users.service, which
@@ -282,6 +284,26 @@ export default async function AdminUserDetailPage({ params, searchParams }: Admi
                     <span className="badge badge-warn">Şifre yok</span>
                   ),
                 },
+                {
+                  label: 'Doğrulama uygulaması',
+                  value: (
+                    <span data-testid="user-authenticator">
+                      {authenticator.enrolledAt ? (
+                        <span className="badge badge-good">Kurulu</span>
+                      ) : (
+                        <span className="badge badge-warn">Kurulu değil</span>
+                      )}
+                      <div className="cell-muted">
+                        {authenticator.enrolledAt
+                          ? `${formatDateTime(authenticator.enrolledAt)} · ${authenticator.recoveryCodesLeft} kurtarma kodu kaldı`
+                          : 'Bir sonraki girişte kurması istenir.'}
+                        {authenticator.lastReset
+                          ? ` Son sıfırlama: ${formatDateTime(authenticator.lastReset.at)}, ${resetLabel(authenticator.lastReset)}.`
+                          : ''}
+                      </div>
+                    </span>
+                  ),
+                },
                 { label: 'Aktif oturum', value: String(metrics.activeSessionCount) },
                 { label: 'Son giriş', value: user.lastLoginAt ? formatDateTime(user.lastLoginAt) : 'Hiç girmedi' },
               ]}
@@ -290,6 +312,27 @@ export default async function AdminUserDetailPage({ params, searchParams }: Admi
               Hesabın rol türü değiştirilemez: personel hesabı personel, hizmet veren hesabı hizmet veren olarak kalır.
               Yetki, atanan rollerden gelir.
             </p>
+            {isSuperAdminViewer && !isSelf && authenticator.enrolledAt ? (
+              <form action={resetStaffAuthenticatorAction} className="inline-form" data-testid="user-authenticator-form">
+                <input type="hidden" name="userId" value={user.id} />
+                <ConfirmDialog
+                  proof="user.authenticator"
+                  triggerLabel="Doğrulama uygulamasını sıfırla"
+                  title="Doğrulama uygulaması sıfırlansın mı?"
+                  consequence={
+                    <>
+                      <p>
+                        Uygulaması ve kurtarma kodları geçersiz olur, açık oturumları kapanır. Bir sonraki girişte şifresiyle
+                        yenisini kurar.
+                      </p>
+                      <p>İsteğin gerçekten {displayName} tarafından geldiğini başka bir kanaldan doğrulayın.</p>
+                    </>
+                  }
+                  confirmLabel="Evet, sıfırla"
+                  testId="user-authenticator-reset"
+                />
+              </form>
+            ) : null}
           </SectionCard>
 
           {/*
