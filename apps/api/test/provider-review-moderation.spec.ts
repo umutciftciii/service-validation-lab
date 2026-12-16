@@ -13,6 +13,7 @@ import {
   type TestContext,
 } from './harness';
 import { alignRoundWithRequest } from './match-round-fixtures';
+import { withoutRecordIds } from './opaque-ids';
 
 /**
  * The reviewed business reporting a comment, and the operator deciding what
@@ -100,7 +101,7 @@ async function completedJob(fixture: ProviderFixture) {
 /** One review on a fresh completed job for the fixture's provider. */
 async function review(
   fixture: ProviderFixture,
-  data: { rating: number; comment?: string | null; createdAt?: Date },
+  data: { id?: string; rating: number; comment?: string | null; createdAt?: Date },
 ) {
   const job = await completedJob(fixture);
   const row = await ctx.prisma.providerReview.create({
@@ -109,6 +110,7 @@ async function review(
       offerId: job.offer.id,
       providerId: fixture.provider.id,
       customerUserId: job.customer.id,
+      ...(data.id ? { id: data.id } : {}),
       rating: data.rating,
       comment: data.comment ?? null,
       ...(data.createdAt ? { createdAt: data.createdAt } : {}),
@@ -141,6 +143,9 @@ function report(fixture: ProviderFixture, reviewId: string, body: Record<string,
 
 /** The strings every fixture plants that must never reach a customer or a provider. */
 const LEAKS = /Müşteri |0555|@example\.test|User |gizli/;
+
+/** A review id that spells a phone prefix, as a random one does now and then (#185). */
+const PHONE_LIKE_ID = 'cmvgnkp8c00555abcd1500wxy';
 
 describe('provider review reports', () => {
   it('only the reviewed provider can report, once while open; a super admin is 403, a rival is 404; no comment is 409 REVIEW_NOT_REPORTABLE', async () => {
@@ -213,7 +218,7 @@ describe('provider review reports', () => {
       createdAt: expect.any(String),
       resolution: null,
     });
-    expect(JSON.stringify(list.body)).not.toMatch(LEAKS);
+    expect(withoutRecordIds(list.body)).not.toMatch(LEAKS);
   });
 
   it('a report hides nothing: the public list still shows the comment', async () => {
@@ -280,7 +285,7 @@ describe('provider review reports', () => {
 
   it('review-report-new-for-support reaches the support inbox once, without the note', async () => {
     const owner = await providerFixture();
-    const reported = await review(owner, { rating: 1, comment: 'Berbat.' });
+    const reported = await review(owner, { id: PHONE_LIKE_ID, rating: 1, comment: 'Berbat.' });
 
     const created = await report(owner, reported.review.id, {
       reason: 'CONTAINS_CONTACT_INFO',
@@ -293,7 +298,7 @@ describe('provider review reports', () => {
     expect(sent[0]!.data?.reasonLabel).toBe('İletişim bilgisi');
     expect(sent[0]!.data?.businessName).toBe(owner.provider.businessName);
     expect(sent[0]!.data?.adminReviewUrl).toContain(`/provider-reviews/${reported.review.id}`);
-    expect(JSON.stringify(sent[0]!.data)).not.toMatch(LEAKS);
+    expect(withoutRecordIds(sent[0]!.data)).not.toMatch(LEAKS);
 
     const logs = await ctx.prisma.notificationLog.findMany({
       where: { template: 'review-report-new-for-support' },

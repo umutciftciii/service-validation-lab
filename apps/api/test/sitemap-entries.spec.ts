@@ -17,6 +17,7 @@ import {
   type TestContext,
 } from './harness';
 import { SEO_INDEX_THRESHOLDS } from '../src/modules/seo/seo-index-eligibility';
+import { withoutRecordIds } from './opaque-ids';
 
 /**
  * `GET /sitemap/entries` — the one thing the web's sitemap.xml reads.
@@ -289,11 +290,9 @@ describe('GET /sitemap/entries — what never travels', () => {
     // Nothing a page would print and nothing a person could be reached by —
     // and nothing the eligibility rule read on the way (the description, the
     // scope, the count) either.
-    // The ids and timestamps are blanked first: a random cuid can carry
+    // The ids are taken out and the timestamps blanked first: a random cuid can carry
     // "1500" or "0555" by chance, and those are not business content.
-    const text = response.text
-      .replace(/"(id|cardId)":"[^"]*"/g, '"$1":""')
-      .replace(/"updatedAt":"[^"]*"/g, '"updatedAt":""');
+    const text = withoutRecordIds(response.text).replace(/"updatedAt":"[^"]*"/g, '"updatedAt":""');
     expect(text).not.toMatch(/İşletme|Yetkili|0555|example\.test|Kadıköy|Gizli Başlık|1500|moderasyon|Kapı no|Filtre|klima bakımı/);
   });
 

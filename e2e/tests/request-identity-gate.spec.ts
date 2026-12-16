@@ -185,6 +185,44 @@ async function seedStage(kind: FormKind, namePrefix: string): Promise<Stage> {
   return { kind, category, location, card: { id: card.id, placementId: placement.id } };
 }
 
+/**
+ * Arms the page for its next form action on `path`; the returned reader gives
+ * that answer's body, word for word what the page received.
+ *
+ * Read on the way through rather than off the finished response: Chromium may
+ * already have dropped a body the page has consumed, and `response.text()` then
+ * fails with "No data found for resource" although the answer was right. It
+ * failed that way in two of eight full CI runs on 2026-12-16.
+ */
+async function nextActionAnswer(page: Page, path: string): Promise<() => Promise<string>> {
+  let deliver: (body: string) => void = () => undefined;
+  const answer = new Promise<string>((resolve) => {
+    deliver = resolve;
+  });
+
+  await page.route(
+    (url) => url.href.endsWith(path),
+    async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback();
+        return;
+      }
+      const response = await route.fetch();
+      const body = await response.text();
+      deliver(body);
+      await route.fulfill({ response, body });
+    },
+  );
+
+  return () =>
+    Promise.race([
+      answer,
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error(`no form action was posted to ${path} within 15 s`)), 15_000).unref();
+      }),
+    ]);
+}
+
 /** The form's own path — what sign-in and activation are told to come back to. */
 function formPath(stage: Stage): string {
   return stage.kind === 'marketplace'
@@ -1324,9 +1362,9 @@ test.describe('kimlik gate’i: her iki talep formu', () => {
         await prisma().user.update({ where: { id: customer.id }, data: { phone: storedPhone(released.phone) } });
         await prisma().user.update({ where: { id: phoneTaker.id }, data: { phone: storedPhone(customer.phone) } });
 
-        const saved = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith(formPath(stage)));
+        const saved = await nextActionAnswer(page, formPath(stage));
         await question.getByRole('button', { name: 'Evet, geç' }).click();
-        expect(await (await saved).text()).toContain('DRAFT_NOT_CONTINUABLE');
+        expect(await saved()).toContain('DRAFT_NOT_CONTINUABLE');
 
         // ── The question is gone and what the new check answered is readable ──
         await expect(page.getByTestId('identity-conflict')).toHaveText(CONFLICT_SENTENCE);

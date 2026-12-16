@@ -13,6 +13,7 @@ import {
   resetDatabase,
   type TestContext,
 } from './harness';
+import { withoutRecordIds } from './opaque-ids';
 
 /**
  * The package-first sale: a provider buys a right, not a run for a card.
@@ -220,7 +221,7 @@ describe('the package-first checkout', () => {
     // the card, the reason or anything else about the attempt.
     const failures = ctx.notifications.ofTemplate('showcase-package-payment-failed');
     expect(failures).toHaveLength(1);
-    expect(JSON.stringify(failures[0])).not.toContain('0000');
+    expect(withoutRecordIds(failures[0])).not.toContain('0000');
     expect(JSON.stringify(failures[0])).not.toContain('declined');
   });
 });
