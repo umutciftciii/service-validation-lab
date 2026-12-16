@@ -271,6 +271,12 @@ main:not(.auth-screen):not(.cat-page):not(.req-page) {
   color: var(--color-accent);
 }
 
+/*
+ * The brand keeps its own spelling inside an upper-cased label. The page is
+ * Turkish, where `uppercase` turns "i" into "İ" and "TakTick" into "TAKTİCK".
+ */
+.brand-word { text-transform: none; }
+
 .lp-eyebrow-light { color: var(--color-accent-300); }
 
 .hr,

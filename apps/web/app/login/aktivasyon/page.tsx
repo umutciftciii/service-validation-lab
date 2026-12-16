@@ -30,12 +30,17 @@ export default async function ActivationResendPage({ searchParams }: ActivationR
             address is waiting for activation, and neither may this screen.
           */}
           <p className="auth-screen-subtitle">
-            Girdiğiniz adres etkinleştirilmemiş bir TakTick hesabına aitse etkinleştirme bağlantısını
-            e-posta ile gönderdik. Bağlantıyla şifrenizi belirleyip hesabınıza giriş yapabilirsiniz.
+            Girdiğiniz adres etkinleştirilmemiş bir TakTick hesabına aitse, şifrenizi o adrese ulaşan en son
+            etkinleştirme bağlantısıyla belirleyebilirsiniz.
           </p>
           <p className="auth-screen-support" style={{ marginTop: 0 }}>
-            Birkaç dakika içinde ulaşmazsa gereksiz (spam) klasörünü kontrol edin. Az önce bir bağlantı
-            gönderildiyse yenisi birkaç dakika sonra istenebilir; elinizdeki bağlantı geçerliliğini korur.
+            Az önce ya da gün içinde birkaç kez bağlantı istendiyse yenisi gönderilmeyebilir; elinizdeki son
+            bağlantı geçerliliğini korur. Bağlantı bulamazsanız gereksiz (spam) klasörünü kontrol edin ve birkaç
+            dakika sonra{' '}
+            <Link href="/login/aktivasyon" style={{ textDecoration: 'underline' }}>
+              yeniden isteyin
+            </Link>
+            .
           </p>
           <Link className="auth-screen-submit" href="/login" style={{ textAlign: 'center' }}>
             Giriş ekranına dön

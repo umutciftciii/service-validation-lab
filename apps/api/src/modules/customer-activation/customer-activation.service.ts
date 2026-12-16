@@ -37,6 +37,35 @@ import { SubmitCustomerActivationDto } from './dto/submit-customer-activation.dt
 /** 409 code: an operator link was asked for over a live one without `replaceExisting`. */
 export const ACTIVATION_LINK_ALREADY_ACTIVE_CODE = 'ACTIVATION_LINK_ALREADY_ACTIVE';
 
+/**
+ * Why an activation link no longer opens (TT-ACT-001). Read by the web page to
+ * say the right thing and offer the right way on. Told only to somebody
+ * holding a real token — an unknown one gets INVALID and nothing else — so no
+ * code here says anything about an address or a number.
+ */
+export const ACTIVATION_LINK_REFUSALS = {
+  /** Unknown token, or one no longer usable for a reason that is not the holder's business. */
+  ACTIVATION_LINK_INVALID: 'Bağlantı geçersiz veya süresi dolmuş.',
+  /** This very link set the password. */
+  ACTIVATION_LINK_USED: 'Bağlantı zaten kullanılmış.',
+  /** Never used: a newer link was issued and took its place. */
+  ACTIVATION_LINK_SUPERSEDED: 'Bu bağlantının yerine yeni bir bağlantı oluşturulmuş.',
+  ACTIVATION_LINK_EXPIRED: 'Bağlantının süresi dolmuş.',
+  /** The account already has a password, set some other way than through this link. */
+  ACTIVATION_ACCOUNT_ALREADY_ACTIVE: 'Hesabınız zaten etkinleştirilmiş.',
+} as const;
+
+export type ActivationLinkRefusal = keyof typeof ACTIVATION_LINK_REFUSALS;
+
+function activationLinkRefused(code: ActivationLinkRefusal): BadRequestException {
+  return new BadRequestException({
+    statusCode: HttpStatus.BAD_REQUEST,
+    error: 'Bad Request',
+    code,
+    message: ACTIVATION_LINK_REFUSALS[code],
+  });
+}
+
 /** What asked for a mailed activation link; logged, never shown to anybody. */
 export type ActivationMailTrigger =
   | 'guest-request'
@@ -638,7 +667,7 @@ export class CustomerActivationService {
         });
 
         if (updated.count === 0) {
-          throw new BadRequestException('Bağlantı geçersiz veya süresi dolmuş.');
+          throw activationLinkRefused('ACTIVATION_LINK_INVALID');
         }
 
         // Consuming a *mailed* link is proof of mailbox control: it was
@@ -676,7 +705,7 @@ export class CustomerActivationService {
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        throw new BadRequestException('Bağlantı geçersiz veya süresi dolmuş.');
+        throw activationLinkRefused('ACTIVATION_LINK_INVALID');
       }
 
       throw error;
@@ -705,6 +734,7 @@ export class CustomerActivationService {
         id: true,
         expiresAt: true,
         usedAt: true,
+        createdAt: true,
         delivery: true,
         customer: {
           select: {
@@ -721,28 +751,39 @@ export class CustomerActivationService {
       },
     });
 
-    if (!record) {
-      throw new BadRequestException('Bağlantı geçersiz veya süresi dolmuş.');
+    if (!record || record.customer.role !== UserRole.CUSTOMER || !record.customer.isActive) {
+      throw activationLinkRefused('ACTIVATION_LINK_INVALID');
     }
 
+    const activated = record.customer.passwordHash !== null;
+
     if (record.usedAt) {
-      throw new BadRequestException('Bağlantı zaten kullanılmış.');
+      // `usedAt` is stamped both when a link sets the password and when a newer
+      // one replaces it (issueToken). What tells them apart is whether a later
+      // link exists: nothing is issued for an account that has a password, so
+      // the link that set it is always the last one.
+      const replaced = await this.prisma.customerActivationToken.count({
+        where: { customerId: record.customer.id, createdAt: { gt: record.createdAt } },
+      });
+      if (activated) {
+        throw activationLinkRefused(
+          replaced > 0 ? 'ACTIVATION_ACCOUNT_ALREADY_ACTIVE' : 'ACTIVATION_LINK_USED',
+        );
+      }
+      // Voided without a successor (release-customer-email.ts): no newer link to point at.
+      throw activationLinkRefused(
+        replaced > 0 ? 'ACTIVATION_LINK_SUPERSEDED' : 'ACTIVATION_LINK_INVALID',
+      );
+    }
+
+    // Before the expiry: somebody who already has a password needs the sign-in
+    // screen, not another link.
+    if (activated) {
+      throw activationLinkRefused('ACTIVATION_ACCOUNT_ALREADY_ACTIVE');
     }
 
     if (record.expiresAt.getTime() <= Date.now()) {
-      throw new BadRequestException('Bağlantının süresi dolmuş.');
-    }
-
-    if (record.customer.role !== UserRole.CUSTOMER) {
-      throw new BadRequestException('Bağlantı geçersiz.');
-    }
-
-    if (!record.customer.isActive) {
-      throw new BadRequestException('Müşteri pasif durumda.');
-    }
-
-    if (record.customer.passwordHash) {
-      throw new BadRequestException('Bu müşteri için zaten bir şifre tanımlı.');
+      throw activationLinkRefused('ACTIVATION_LINK_EXPIRED');
     }
 
     return {

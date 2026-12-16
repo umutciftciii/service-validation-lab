@@ -79,7 +79,19 @@ export function IdentityNotice(p: Props) {
       return (
         <div className="notice identity-notice" role="alert" data-testid="identity-activation-required">
           {p.activationSent ? (
-            <span data-testid="identity-activation-sent">Bağlantıyı hesabınıza kayıtlı e-posta adresine gönderdik. Şifrenizi belirlediğinizde kaldığınız yerden devam edeceksiniz.</span>
+            <>
+              {/*
+                True whatever came of the request. The API does not say whether
+                a mail left (a recent one, the daily limit and a failed send all
+                answer alike), so neither does this: it never claims "sent".
+              */}
+              <span data-testid="identity-activation-sent">
+                İsteğiniz alındı. Hesabınıza kayıtlı e-posta adresine ulaşan en son etkinleştirme bağlantısını bu
+                tarayıcıda açıp şifrenizi belirleyin; talebinize kaldığınız yerden devam edersiniz. Az önce bir bağlantı
+                istendiyse yenisi gönderilmeyebilir, son bağlantınız geçerliliğini korur.
+              </span>
+              <button type="button" className="btn btn-secondary" onClick={() => void p.onActivate()} disabled={p.busy} data-testid="identity-activate-again">Yeniden iste</button>
+            </>
           ) : (
             <>
               <span>Bu bilgilerle daha önce oluşturulmuş hesabınızı etkinleştirin.</span>

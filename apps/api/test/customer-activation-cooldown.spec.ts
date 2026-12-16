@@ -145,7 +145,8 @@ describe('the activation-mail cooldown', () => {
     const second = activationMails()[1]!.actionUrl!;
     expect(second).not.toBe(first);
     expect(await liveTokens(customer.id)).toBe(1);
-    await validate(tokenOf(first)).expect(400);
+    const replaced = await validate(tokenOf(first)).expect(400);
+    expect(replaced.body.code).toBe('ACTIVATION_LINK_SUPERSEDED');
     await validate(tokenOf(second)).expect(200);
   });
 

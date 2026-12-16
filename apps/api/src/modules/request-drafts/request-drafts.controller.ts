@@ -72,6 +72,25 @@ export class RequestDraftsController {
   }
 
   /**
+   * Where the signed-in person's own draft in this browser belongs, or 204.
+   * Never the contents and never whose it is.
+   */
+  @Get('pending')
+  @UseGuards(OptionalAuthGuard)
+  async pending(
+    @CurrentUser() user: AuthUser | null,
+    @Req() req: IncomingRequest,
+    @Res({ passthrough: true }) res: OutgoingResponse,
+  ) {
+    const pending = await this.drafts.pending(getDraftTokenFromRequest(req), user?.id ?? null);
+    if (!pending) {
+      res.status(HttpStatus.NO_CONTENT);
+      return;
+    }
+    return pending;
+  }
+
+  /**
    * "Vazgeç" on a form that opened a draft. Keyed and guarded exactly like
    * GET: the row goes only when it is the one this form showed — same
    * key, and anonymous or the session's own. A wrong account, another form's
