@@ -6,6 +6,7 @@ import { archivo } from './fonts';
 import './globals.css';
 import { apiFetch, getCurrentUser, type ProviderDashboard } from '../lib/api';
 import { rootMetadata } from '../lib/seo-metadata';
+import { EarlyInput } from './early-input';
 import { PublicChrome } from './public-chrome';
 import { SiteFooter } from './site-footer';
 import { SiteHeader } from './site-header';
@@ -61,6 +62,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
             <SiteFooter isAuthenticated={!!user} />
           </PublicChrome>
         </div>
+        <EarlyInput />
       </body>
     </html>
   );
