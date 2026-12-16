@@ -18,8 +18,6 @@ import { primaryRuntime } from '../src/runtime';
 
 /** Long enough for the input's own minlength, but carrying a guessable word. */
 const GUESSABLE = 'Benim-admin-hesabim-mavi-9';
-/** Long enough, but only two distinct characters. */
-const REPETITIVE = 'ab'.repeat(15);
 
 async function criterionMet(page: Page, key: string) {
   return page.getByTestId(`password-criterion-${key}`).getAttribute('data-met');
@@ -74,6 +72,15 @@ test.describe('admin password policy', () => {
       expect(await criterionMet(invitee.page, 'length')).toBe('false');
       expect(await criterionMet(invitee.page, 'match')).toBe('true');
 
+      // Twelve is the first length that does, and nothing counts distinct characters.
+      await fillPasswords(invitee.page, 'abababababa');
+      expect(await criterionMet(invitee.page, 'length')).toBe('false');
+      await fillPasswords(invitee.page, 'abababababab');
+      for (const key of ['length', 'guessable', 'match']) {
+        expect(await criterionMet(invitee.page, key), key).toBe('true');
+      }
+      await expect(invitee.page.getByTestId('password-criteria').locator('li')).toHaveCount(3);
+
       await fillPasswords(invitee.page, GUESSABLE);
       expect(await criterionMet(invitee.page, 'length')).toBe('true');
       expect(await criterionMet(invitee.page, 'guessable')).toBe('false');
@@ -101,7 +108,7 @@ test.describe('admin password policy', () => {
       ).toBeNull();
 
       await fillPasswords(invitee.page, strong);
-      for (const key of ['length', 'distinct', 'guessable', 'match']) {
+      for (const key of ['length', 'guessable', 'match']) {
         expect(await criterionMet(invitee.page, key), key).toBe('true');
       }
       await invitee.page.getByRole('button', { name: 'Şifreyi Kaydet' }).click();
@@ -118,7 +125,7 @@ test.describe('admin password policy', () => {
   }) => {
     const admin = await createAdmin();
     // Shorter than the rule: what an account created before ADMIN-AUTH-002 may hold.
-    const legacy = 'Eski-sifre-9';
+    const legacy = 'Eski-kedi';
     await prisma().user.update({
       where: { id: admin.id },
       data: { passwordHash: await bcrypt.hash(legacy, 4) },
@@ -138,10 +145,10 @@ test.describe('admin password policy', () => {
       await operator.page.goto(resetUrl, { waitUntil: 'domcontentloaded' });
       await expect(operator.page.getByRole('heading', { name: 'Yeni şifre belirleyin' })).toBeVisible();
 
-      await fillPasswords(operator.page, REPETITIVE);
-      expect(await criterionMet(operator.page, 'distinct')).toBe('false');
+      await fillPasswords(operator.page, GUESSABLE);
+      expect(await criterionMet(operator.page, 'guessable')).toBe('false');
       await operator.page.getByRole('button', { name: 'Şifreyi Kaydet' }).click();
-      await expect(operator.page.locator('.error-message')).toHaveText(policy.messages.distinctCharacters);
+      await expect(operator.page.locator('.error-message')).toHaveText(policy.messages.guessable);
 
       // Turned back before the link was used: the same link takes a good one.
       await fillPasswords(operator.page, strong);

@@ -25,6 +25,8 @@ import {
 import { AdminAccessGuard } from './admin-access.guard';
 import { PermissionsGuard } from './permissions.guard';
 import { RolesGuard } from './roles.guard';
+import { StaffAuthenticatorController } from './staff-authenticator.controller';
+import { StaffAuthenticatorService } from './staff-authenticator.service';
 
 @Module({
   imports: [
@@ -64,7 +66,7 @@ import { RolesGuard } from './roles.guard';
       { name: 'service-issues', ttl: SERVICE_ISSUE_THROTTLE_TTL_MS, limit: SERVICE_ISSUE_THROTTLE_LIMIT },
     ]),
   ],
-  controllers: [AuthController, EmailVerificationController, RequestIdentityController],
+  controllers: [AuthController, EmailVerificationController, RequestIdentityController, StaffAuthenticatorController],
   providers: [
     AuthService,
     AuthGuard,
@@ -76,6 +78,7 @@ import { RolesGuard } from './roles.guard';
     AuthThrottlerGuard,
     RequestIdentityService,
     LoginAttemptService,
+    StaffAuthenticatorService,
   ],
   exports: [
     AuthService,
@@ -88,6 +91,7 @@ import { RolesGuard } from './roles.guard';
     RequestIdentityService,
     AuthThrottlerGuard,
     LoginAttemptService,
+    StaffAuthenticatorService,
   ],
 })
 export class AuthModule {}

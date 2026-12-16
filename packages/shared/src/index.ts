@@ -109,3 +109,5 @@ export type {
   TurnstileTestOverride,
   TurnstileWebConfig,
 } from './turnstile-web';
+
+export { readEarlyInput } from './early-input';

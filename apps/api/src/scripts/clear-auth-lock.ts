@@ -37,7 +37,7 @@ type Cli = { command: 'inspect' | 'clear'; email: string; confirmEmail: string |
 export function parseArgs(argv: string[]): Cli {
   const [command, ...rest] = argv.filter((arg) => arg !== '--');
   if (command !== 'inspect' && command !== 'clear') {
-    throw new Error('usage: auth-lock:clear -- inspect --email EMAIL | clear --email EMAIL --confirm-email EMAIL [--apply]');
+    throw new Error('usage: inspect --email EMAIL | clear --email EMAIL --confirm-email EMAIL [--apply]');
   }
   let email: string | null = null;
   let confirmEmail: string | null = null;

@@ -169,6 +169,7 @@ describe('retry eligibility', () => {
 
   it.each([
     'password-reset',
+    'staff-authenticator-setup',
     'email-verification',
     'customer-activation',
     'provider-claim',

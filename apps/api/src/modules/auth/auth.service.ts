@@ -20,6 +20,7 @@ import {
   findAccountByPhone,
   uniqueViolationField,
 } from '../../common/account-identity';
+import { STAFF_ROLES } from './admin-permissions';
 import { AuthUser } from './auth.types';
 import { AccountIdentityConflictException } from './auth.errors';
 import { sessionTouchIntervalSeconds } from './auth.constants';
@@ -44,6 +45,23 @@ type SessionMeta = {
   userAgent?: string | null;
   currentSessionId?: string | null;
 };
+
+/** A staff session whose password was accepted and whose second factor was not asked yet. */
+export type PendingStaffSession = {
+  id: string;
+  userId: string;
+  email: string | null;
+  expiresAt: Date;
+  rememberMe: boolean;
+  enrolment: string | null;
+};
+
+/** How long the second step may take, whatever "Beni hatırla" says. */
+export const STAFF_SECOND_FACTOR_WAIT_MS = 30 * 60 * 1000;
+
+function isStaffRole(role: UserRole): boolean {
+  return (STAFF_ROLES as readonly UserRole[]).includes(role);
+}
 
 @Injectable()
 export class AuthService {
@@ -113,7 +131,9 @@ export class AuthService {
       sessionId: session.sessionId,
       expiresAt: session.expiresAt,
       rememberMe: session.rememberMe,
-      user: toSafeUser(user),
+      // ADMIN-MFA-001: a staff session is not signed in until it proves a code
+      // (StaffAuthenticatorService). The key is absent for everybody else.
+      user: isStaffRole(user.role) ? { ...toSafeUser(user), mfaRequired: true } : toSafeUser(user),
     };
   }
 
@@ -136,6 +156,17 @@ export class AuthService {
   async getUserForSession(sessionId: string | null): Promise<AuthUser | null> {
     const resolved = await this.resolveSession(sessionId, { touch: true });
     return resolved?.user ?? null;
+  }
+
+  /**
+   * The staff session waiting for its second factor, or null — for a session
+   * already verified, a customer's, a dead one, or one older than the step may
+   * take. The only read that answers for such a session; every other one
+   * treats it as signed out.
+   */
+  async getPendingStaffSession(sessionId: string | null): Promise<PendingStaffSession | null> {
+    const resolved = await this.resolveSession(sessionId, { touch: false, pendingStaff: true });
+    return resolved?.pending ?? null;
   }
 
   /**
@@ -180,7 +211,7 @@ export class AuthService {
    */
   private async resolveSession(
     sessionId: string | null,
-    options: { touch: boolean; force?: boolean },
+    options: { touch: boolean; force?: boolean; pendingStaff?: boolean },
   ) {
     if (!sessionId) {
       return null;
@@ -262,6 +293,16 @@ export class AuthService {
       throw new ForbiddenException('User is inactive');
     }
 
+    // ADMIN-MFA-001. Decided here, where every read of a session passes, so no
+    // route of either application can forget to ask.
+    const pendingStaff = isStaffRole(session.user.role) && session.mfaVerifiedAt === null;
+    if (pendingStaff !== (options.pendingStaff ?? false)) {
+      return null;
+    }
+    if (pendingStaff && session.createdAt.getTime() + STAFF_SECOND_FACTOR_WAIT_MS <= now) {
+      return null;
+    }
+
     let effectiveLastSeenAt = lastSeenAt;
 
     if (options.touch) {
@@ -287,6 +328,16 @@ export class AuthService {
       // invite a caller to reason about them instead of about capabilities.
       user: { ...account, permissions: flattenPermissions(adminRoleAssignments) },
       lastSeenAt: effectiveLastSeenAt,
+      pending: pendingStaff
+        ? {
+            id: session.id,
+            userId: session.userId,
+            email: session.user.email,
+            expiresAt: session.expiresAt,
+            rememberMe: session.rememberMe,
+            enrolment: session.mfaEnrolment,
+          }
+        : null,
       session: {
         expiresAt: session.expiresAt,
         lastSeenAt: effectiveLastSeenAt,

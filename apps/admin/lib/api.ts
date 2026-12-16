@@ -1413,9 +1413,21 @@ export type AdminUserMetrics = {
   activeSessionCount: number;
 };
 
+/** ADMIN-MFA-001: the state of a staff account's authenticator app. */
+export type StaffAuthenticatorSummary = {
+  enrolledAt: string | null;
+  recoveryCodesLeft: number;
+  lastReset: {
+    action: 'RESET_BY_OWNER' | 'RESET_BY_SUPER_ADMIN' | 'RESET_ON_HOST';
+    at: string;
+    byName: string | null;
+  } | null;
+};
+
 export type AdminUserDetailResponse = {
   user: AdminUserDetail;
   metrics: AdminUserMetrics;
+  authenticator: StaffAuthenticatorSummary;
 };
 
 export type UpdateUserStatusInput = {
@@ -1766,6 +1778,7 @@ export const NOTIFICATION_TEMPLATES = [
   'phone-verification-code',
   'provider-claim',
   'password-reset',
+  'staff-authenticator-setup',
   'email-verification',
   'provider-application-received',
   'provider-application-approved',
@@ -1942,6 +1955,7 @@ export function notificationTemplateLabel(template: string): string {
     'phone-verification-code': 'Telefon doğrulama kodu',
     'provider-claim': 'Başvuru sahiplenme daveti',
     'password-reset': 'Şifre sıfırlama',
+    'staff-authenticator-setup': 'Yönetici kurulum kodu',
     'email-verification': 'E-posta doğrulama',
     'provider-application-received': 'Başvuru alındı',
     'provider-application-approved': 'Başvuru onaylandı',

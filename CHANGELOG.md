@@ -8,6 +8,18 @@ are in [docs/release.md](docs/release.md).
 
 ### Added
 
+- ADMIN-MFA-001: every staff sign-in asks for a code from an authenticator
+  app after the password, and the first one sets the app up with ten
+  single-use recovery codes, after a code mailed to the account.
+  A new staff password is now 12–128 characters without a guessable word;
+  the 20-character and 10-distinct-character rules of ADMIN-AUTH-002 end. A staff session without the code is signed out
+  everywhere. "Hesap güvenliği" starts over with a new phone, a super admin
+  can reset a colleague, and `staff-authenticator:reset` does it on the host.
+  Migration; no new environment variable. See
+  `docs/security/admin-mfa-001.md`.
+- `archive-images.sh`: keeps the running and the newest rollback image set in
+  Docker on the staging host and the older ones, verified, on the external
+  disk. Dry run unless `--apply` is given.
 - WP-1a (staging log loss, 2026-12-04 incident P0): `smoke.sh` counts the
   lines `taktic-api` wrote in the last 10 minutes and never keeps or prints
   their content. Lines in the window: ok; none in the window but some since
@@ -29,6 +41,18 @@ are in [docs/release.md](docs/release.md).
 
 ### Fixed
 
+- FORM-HYDRATION-003: what is typed, chosen or ticked before a page's
+  scripts arrive is kept on every web and admin form. React reset a prefilled
+  text area to its stored text while hydrating it, and fields whose value
+  lives in state went empty at the next render (credit operations, support
+  tickets and others). The Next patch covers the first, one step in both root
+  layouts the second.
+- FORM-HYDRATION-002 (#232): a script arriving while React hydrated made
+  Next 15.5's React report a false mismatch (#418) and redraw the page,
+  losing typed text. `patches/next@15.5.18.patch` carries React's later
+  correction.
+- DRAFT-LIMIT-001 (#236): when the draft limit is reached, the request form
+  says so and offers "Tekrar dene"; the saved draft is untouched.
 - CI-002: the CI PostgreSQL services cap the WAL (`max_wal_size=256MB`,
   `checkpoint_timeout=30s`), as `pnpm test:api` already did. With the 1 GiB
   default the WAL outgrew the 2 GiB tmpfs on API shard 1 once the suite grew,
