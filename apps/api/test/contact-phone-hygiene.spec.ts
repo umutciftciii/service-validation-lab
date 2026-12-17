@@ -18,6 +18,7 @@ import {
   resetDatabase,
   serviceRequestPayload,
   type TestContext,
+  storedRequest,
 } from './harness';
 
 /**
@@ -194,7 +195,7 @@ describe('ServiceRequest.customerPhone — new snapshots are canonical', () => {
       .send(serviceRequestPayload(category.slug, { customerName: undefined, customerPhone: undefined, customerEmail: undefined }))
       .expect(201);
 
-    expect(response.body.customerPhone).toBe('+905552223355');
+    expect((await storedRequest(ctx.prisma, response)).customerPhone).toBe('+905552223355');
   });
 
   it('an alternate contact is stored in E.164 and stays off every account', async () => {
@@ -214,8 +215,9 @@ describe('ServiceRequest.customerPhone — new snapshots are canonical', () => {
       )
       .expect(201);
 
-    expect(response.body.customerPhone).toBe('+905552223377');
-    expect(response.body.customerId).toBe(customer.id);
+    const row = await storedRequest(ctx.prisma, response);
+    expect(row.customerPhone).toBe('+905552223377');
+    expect(row.customerId).toBe(customer.id);
     expect(await ctx.prisma.user.findFirst({ where: { phone: '+905552223377' } })).toBeNull();
   });
 
@@ -394,7 +396,7 @@ describe('ServiceRequest.customerPhone — historical snapshots are left as writ
     await request(ctx.server).post(`/service-requests/${created.body.id}/phone-verification`).set('Cookie', cookie).expect(201);
 
     expect(ctx.sms.sent.at(-1)?.to).toBe('+905559998844');
-    expect(created.body.customerPhone).toBe('+905559998844');
+    expect((await storedRequest(ctx.prisma, created)).customerPhone).toBe('+905559998844');
   });
 
   it('leaves a pre-change provider profile readable and editable', async () => {

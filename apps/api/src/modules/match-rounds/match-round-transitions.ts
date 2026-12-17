@@ -167,6 +167,18 @@ export async function lockRequestRowForUpdate(
 }
 
 /**
+ * {@link lockRequestRowForUpdate} without the ownership filter: for a
+ * scheduled job, and for a caller that has already checked whose request it
+ * is. Same lock and same order; never reachable with an id a stranger sent.
+ */
+export async function lockRequestRowForSystemUpdate(
+  tx: Prisma.TransactionClient,
+  requestId: string,
+): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "ServiceRequest" WHERE id = ${requestId} FOR UPDATE`;
+}
+
+/**
  * The request (with its projection columns) and its current round, read in
  * the caller's transaction. `null` when there is no such request.
  */

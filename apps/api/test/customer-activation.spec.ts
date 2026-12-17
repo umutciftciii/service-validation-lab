@@ -11,6 +11,7 @@ import {
   resetAuthThrottle,
   resetDatabase,
   serviceRequestPayload,
+  storedRequest,
   type TestContext,
 } from './harness';
 
@@ -53,7 +54,7 @@ async function createGuestRequest(categorySlug: string, overrides: Record<string
 
   const message = ctx.notifications.lastOfTemplate('customer-activation');
 
-  return { request: response.body, activationUrl: message?.actionUrl ?? null, message };
+  return { request: await storedRequest(ctx.prisma, response), activationUrl: message?.actionUrl ?? null, message };
 }
 
 describe('guest service request → activation token', () => {
@@ -62,7 +63,7 @@ describe('guest service request → activation token', () => {
     const { request: created, activationUrl, message } = await createGuestRequest(category.slug);
 
     const customer = await ctx.prisma.user.findUniqueOrThrow({
-      where: { id: created.customerId },
+      where: { id: created.customerId! },
     });
     expect(customer.role).toBe(UserRole.CUSTOMER);
     expect(customer.passwordHash).toBeNull();
@@ -140,7 +141,7 @@ describe('activation token consumption', () => {
       .expect(400);
 
     const consumed = await ctx.prisma.customerActivationToken.findFirst({
-      where: { customerId: created.customerId },
+      where: { customerId: created.customerId! },
     });
     expect(consumed?.usedAt).not.toBeNull();
   });
@@ -151,7 +152,7 @@ describe('activation token consumption', () => {
     const token = tokenFromUrl(activationUrl!);
 
     await ctx.prisma.customerActivationToken.updateMany({
-      where: { customerId: created.customerId },
+      where: { customerId: created.customerId! },
       data: { expiresAt: new Date(Date.now() - 1000) },
     });
 
@@ -160,7 +161,7 @@ describe('activation token consumption', () => {
       .send({ token, password: NEW_PASSWORD })
       .expect(400);
 
-    const customer = await ctx.prisma.user.findUniqueOrThrow({ where: { id: created.customerId } });
+    const customer = await ctx.prisma.user.findUniqueOrThrow({ where: { id: created.customerId! } });
     expect(customer.passwordHash).toBeNull();
   });
 
@@ -197,7 +198,7 @@ describe('why a link no longer opens', () => {
   async function issued() {
     const category = await createCategory(ctx.prisma);
     const { request: created, activationUrl } = await createGuestRequest(category.slug);
-    const customer = await ctx.prisma.user.findUniqueOrThrow({ where: { id: created.customerId } });
+    const customer = await ctx.prisma.user.findUniqueOrThrow({ where: { id: created.customerId! } });
     return { customer, token: tokenFromUrl(activationUrl!) };
   }
 
@@ -326,7 +327,7 @@ describe('POST /auth/register-customer — claim behaviour', () => {
     const category = await createCategory(ctx.prisma);
     const { request: created } = await createGuestRequest(category.slug);
     const customer = await ctx.prisma.user.findUniqueOrThrow({
-      where: { id: created.customerId },
+      where: { id: created.customerId! },
     });
 
     const response = await request(ctx.server)

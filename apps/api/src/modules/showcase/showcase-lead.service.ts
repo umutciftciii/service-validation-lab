@@ -50,6 +50,8 @@ import {
 } from './showcase.errors';
 import {
   getCurrentRoundOrThrow,
+  lockRequestRowForSystemUpdate,
+  lockRequestRowForUpdate,
   setRoundSource,
   transitionRoundToCancelled,
 } from '../match-rounds/match-round-transitions';
@@ -434,6 +436,13 @@ export class ShowcaseLeadService {
     const outcome = await runSerializable(
       this.prisma,
       async (tx) => {
+        // Request first, then its lead: the order a cancel writes in (see
+        // `lockRequestRowForUpdate`). A customer only ever locks their own.
+        if (user.role === UserRole.SUPER_ADMIN) {
+          await lockRequestRowForSystemUpdate(tx, requestId);
+        } else {
+          await lockRequestRowForUpdate(tx, { requestId, customerId: user.id });
+        }
         const request = await tx.serviceRequest.findUnique({
           where: { id: requestId },
           select: {

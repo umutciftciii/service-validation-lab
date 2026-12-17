@@ -17,6 +17,7 @@ import {
   serviceRequestPayload,
   showcaseLeadPayload,
   type TestContext,
+  storedRequest,
 } from './harness';
 
 const STRONG_PASSWORD = generateFixturePassword();
@@ -299,7 +300,7 @@ describe('POST /service-requests as a guest', () => {
     });
 
     expect(response.status).toBe(201);
-    const customer = await ctx.prisma.user.findUniqueOrThrow({ where: { id: response.body.customerId } });
+    const customer = await ctx.prisma.user.findUniqueOrThrow({ where: { id: (await storedRequest(ctx.prisma, response)).customerId! } });
     expect(customer.phone).toBe(CANONICAL);
     expect(customer.email).toBe('guest@example.test');
     expect(customer.customerOrigin).toBe(CustomerOrigin.AUTO_CREATED_REQUEST);
@@ -386,8 +387,9 @@ describe('a signed-in customer naming a different contact person', () => {
       );
 
     expect(response.status).toBe(201);
-    expect(response.body.customerId).toBe(customer.id);
-    expect(response.body.customerPhone).toBe('+905321234567');
+    const row = await storedRequest(ctx.prisma, response);
+    expect(row.customerId).toBe(customer.id);
+    expect(row.customerPhone).toBe('+905321234567');
     expect(await ctx.prisma.user.count()).toBe(usersBefore);
     expect(await ctx.prisma.user.findFirst({ where: { email: 'fatma@example.test' } })).toBeNull();
   });
@@ -416,7 +418,7 @@ describe('a signed-in customer naming a different contact person', () => {
       );
 
     expect(response.status).toBe(201);
-    expect(response.body.customerId).toBe(customer.id);
+    expect((await storedRequest(ctx.prisma, response)).customerId).toBe(customer.id);
     expect(await ctx.prisma.user.count()).toBe(usersBefore);
     expect(await ctx.prisma.serviceRequest.count({ where: { customerId: neighbour.id } })).toBe(0);
   });
