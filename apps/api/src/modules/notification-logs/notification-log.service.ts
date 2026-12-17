@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { NotificationStatus, Prisma } from '@prisma/client';
+import { NotificationDeliveryStatus, NotificationStatus, Prisma } from '@prisma/client';
 import {
   ALWAYS_NOT_SENT_CODES,
   type DeliveryCertainty,
@@ -8,6 +8,14 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { ListNotificationLogsDto } from './dto/list-notification-logs.dto';
 import { notificationLogSelect, toSafeNotificationLog } from './notification-log.projection';
+
+/** F4. Reported outcomes in which the person did not get the message, or does not want it. */
+const UNDELIVERED_STATUSES = [
+  NotificationDeliveryStatus.FAILED,
+  NotificationDeliveryStatus.SUPPRESSED,
+  NotificationDeliveryStatus.BOUNCED,
+  NotificationDeliveryStatus.COMPLAINED,
+] as const;
 
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
@@ -55,14 +63,21 @@ export class NotificationLogService {
   async getNotificationLog(id: string) {
     const row = await this.prisma.notificationLog.findUnique({
       where: { id },
-      select: notificationLogSelect,
+      select: {
+        ...notificationLogSelect,
+        deliveryEvents: {
+          orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }],
+          take: 50,
+          select: { status: true, bounceType: true, occurredAt: true },
+        },
+      },
     });
 
     if (!row) {
       throw new NotFoundException('Notification log not found');
     }
 
-    return toSafeNotificationLog(row);
+    return { ...toSafeNotificationLog(row), deliveryEvents: row.deliveryEvents };
   }
 }
 
@@ -92,6 +107,9 @@ function buildNotificationLogWhere(
     ...(filters.userId ? { userId: filters.userId } : {}),
     ...(filters.providerId ? { providerId: filters.providerId } : {}),
     ...(filters.errorCode ? { errorCode: filters.errorCode } : {}),
+    ...(filters.delivery
+      ? { deliveryStatus: filters.delivery === 'UNDELIVERED' ? { in: [...UNDELIVERED_STATUSES] } : filters.delivery }
+      : {}),
     ...(filters.certainty ? certaintyWhere(filters.certainty) : {}),
     ...(from || to
       ? {

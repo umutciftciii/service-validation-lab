@@ -42,10 +42,13 @@ export function NewTicketForm({
   refundOptions = null,
   initialRefund = false,
   initialPurchaseId = '',
+  initialSubject = '',
 }: {
   refundOptions?: PackageRefundOptions | null;
   initialRefund?: boolean;
   initialPurchaseId?: string;
+  /** N-02: the subject a match or an incident screen's link asks for. */
+  initialSubject?: string;
 }) {
   const [state, formAction, pending] = useActionState<SupportTicketFormState, FormData>(
     createSupportTicketAction,
@@ -63,7 +66,7 @@ export function NewTicketForm({
   const [purchaseId, setPurchaseId] = useState(
     listed(state.packagePurchaseId) ? state.packagePurchaseId! : listed(initialPurchaseId) ? initialPurchaseId : '',
   );
-  const [subject, setSubject] = useState(state.subject ?? '');
+  const [subject, setSubject] = useState(state.subject ?? initialSubject);
   const [body, setBody] = useState(state.body ?? '');
 
   const isRefund = refundAvailable && topic === 'PACKAGE_AND_CREDIT_REFUND';

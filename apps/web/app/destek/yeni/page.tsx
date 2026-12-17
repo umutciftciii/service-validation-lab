@@ -5,6 +5,7 @@ import { IconArrowLeft } from '../../landing-icons';
 import { PanelShell } from '../../panel-shell';
 import { initialPackageRefundSelection } from '../../../lib/package-refund';
 import { NewTicketForm } from '../new-ticket-form';
+import { initialSupportSubject, supportReferenceQuery, type SupportSubjectQuery } from '../../../lib/support-subject';
 import { privatePageMetadata } from '../../../lib/seo-metadata';
 
 export const metadata = privatePageMetadata('Yeni destek talebi');
@@ -22,7 +23,7 @@ export const metadata = privatePageMetadata('Yeni destek talebi');
  * fields open a hizmet alan's ticket and a hizmet veren's.
  */
 type NewSupportTicketPageProps = {
-  searchParams: Promise<{ type?: string | string[]; purchaseId?: string | string[] }>;
+  searchParams: Promise<{ type?: string | string[]; purchaseId?: string | string[] } & SupportSubjectQuery>;
 };
 
 export default async function NewSupportTicketPage({ searchParams }: NewSupportTicketPageProps) {
@@ -31,7 +32,7 @@ export default async function NewSupportTicketPage({ searchParams }: NewSupportT
   if (!user) {
     // The purchase page's link survives sign-in: the query is only a
     // starting point, re-checked against the API's list after it.
-    const back = new URLSearchParams();
+    const back = new URLSearchParams(supportReferenceQuery(query));
     if (typeof query.type === 'string') back.set('type', query.type);
     if (typeof query.purchaseId === 'string') back.set('purchaseId', query.purchaseId);
     // Encoded only when there is a query to carry: its `&` would otherwise
@@ -79,6 +80,7 @@ export default async function NewSupportTicketPage({ searchParams }: NewSupportT
             refundOptions={refundOptions?.available ? refundOptions : null}
             initialRefund={initial.refund}
             initialPurchaseId={initial.purchaseId}
+            initialSubject={initialSupportSubject(query)}
           />
         </section>
 

@@ -17,6 +17,7 @@ import { AUDIT_SINCE_NOTE, AuditTimeline } from '../../../components/audit-timel
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { parsePage } from '../../../lib/list-query';
 import { DetailHeader } from '../../../components/detail-header';
+import { NotificationHistoryLink } from '../../../components/notification-history-link';
 import { KeyValueList } from '../../../components/key-value-list';
 import { SectionCard } from '../../../components/section-card';
 import type { SummaryItem } from '../../../components/summary-strip';
@@ -179,7 +180,9 @@ export default async function AdminUserDetailPage({ params, searchParams }: Admi
         title={displayName}
         subtitle={contact || undefined}
         actions={
-          showStatusControl ? (
+          <>
+            {can('NOTIFICATION_LOGS_READ') ? <NotificationHistoryLink subject={{ userId: user.id }} /> : null}
+            {showStatusControl ? (
             <UserStatusForm
               userId={user.id}
               isActive={user.isActive}
@@ -188,7 +191,8 @@ export default async function AdminUserDetailPage({ params, searchParams }: Admi
               displayName={displayName}
               activationScope={activationScope}
             />
-          ) : undefined
+            ) : null}
+          </>
         }
         facts={facts}
         factsLabel="Hesap özeti"

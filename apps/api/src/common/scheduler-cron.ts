@@ -101,11 +101,25 @@ export function readNotificationDeliveryCron(): string {
   return readCron(NOTIFICATION_DELIVERY_CRON.variable, NOTIFICATION_DELIVERY_CRON.fallback);
 }
 
+/**
+ * N-03: open requests for businesses that became eligible later. Hourly; the
+ * job itself does nothing at night (Istanbul), so nobody is mailed at 03:00.
+ */
+export const OPEN_REQUEST_NOTICE_CRON = {
+  variable: 'OPEN_REQUEST_NOTICE_CRON',
+  fallback: '35 * * * *',
+} as const;
+
+export function readOpenRequestNoticeCron(): string {
+  return readCron(OPEN_REQUEST_NOTICE_CRON.variable, OPEN_REQUEST_NOTICE_CRON.fallback);
+}
+
 /** The expression of any recorded job, switchable or always on. */
 export function readRecordedJobCron(job: RecordedJobKey): string {
   if (job === 'seo-not-found-retention') return readSeoNotFoundRetentionCron();
   if (job === 'notification-stuck-recovery') return readNotificationStuckRecoveryCron();
   if (job === 'notification-delivery') return readNotificationDeliveryCron();
+  if (job === 'open-request-notice') return readOpenRequestNoticeCron();
   return readSchedulerCron(job);
 }
 

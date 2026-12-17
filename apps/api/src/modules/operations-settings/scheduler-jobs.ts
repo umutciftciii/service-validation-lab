@@ -37,11 +37,14 @@ export type SchedulerJobKey = (typeof SCHEDULER_JOB_KEYS)[number];
  *                                off would only leave rows unresolved.
  *   notification-delivery        MAIL-RELIABILITY-001: sends the messages still
  *                                owed and repeats failures that pass on their own.
+ *   open-request-notice          N-03: tells a business that became eligible
+ *                                later about requests still open, a few a day.
  */
 export const RECORDED_ONLY_JOB_KEYS = [
   'seo-not-found-retention',
   'notification-stuck-recovery',
   'notification-delivery',
+  'open-request-notice',
 ] as const;
 export type RecordedOnlyJobKey = (typeof RECORDED_ONLY_JOB_KEYS)[number];
 

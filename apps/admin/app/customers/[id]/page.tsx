@@ -24,6 +24,7 @@ import { AUDIT_SINCE_NOTE, AuditTimeline } from '../../../components/audit-timel
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { DataTable, type DataColumn } from '../../../components/data-table';
 import { DetailHeader } from '../../../components/detail-header';
+import { NotificationHistoryLink } from '../../../components/notification-history-link';
 import { EmptyState } from '../../../components/empty-state';
 import { InfoPopover } from '../../../components/info-popover';
 import { KeyValueList } from '../../../components/key-value-list';
@@ -264,6 +265,7 @@ export default async function AdminCustomerDetailPage({
                 Not ekle
               </Link>
             ) : null}
+            {can('NOTIFICATION_LOGS_READ') ? <NotificationHistoryLink subject={{ userId: customer.id }} /> : null}
             {canChangeStatus ? <CustomerStatusAction customerId={customer.id} isActive={customer.isActive} hasPassword={customer.hasPassword} /> : null}
           </>
         }

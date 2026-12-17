@@ -5,6 +5,7 @@ import {
   createCategory,
   createCustomer,
   createProvider,
+  createStaffAdmin,
   prisma,
   requestFormValues,
   uniqueLocation,
@@ -222,6 +223,53 @@ test.describe('notification delivery history', () => {
       }
     } finally {
       await Promise.all([customer.close(), provider.close()]);
+    }
+  });
+
+  test('an account screen leads to its messages and says when one did not arrive', async ({ browser }) => {
+    const account = await createCustomer();
+    const staff = await createStaffAdmin(['CUSTOMERS_READ', 'NOTIFICATION_LOGS_READ']);
+    const without = await createStaffAdmin(['CUSTOMERS_READ']);
+    const user = await prisma().user.findUniqueOrThrow({ where: { email: account.email } });
+    const common = { channel: 'EMAIL', maskedRecipient: 'e***@example.test', status: 'SENT', userId: user.id, sentAt: new Date() } as const;
+    await prisma().notificationLog.create({ data: { ...common, template: 'offer-received', deliveryStatus: 'DELIVERED' } });
+    await prisma().notificationLog.create({
+      data: {
+        ...common,
+        template: 'message-unread',
+        deliveryStatus: 'BOUNCED',
+        deliveryStatusAt: new Date(),
+        deliveryEvents: { create: { id: `msg_${user.id}`, status: 'BOUNCED', bounceType: 'Permanent', occurredAt: new Date() } },
+      },
+    });
+
+    const admin = await Actor.open(browser, 'admin', primaryRuntime);
+    const other = await Actor.open(browser, 'admin-without', primaryRuntime);
+    try {
+      const { page } = admin;
+      await admin.loginToAdmin(staff.email, staff.password);
+      await admin.gotoAdmin(`/customers/${user.id}`);
+      await expect(page.getByTestId('notification-undelivered-link')).toHaveText('1 e-posta ulaşmadı');
+      await page.getByTestId('notification-undelivered-link').click();
+      await expect(page.getByTestId('notification-row')).toHaveCount(1);
+      await expect(page.getByTestId('notification-row')).toContainText('Okunmamış mesaj');
+      await expect(page.getByTestId('notification-delivery-status')).toHaveText('Geri döndü');
+      await expect(page.getByLabel('Teslim bildirimi')).toHaveValue('UNDELIVERED');
+
+      await page.getByTestId('notification-row').getByRole('link').first().click();
+      await expect(page.getByTestId('notification-delivery-reports')).toContainText('kalıcı');
+
+      await admin.gotoAdmin(`/customers/${user.id}`);
+      await page.getByTestId('notification-history-link').click();
+      await expect(page.getByTestId('notification-row')).toHaveCount(2);
+      await assertNoErrorScreen(page);
+
+      await other.loginToAdmin(without.email, without.password);
+      await other.gotoAdmin(`/customers/${user.id}`);
+      await expect(other.page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(other.page.getByTestId('notification-history-link')).toHaveCount(0);
+    } finally {
+      await Promise.all([admin.close(), other.close()]);
     }
   });
 });
