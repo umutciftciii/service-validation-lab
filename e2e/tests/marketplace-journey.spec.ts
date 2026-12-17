@@ -245,9 +245,33 @@ test.describe('marketplace journey', () => {
       await acceptOffer(customer, requestId, offerId);
 
       await customer.gotoWeb(`/requests/${requestId}/offers`);
+      // M-06: the click alone posts nothing; backing out leaves the match.
       await customer.page.getByRole('button', { name: 'Hizmet tamamlandı' }).click();
+      const completeDialog = customer.page.getByTestId('customer-complete-dialog');
+      await completeDialog.getByRole('button', { name: 'Vazgeç' }).click();
+      await expect(completeDialog).toBeHidden();
+      await expect(customer.page.getByTestId('request-status')).toHaveText('Eşleşti');
+
+      // A second tab opened before the job was marked done.
+      const staleTab = await customer.page.context().newPage();
+      await staleTab.goto(customer.page.url());
+      await staleTab.getByRole('button', { name: 'Hizmet tamamlandı' }).click();
+
+      await customer.page.getByRole('button', { name: 'Hizmet tamamlandı' }).click();
+      await completeDialog.getByTestId('customer-complete-confirm').click();
       // Wait for the action's own re-render before leaving the page.
       await expect(customer.page.getByTestId('request-status')).toHaveText('Tamamlandı');
+
+      await staleTab.getByTestId('customer-complete-confirm').click();
+      await expect(staleTab.getByTestId('complete-outcome')).toContainText('daha önce tamamlandı olarak işaretlenmiş');
+      await staleTab.close();
+
+      // H-05: the provider sees it on the offer and in the list.
+      await provider.gotoWeb(`/providers/${providerAccount.id}/offers/${offerId}`);
+      await expect(provider.page.getByTestId('offer-job-completed')).toBeVisible();
+      await expect(provider.page.getByTestId('offer-job-completed-at')).toBeVisible();
+      await provider.gotoWeb(`/providers/${providerAccount.id}/offers`);
+      await expect(provider.page.getByTestId('offer-row-completed')).toHaveCount(1);
 
       await customer.gotoWeb('/requests/my');
       await expect(

@@ -1214,6 +1214,22 @@ export class TransactionalMailService {
         return recipient ? { to: recipient, data: offerNotSelectedData(offer) } : null;
       }
 
+      case 'job-completed-provider': {
+        const offer = await loadOffer(this.prisma, source.ids[0]);
+        const round = offer
+          ? await this.prisma.serviceRequestMatchRound.findUnique({
+              where: { matchedOfferId: offer.id },
+              select: { status: true, completedAt: true },
+            })
+          : null;
+        if (!offer || round?.status !== MatchRoundStatus.COMPLETED || !round.completedAt) {
+          return null;
+        }
+
+        const recipient = recipientFor(offer.provider);
+        return recipient ? { to: recipient, data: jobCompletedData(offer, round.completedAt) } : null;
+      }
+
       case 'package-purchase-confirmation': {
         const purchase = await loadPackagePurchase(this.prisma, source.ids[0]);
         if (!purchase) {
@@ -2968,6 +2984,18 @@ function offerAcceptedData(offer: LoadedOffer, disclosed: boolean): MailData {
   };
 }
 
+function jobCompletedData(offer: LoadedOffer, completedAt: Date): MailData {
+  return {
+    fullName: offer.provider.contactName,
+    requestNumber: offer.request.requestNumber,
+    categoryName: offer.request.category.name,
+    offerAmountMinor: String(offer.priceAmount),
+    completedAt: completedAt.toISOString(),
+    offerUrl: providerOfferUrl(offer.providerId, offer.id),
+    accountUrl: providerAccountUrl(),
+  };
+}
+
 function offerNotSelectedData(offer: LoadedOffer): MailData {
   return {
     fullName: offer.provider.contactName,
@@ -3209,6 +3237,7 @@ const RETRY_DEDUPE_PREFIXES = {
   'request-available': 'request-available',
   'offer-accepted': 'offer-accepted',
   'offer-not-selected': 'offer-not-selected',
+  'job-completed-provider': 'job-completed-provider',
   'credit-refunded': 'credit-refunded',
   'package-purchase-confirmation': 'package-purchase',
   // The two halves of an expiry. Reproducible in full — both are composed from
@@ -3352,6 +3381,7 @@ const RETRY_SOURCE_ID_COUNT: Record<RetryableTransactionalTemplate, number> = {
   'request-available': 2,
   'offer-accepted': 1,
   'offer-not-selected': 1,
+  'job-completed-provider': 1,
   'credit-refunded': 1,
   'package-purchase-confirmation': 1,
   'request-expired-customer': 1,

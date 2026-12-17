@@ -32,6 +32,7 @@ import {
 } from '../contact-sharing/contact-sharing.config';
 import { CategoriesService, RoutingResolution } from '../categories/categories.service';
 import { CustomerActivationService } from '../customer-activation/customer-activation.service';
+import { CriticalMailOutbox, enqueueJobCompleted } from '../notifications/critical-mail-outbox.service';
 import { RequestPublishOutbox } from '../notifications/request-publish-outbox.service';
 import { ReviewInvitationOutbox } from '../notifications/review-invitation-outbox.service';
 import { TransactionalMailService } from '../notifications/transactional-mail.service';
@@ -398,6 +399,7 @@ export class ServiceRequestsService {
     @Inject(ReviewInvitationOutbox) private readonly reviewInvitations: ReviewInvitationOutbox,
     @Inject(RequestCancellationOutbox) private readonly cancellationNotices: RequestCancellationOutbox,
     @Inject(ServiceIssueSettingsService) private readonly serviceIssueSettings: ServiceIssueSettingsService,
+    @Inject(CriticalMailOutbox) private readonly criticalMail: CriticalMailOutbox,
   ) {}
 
   /**
@@ -1709,20 +1711,22 @@ export class ServiceRequestsService {
    * SUPER_ADMIN may do this — a provider cannot declare its own job finished.
    *
    * The transition is a conditional update, so it is also the concurrency
-   * guard: a second call finds no MATCHED row and gets a 409. It runs in a
-   * transaction only so the review invitation can be written beside it;
-   * nothing is sent until after the commit.
+   * guard: a second call finds no MATCHED row and gets a 409 — coded
+   * REQUEST_ALREADY_COMPLETED when the job is already done, so the screen can
+   * say that instead of failing (M-06). It runs in a transaction so the review
+   * invitation and the provider's notice (H-05) are written beside it; nothing
+   * is sent until after the commit.
    */
   async completeServiceRequest(id: string, user: AuthUser) {
     const request = await this.getRequestForLifecycleAction(id, user);
 
     if (request.status !== ServiceRequestStatus.MATCHED) {
-      throw new ConflictException('Only a matched request can be completed');
+      throw notCompletableException(request.status);
     }
 
     const now = new Date();
 
-    await runSerializable(
+    const notices = await runSerializable(
       this.prisma,
       async (tx) => {
         const updated = await tx.serviceRequest.updateMany({
@@ -1731,7 +1735,8 @@ export class ServiceRequestsService {
         });
 
         if (updated.count !== 1) {
-          throw new ConflictException('Only a matched request can be completed');
+          const current = await tx.serviceRequest.findUnique({ where: { id }, select: { status: true } });
+          throw notCompletableException(current?.status ?? null);
         }
 
         // The current round completes with the request, same completedAt.
@@ -1742,11 +1747,14 @@ export class ServiceRequestsService {
         // a crash between the two can no longer lose it, and a retry of this
         // request collides on (template, dedupeKey) and adds nothing.
         await this.reviewInvitations.enqueue(tx, id, now);
+
+        return enqueueJobCompleted(tx, currentRoundId);
       },
       { label: 'serviceRequests.complete' },
     );
 
     this.reviewInvitations.deliverSoon();
+    await this.criticalMail.deliverNow(notices);
 
     return this.getLifecycleProjection(id);
   }
@@ -2927,3 +2935,12 @@ function normalizeBudgetRange(
   return { budgetMin, budgetMax };
 }
 
+/** M-06: "already done" and "cannot be done" are different answers to the same click. */
+function notCompletableException(status: ServiceRequestStatus | null) {
+  return new ConflictException({
+    statusCode: HttpStatus.CONFLICT,
+    error: 'Conflict',
+    code: status === ServiceRequestStatus.COMPLETED ? 'REQUEST_ALREADY_COMPLETED' : 'REQUEST_NOT_COMPLETABLE',
+    message: 'Only a matched request can be completed',
+  });
+}

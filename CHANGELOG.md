@@ -22,6 +22,9 @@ are in [docs/release.md](docs/release.md).
 
 ### Added
 
+- M-06, H-05: "Hizmet tamamlandı" asks for a confirmation first, and a second
+  attempt is told the job is already marked done. The provider who won it is
+  mailed once and sees the completion date on the offer and in the offer list.
 - ADMIN-MFA-001: every staff sign-in asks for a code from an authenticator
   app after the password, and the first one sets the app up with ten
   single-use recovery codes, after a code mailed to the account.

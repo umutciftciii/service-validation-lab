@@ -168,6 +168,15 @@ const FULL_DATA: Record<TransactionalEmailTemplate, Record<string, string | null
     offerUrl: `${WEB}/providers/p1/offers/o1`,
     accountUrl: `${WEB}/providers/me`,
   },
+  'job-completed-provider': {
+    fullName: 'Murat Şahin',
+    requestNumber: '#T-90412',
+    categoryName: 'Kombi Servisi',
+    offerAmountMinor: '240000',
+    completedAt: '2026-09-05T11:12:00.000Z',
+    offerUrl: `${WEB}/providers/p1/offers/o1`,
+    accountUrl: `${WEB}/providers/me`,
+  },
   'offer-not-selected': {
     fullName: 'Murat Şahin',
     requestNumber: '#T-90412',
@@ -773,8 +782,8 @@ describe('transactional e-mail rendering', () => {
     // REL-002 Faz 4 adds the four incident decision / staff follow-up notices.
     // SHOWCASE-ALLOWANCE-004 adds the provider's free-offer void notice.
     // PROVIDER-STATUS-001 adds the rejection, suspension and re-activation notices.
-    // OBS-ALERT-001 adds the operations alert.
-    expect(TRANSACTIONAL_EMAIL_TEMPLATES).toHaveLength(67);
+    // OBS-ALERT-001 adds the operations alert; H-05 the completed job.
+    expect(TRANSACTIONAL_EMAIL_TEMPLATES).toHaveLength(68);
     expect(Object.keys(FULL_DATA).sort()).toEqual([...TRANSACTIONAL_EMAIL_TEMPLATES].sort());
   });
 
@@ -1000,6 +1009,7 @@ describe('transactional e-mail rendering', () => {
       'match-customer': 'Eşleşme tamam — iletişim bilgileri',
       'request-available': 'Bölgenizde yeni talep — Kombi Servisi, Çankaya',
       'offer-accepted': 'Teklifiniz kabul edildi — #T-90412',
+      'job-completed-provider': 'İşiniz tamamlandı olarak işaretlendi — #T-90412',
       'offer-not-selected': 'Teklifiniz bu kez seçilmedi — #T-90412',
       'credit-refunded': 'Krediniz iade edildi — 2 kredi',
       // The three that moved keep the exact subjects their call sites have

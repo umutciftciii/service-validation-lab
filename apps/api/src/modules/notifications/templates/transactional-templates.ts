@@ -94,6 +94,9 @@ export const TRANSACTIONAL_EMAIL_TEMPLATES = [
   'request-available',
   'offer-accepted',
   'offer-not-selected',
+  // H-05: the customer (or a super admin) marked the won job as done. To the
+  // provider whose offer was accepted, once; nothing about the customer.
+  'job-completed-provider',
   'credit-refunded',
   'customer-activation',
   'provider-claim',
@@ -336,6 +339,8 @@ export function transactionalSubject(
       );
     case 'offer-accepted':
       return withSuffix('Teklifiniz kabul edildi', text(data.requestNumber));
+    case 'job-completed-provider':
+      return withSuffix('İşiniz tamamlandı olarak işaretlendi', text(data.requestNumber));
     case 'offer-not-selected':
       return withSuffix('Teklifiniz bu kez seçilmedi', text(data.requestNumber));
     case 'credit-refunded': {
@@ -577,6 +582,8 @@ export function buildDocument(
       return requestAvailable(subject, fullName, data);
     case 'offer-accepted':
       return offerAccepted(subject, fullName, data);
+    case 'job-completed-provider':
+      return jobCompletedProvider(subject, fullName, data);
     case 'offer-not-selected':
       return offerNotSelected(subject, fullName, data);
     case 'credit-refunded':
@@ -1293,6 +1300,37 @@ function offerAccepted(subject: string, fullName: string, data: Data): EmailDocu
 }
 
 // ─────────────────── 11 · offer.rejected → unselected provider ───────────────
+
+function jobCompletedProvider(subject: string, fullName: string, data: Data): EmailDocument {
+  const requestNumber = text(data.requestNumber);
+  const completedAt = text(data.completedAt);
+
+  return {
+    subject,
+    preheader: 'Kazandığınız iş tamamlandı olarak işaretlendi.',
+    audience: 'HİZMET VEREN',
+    kicker: 'Tamamlandı',
+    heading: 'İşiniz tamamlandı olarak işaretlendi',
+    fullName,
+    accountUrl: text(data.accountUrl),
+    blocks: compact([
+      paragraph(
+        `${requestNumber ? `${requestNumber} numaralı talep` : 'Teklifinizin kabul edildiği talep'} tamamlandı olarak ` +
+          'işaretlendi. Sizden beklenen bir işlem yok.',
+      ),
+      spacer(4),
+      dataTable([
+        row('Talep', joinNonEmpty([requestNumber, text(data.categoryName)], ' · ')),
+        row('Teklif tutarınız', formatMoneyMinor(int(data.offerAmountMinor))),
+        row('Tamamlanma tarihi', completedAt ? formatDateTime(completedAt) : null),
+      ]),
+      spacer(24),
+      cta('Teklif detayını aç', text(data.offerUrl), 'primary'),
+      spacer(20),
+      note('İş henüz bitmediyse ya da bir yanlışlık olduğunu düşünüyorsanız destek sayfamızdan bize yazabilirsiniz.'),
+    ]),
+  };
+}
 
 function offerNotSelected(subject: string, fullName: string, data: Data): EmailDocument {
   const refundWindowHours = int(data.refundWindowHours);

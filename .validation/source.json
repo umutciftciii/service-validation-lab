@@ -1,7 +1,7 @@
 {
   "counts": {
     "excluded": 406,
-    "exported": 2035,
+    "exported": 2036,
     "replaced_by_overlay": 3,
     "transformed": 6
   },
@@ -9,8 +9,8 @@
   "format": 1,
   "rules_sha256": "b405cf4cc79b7a2048b2d1dcf0e26d7670029fcd8b95b81aee3ccce1ee529e15",
   "source": {
-    "commit": "c6fa36344ff6d39da4ce782b70441ba435240c3a",
-    "tree": "13581227f197c4ad5897bd098ad5a0a59083afa5"
+    "commit": "f7743267c2ec9b8d197a6d118510d9a5d9278934",
+    "tree": "487d89c08cec06c9438579c2d7bc14f94c1338e1"
   },
   "transformed": {
     "apps/admin/lib/dashboard-overview.ts": {
@@ -39,8 +39,8 @@
     }
   },
   "trees": {
-    "export": "b45ba32f3a7e7f4f88d403d5de6d5419f150ad83",
+    "export": "9d3fbf00fcdbe8d30fc924e03ed28b40e44ef83c",
     "overlay": "8af96033380954e007661f274e0a3afda94ca67b",
-    "payload": "b9e09aaabc8ef34cd7dc2676fe2055b4eab4ee8f"
+    "payload": "98e914c74b7b305d3a7805ef5a37888f23927304"
   }
 }
