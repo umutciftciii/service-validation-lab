@@ -727,8 +727,13 @@ export function ShowcaseLeadForm({
             name="addressNote"
             placeholder="Ek bilgi / yol tarifi"
             defaultValue={initialDraft?.addressNote}
+            aria-describedby="address-note-help"
             data-testid="showcase-lead-address-note"
           />
+          <span className="help-text" id="address-note-help">
+            Yalnız teklifini kabul ettiğiniz hizmet veren görür. Açık adresinizi açıklamaya değil,
+            buraya yazın.
+          </span>
         </label>
       </section>
 

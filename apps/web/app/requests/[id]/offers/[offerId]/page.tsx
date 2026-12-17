@@ -223,7 +223,7 @@ export default async function RequestOfferDetailPage({
           {closed ? null : (
             <div className="cdash-notice">
               {disclosure.enabled
-                ? 'Teklifi kabul ettiğinizde eşleşme tamamlanır ve iletişim bilgileriniz yalnızca kabul ettiğiniz hizmet verenle karşılıklı olarak paylaşılır.'
+                ? 'Teklifi kabul ettiğinizde eşleşme tamamlanır ve iletişim bilgileriniz yalnızca kabul ettiğiniz hizmet verenle karşılıklı olarak paylaşılır. Yazdıysanız adres notunuz da yalnız ona açılır.'
                 : 'Teklifi kabul ettiğinizde hizmet veren bilgilendirilir.'}
             </div>
           )}
