@@ -571,7 +571,10 @@ test.describe('SEO: production-like web (APP_ENVIRONMENT=production + public ori
     // Identifiers only: no name, city, title, price, contact detail — and
     // nothing the eligibility rule read (the description, the scope).
     expect(JSON.stringify(entries)).not.toMatch(new RegExp(stage.provider.businessName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-    expect(JSON.stringify(entries)).not.toMatch(/example\.test|İşletme|Vitrin|1500|150000|Filtre|klima bakımı/);
+    // The record ids are taken out of this scan: a random id may spell "1500" by
+    // chance. Only the id itself goes, so anything else in its place still fails.
+    const withoutIds = JSON.stringify(entries).replace(/(?<![A-Za-z0-9])c[a-z0-9]{24}(?![A-Za-z0-9])/g, '');
+    expect(withoutIds).not.toMatch(/example\.test|İşletme|Vitrin|1500|150000|Filtre|klima bakımı/);
     // The page and the source agree, record by record.
     for (const [path, expected] of [
       [`/providers/${stage.provider.id}`, true],

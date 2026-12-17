@@ -29,6 +29,7 @@ import {
   providerAccount,
   requestOfTicket,
 } from './package-refund-fixtures';
+import { withoutRecordIds } from './opaque-ids';
 
 /**
  * CMP-006 PR-B — SETTLED is the webhook's fact and nobody else's.
@@ -357,7 +358,7 @@ describe('full-refund proof against the provider total stored at payment', () =>
       .expect(200);
     expect(mine.body).not.toHaveProperty('providerOrderTotalAmount');
     expect(mine.body).not.toHaveProperty('providerOrderCurrency');
-    expect(JSON.stringify(mine.body)).not.toContain('49902');
+    expect(withoutRecordIds(mine.body)).not.toContain('49902');
   });
 
   it.each([
@@ -518,7 +519,7 @@ describe('provider status e-mails, through the outbox', () => {
     const failures = ctx.notifications.ofTemplate('package-refund-status').filter((m) => m.data?.status === 'SETTLEMENT_FAILED');
     expect(failures).toHaveLength(1);
     expect(failures[0]!.data?.failureSource).toBe('WEBHOOK');
-    expect(JSON.stringify(failures[0])).not.toContain('10000');
+    expect(withoutRecordIds(failures[0])).not.toContain('10000');
   });
 
   it('a withdrawal mails nothing, and a failed send leaves the transition in place', async () => {
