@@ -25,6 +25,7 @@ import {
   SupportTicketAuthorRole,
   SupportTicketRequesterRole,
 } from '@prisma/client';
+import { publicRejection } from '../../common/rejection-reasons';
 import { describeArea } from '../../common/provider-service-area-scope';
 import {
   adminProviderReliabilityUrl,
@@ -46,6 +47,7 @@ import {
   providerProfileUrl,
   providerRequestUrl,
   providerRequestsUrl,
+  providerRegisterUrl,
   providerSupportUrl,
   providerReviewsUrl,
   providerShowcaseCardUrl,
@@ -276,7 +278,7 @@ export class TransactionalMailService {
    * The rejection notice. `rejectedAt` is in the key for the reason
    * `approvedAt` is in the approval's: a provider rejected, re-opened and
    * rejected again has been told twice, and the same rejection replayed once.
-   * The operator's reason is not in the message.
+   * It names the standard reason (D3); the operator's own words are not in it.
    */
   async sendProviderApplicationRejected(providerId: string, rejectedAt: Date) {
     await this.sendProviderStatusNotice(
@@ -318,7 +320,12 @@ export class TransactionalMailService {
       return;
     }
 
-    await this.send(template, provider.recipient, providerStatusNoticeData(provider), {
+    const data =
+      template === 'provider-application-rejected'
+        ? providerApplicationRejectedData(provider)
+        : providerStatusNoticeData(provider);
+
+    await this.send(template, provider.recipient, data, {
       providerId: provider.id,
       userId: provider.userId,
       dedupeKey,
@@ -981,7 +988,13 @@ export class TransactionalMailService {
           return null;
         }
 
-        return { to: provider.recipient, data: providerStatusNoticeData(provider) };
+        return {
+          to: provider.recipient,
+          data:
+            source.template === 'provider-application-rejected'
+              ? providerApplicationRejectedData(provider)
+              : providerStatusNoticeData(provider),
+        };
       }
 
       case 'request-received': {
@@ -1214,6 +1227,22 @@ export class TransactionalMailService {
         return recipient ? { to: recipient, data: offerNotSelectedData(offer) } : null;
       }
 
+      case 'job-completed-provider': {
+        const offer = await loadOffer(this.prisma, source.ids[0]);
+        const round = offer
+          ? await this.prisma.serviceRequestMatchRound.findUnique({
+              where: { matchedOfferId: offer.id },
+              select: { status: true, completedAt: true },
+            })
+          : null;
+        if (!offer || round?.status !== MatchRoundStatus.COMPLETED || !round.completedAt) {
+          return null;
+        }
+
+        const recipient = recipientFor(offer.provider);
+        return recipient ? { to: recipient, data: jobCompletedData(offer, round.completedAt) } : null;
+      }
+
       case 'package-purchase-confirmation': {
         const purchase = await loadPackagePurchase(this.prisma, source.ids[0]);
         if (!purchase) {
@@ -1441,6 +1470,15 @@ export class TransactionalMailService {
         return provider?.recipient
           ? { to: provider.recipient, data: showcaseAllowanceVoidedData(provider, grant) }
           : null;
+      }
+
+      case 'request-rejected': {
+        const request = await loadRequest(this.prisma, source.ids[0]);
+        const customerEmail = request?.customerEmail?.trim();
+        if (!request || !customerEmail || request.status !== ServiceRequestStatus.REJECTED) {
+          return null;
+        }
+        return { to: customerEmail, data: requestRejectedData(request) };
       }
 
       case 'request-removed': {
@@ -1835,6 +1873,7 @@ async function loadProvider(prisma: PrismaService, providerId: string) {
         contactName: true,
         email: true,
         status: true,
+        rejectionCode: true,
         user: { select: { email: true } },
         serviceCategories: {
           // Same rule, on the way out: the category list printed in a
@@ -1897,6 +1936,7 @@ function loadRequest(prisma: PrismaService, requestId: string) {
         expiredAt: true,
         /** Written by a removal; a retry of the removal mail reads the reason back out of it. */
         rejectionReason: true,
+        rejectionCode: true,
         category: { select: { name: true, offerCreditCost: true } },
       },
     });
@@ -2559,6 +2599,22 @@ function providerStatusNoticeData(provider: LoadedProvider): MailData {
   };
 }
 
+/**
+ * The rejection adds the standard reason and where to correct it (D3, H-04):
+ * the owner's own application, or a new one when the application was sent
+ * without an account.
+ */
+function providerApplicationRejectedData(provider: LoadedProvider): MailData {
+  const rejection = publicRejection('provider', provider.rejectionCode);
+  return {
+    ...providerStatusNoticeData(provider),
+    reasonLabel: rejection?.label ?? null,
+    nextStep: rejection?.nextStep ?? null,
+    correctUrl: provider.userId ? providerProfileUrl(provider.id) : null,
+    reapplyUrl: provider.userId ? null : providerRegisterUrl(),
+  };
+}
+
 function providerApplicationApprovedData(provider: LoadedProvider): MailData {
   return {
     fullName: provider.contactName,
@@ -2600,6 +2656,21 @@ function requestPublishedData(
     hasEligibleProviders: hasEligibleProviders ? 'true' : 'false',
     expiresAt: expiresAt?.toISOString() ?? null,
     requestUrl: customerRequestUrl(request.id),
+    accountUrl: customerAccountUrl(),
+  };
+}
+
+/** M-02: the standard reason and the next step — never the operator's own words. */
+function requestRejectedData(request: LoadedRequest): MailData {
+  const rejection = publicRejection('request', request.rejectionCode);
+  return {
+    fullName: request.customerName,
+    requestNumber: request.requestNumber,
+    categoryName: request.category.name,
+    reasonLabel: rejection?.label ?? null,
+    nextStep: rejection?.nextStep ?? null,
+    newRequestUrl: customerNewRequestUrl(),
+    supportUrl: customerSupportUrl(),
     accountUrl: customerAccountUrl(),
   };
 }
@@ -2968,6 +3039,18 @@ function offerAcceptedData(offer: LoadedOffer, disclosed: boolean): MailData {
   };
 }
 
+function jobCompletedData(offer: LoadedOffer, completedAt: Date): MailData {
+  return {
+    fullName: offer.provider.contactName,
+    requestNumber: offer.request.requestNumber,
+    categoryName: offer.request.category.name,
+    offerAmountMinor: String(offer.priceAmount),
+    completedAt: completedAt.toISOString(),
+    offerUrl: providerOfferUrl(offer.providerId, offer.id),
+    accountUrl: providerAccountUrl(),
+  };
+}
+
 function offerNotSelectedData(offer: LoadedOffer): MailData {
   return {
     fullName: offer.provider.contactName,
@@ -3209,6 +3292,7 @@ const RETRY_DEDUPE_PREFIXES = {
   'request-available': 'request-available',
   'offer-accepted': 'offer-accepted',
   'offer-not-selected': 'offer-not-selected',
+  'job-completed-provider': 'job-completed-provider',
   'credit-refunded': 'credit-refunded',
   'package-purchase-confirmation': 'package-purchase',
   // The two halves of an expiry. Reproducible in full — both are composed from
@@ -3267,6 +3351,7 @@ const RETRY_DEDUPE_PREFIXES = {
   // and is read back out of the request's own rejectionReason on a retry. The
   // support notice is keyed on the report row, which is never deleted.
   'request-removed': 'request-removed',
+  'request-rejected': 'request-rejected',
   'request-report-new-for-support': 'request-report',
   // The provider-review family. The invitation is not merely retryable but
   // *delivered* through this table, by the outbox the completing transaction
@@ -3352,6 +3437,7 @@ const RETRY_SOURCE_ID_COUNT: Record<RetryableTransactionalTemplate, number> = {
   'request-available': 2,
   'offer-accepted': 1,
   'offer-not-selected': 1,
+  'job-completed-provider': 1,
   'credit-refunded': 1,
   'package-purchase-confirmation': 1,
   'request-expired-customer': 1,
@@ -3383,6 +3469,8 @@ const RETRY_SOURCE_ID_COUNT: Record<RetryableTransactionalTemplate, number> = {
   'showcase-allowance-voided': 1,
   /** The request only; the ISO timestamp after it has colons of its own and is not an id. */
   'request-removed': 1,
+  /** The request only, as above. */
+  'request-rejected': 1,
   'request-report-new-for-support': 1,
   'review-invitation': 1,
   'review-received': 1,

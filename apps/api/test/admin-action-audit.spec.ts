@@ -265,6 +265,7 @@ describe('D — provider status audit', () => {
     await patch({ status: ProviderStatus.REJECTED }).expect(400);
     await patch({
       status: ProviderStatus.REJECTED,
+      rejectionCode: 'INCOMPLETE_INFORMATION',
       rejectionReason: 'Vergi levhası eksik',
       moderationNote: 'Telefonla arandı',
     }).expect(200);

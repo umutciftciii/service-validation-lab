@@ -1,5 +1,6 @@
 import { ServiceRequestStatus } from '@prisma/client';
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsIn, IsOptional, IsString } from 'class-validator';
+import { rejectionCodes } from '../../../common/rejection-reasons';
 
 export class UpdateServiceRequestStatusDto {
   @IsEnum(ServiceRequestStatus)
@@ -9,6 +10,12 @@ export class UpdateServiceRequestStatusDto {
   @IsString()
   moderationNote?: string | null;
 
+  /** Required when `status` is REJECTED: the standard reason the customer is shown (D3). */
+  @IsOptional()
+  @IsIn(rejectionCodes('request'))
+  rejectionCode?: string | null;
+
+  /** The operator's own wording; the standard label when absent. Operator-only. */
   @IsOptional()
   @IsString()
   rejectionReason?: string | null;

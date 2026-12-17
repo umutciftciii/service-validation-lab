@@ -80,6 +80,9 @@ const FULL_DATA: Record<TransactionalEmailTemplate, Record<string, string | null
   'provider-application-rejected': {
     fullName: 'Murat Şahin',
     businessName: 'Şahin Isı Sistemleri',
+    reasonLabel: 'İşletme kaydı doğrulanamadı',
+    nextStep: 'İşletme kaydı türünü ve numarasını kontrol edip yeniden girin.',
+    correctUrl: `${WEB}/providers/p1/edit`,
     supportUrl: `${WEB}/destek`,
     requestsUrl: `${WEB}/providers/p1/requests`,
     accountUrl: `${WEB}/providers/me`,
@@ -165,6 +168,15 @@ const FULL_DATA: Record<TransactionalEmailTemplate, Record<string, string | null
     preferredDate: '2026-09-01T09:00:00.000Z',
     urgency: 'THIS_WEEK',
     requestNumber: '#T-90412',
+    offerUrl: `${WEB}/providers/p1/offers/o1`,
+    accountUrl: `${WEB}/providers/me`,
+  },
+  'job-completed-provider': {
+    fullName: 'Murat Şahin',
+    requestNumber: '#T-90412',
+    categoryName: 'Kombi Servisi',
+    offerAmountMinor: '240000',
+    completedAt: '2026-09-05T11:12:00.000Z',
     offerUrl: `${WEB}/providers/p1/offers/o1`,
     accountUrl: `${WEB}/providers/me`,
   },
@@ -382,6 +394,16 @@ const FULL_DATA: Record<TransactionalEmailTemplate, Record<string, string | null
     reasonLabel: 'Talep metninde iletişim bilgisi paylaşımı',
     supportUrl: `${WEB}/destek`,
     newRequestUrl: `${WEB}/categories`,
+    accountUrl: `${WEB}/account/profile`,
+  },
+  'request-rejected': {
+    fullName: 'Deniz Yılmaz',
+    requestNumber: '#T-90412',
+    categoryName: 'Kombi Servisi',
+    reasonLabel: 'Talep seçilen hizmet kategorisine uygun değil',
+    nextStep: 'Doğru hizmeti seçerek yeni bir talep oluşturabilirsiniz.',
+    newRequestUrl: `${WEB}/categories`,
+    supportUrl: `${WEB}/destek`,
     accountUrl: `${WEB}/account/profile`,
   },
   'request-report-new-for-support': {
@@ -773,8 +795,8 @@ describe('transactional e-mail rendering', () => {
     // REL-002 Faz 4 adds the four incident decision / staff follow-up notices.
     // SHOWCASE-ALLOWANCE-004 adds the provider's free-offer void notice.
     // PROVIDER-STATUS-001 adds the rejection, suspension and re-activation notices.
-    // OBS-ALERT-001 adds the operations alert.
-    expect(TRANSACTIONAL_EMAIL_TEMPLATES).toHaveLength(67);
+    // OBS-ALERT-001 adds the operations alert; H-05 the completed job.
+    expect(TRANSACTIONAL_EMAIL_TEMPLATES).toHaveLength(69);
     expect(Object.keys(FULL_DATA).sort()).toEqual([...TRANSACTIONAL_EMAIL_TEMPLATES].sort());
   });
 
@@ -1000,6 +1022,7 @@ describe('transactional e-mail rendering', () => {
       'match-customer': 'Eşleşme tamam — iletişim bilgileri',
       'request-available': 'Bölgenizde yeni talep — Kombi Servisi, Çankaya',
       'offer-accepted': 'Teklifiniz kabul edildi — #T-90412',
+      'job-completed-provider': 'İşiniz tamamlandı olarak işaretlendi — #T-90412',
       'offer-not-selected': 'Teklifiniz bu kez seçilmedi — #T-90412',
       'credit-refunded': 'Krediniz iade edildi — 2 kredi',
       // The three that moved keep the exact subjects their call sites have
@@ -1025,6 +1048,7 @@ describe('transactional e-mail rendering', () => {
       'provider-reliability-review-opened': 'Güvenilirlik incelemesi gerekli — Usta Klima',
       'package-purchase-confirmation': 'Kredi paketiniz hesabınıza yüklendi',
       'request-removed': 'Talebiniz yayından kaldırıldı',
+      'request-rejected': 'Talebiniz onaylanmadı — #T-90412',
       'request-report-new-for-support': 'Yeni talep bildirimi — #T-90412',
       'review-invitation': 'İşiniz tamamlandı — hizmet vereni değerlendirin — Usta Klima',
       'review-received': 'Yeni değerlendirme aldınız — TR-2026-000123',

@@ -87,6 +87,11 @@ export function providerAccountUrl(): string {
   return publicWebUrl('/providers/me');
 }
 
+/** The application form, for somebody without an account. `apps/web/app/providers/register`. */
+export function providerRegisterUrl(): string {
+  return publicWebUrl('/providers/register');
+}
+
 /** `apps/web/app/providers/[id]/edit`. Only reachable by the application's owner. */
 export function providerProfileUrl(providerId: string): string {
   return publicWebUrl(`/providers/${encodeURIComponent(providerId)}/edit`);

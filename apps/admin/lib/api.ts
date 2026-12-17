@@ -1792,6 +1792,8 @@ export const NOTIFICATION_TEMPLATES = [
   'request-available',
   'offer-accepted',
   'offer-not-selected',
+  'job-completed-provider',
+  'request-rejected',
   'credit-refunded',
   'support-ticket-created',
   'support-ticket-new-for-support',
@@ -1969,6 +1971,8 @@ export function notificationTemplateLabel(template: string): string {
     'request-available': 'Bölgede yeni talep',
     'offer-accepted': 'Teklif kabul edildi',
     'offer-not-selected': 'Teklif seçilmedi',
+    'job-completed-provider': 'İş tamamlandı (hizmet veren)',
+    'request-rejected': 'Talep onaylanmadı (müşteri)',
     'credit-refunded': 'Kredi iadesi',
     // The two that go to the support mailbox are named for the mailbox, so a
     // row addressed to the company is not read as one addressed to a customer.

@@ -669,6 +669,7 @@ export async function completeRequest(
 ): Promise<void> {
   await customer.gotoWeb(`/requests/${requestId}/offers`);
   await customer.page.getByRole('button', { name: 'Hizmet tamamlandı' }).click();
+  await customer.page.getByTestId('customer-complete-confirm').click();
 
   if (expect_ === 'review-form') {
     await expect(customer.page.getByTestId('review-submit')).toBeVisible();

@@ -356,6 +356,40 @@ describe('request completion', () => {
     expect(stored.completedAt).not.toBeNull();
   });
 
+  it('tells the winning provider once, on the offer and by mail (M-06, H-05)', async () => {
+    ctx.notifications.clear();
+    const { customerCookie, serviceRequest, winner } = await matchedFixture();
+    const complete = () =>
+      request(ctx.server).post(`/service-requests/${serviceRequest.id}/complete`).set('Cookie', customerCookie);
+    const readOffer = async () =>
+      (
+        await request(ctx.server)
+          .get(`/providers/${winner.provider.id}/offers/${winner.offerId}`)
+          .set('Cookie', winner.cookie)
+          .expect(200)
+      ).body;
+    expect((await readOffer()).jobCompletedAt).toBeNull();
+
+    // Two clicks at once, then a third: one completion, one message.
+    const pair = await Promise.all([complete(), complete()]);
+    expect(pair.map((response) => response.status).sort()).toEqual([201, 409]);
+    const again = await complete().expect(409);
+    expect(again.body.code).toBe('REQUEST_ALREADY_COMPLETED');
+    expect(pair.find((response) => response.status === 409)!.body.code).toBe('REQUEST_ALREADY_COMPLETED');
+
+    const stored = await ctx.prisma.serviceRequest.findUniqueOrThrow({ where: { id: serviceRequest.id } });
+    const offer = await readOffer();
+    expect(offer).toMatchObject({ matchOutcome: 'COMPLETED', jobCompletedAt: stored.completedAt!.toISOString() });
+    const list = await request(ctx.server)
+      .get(`/providers/${winner.provider.id}/offers`)
+      .set('Cookie', winner.cookie)
+      .expect(200);
+    expect(list.body[0].jobCompletedAt).toBe(stored.completedAt!.toISOString());
+
+    expect(ctx.notifications.ofTemplate('job-completed-provider')).toHaveLength(1);
+    expect(await ctx.prisma.notificationLog.count({ where: { template: 'job-completed-provider' } })).toBe(1);
+  });
+
   it('refuses another customer and every provider', async () => {
     const { serviceRequest, winner } = await matchedFixture();
 
@@ -404,7 +438,8 @@ describe('request completion', () => {
     await request(ctx.server)
       .post(`/service-requests/${serviceRequest.id}/complete`)
       .set('Cookie', customerCookie)
-      .expect(409);
+      .expect(409)
+      .expect((response) => expect(response.body.code).toBe('REQUEST_NOT_COMPLETABLE'));
   });
 
   it('lets the owning customer cancel and then blocks further transitions', async () => {

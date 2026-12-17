@@ -15,6 +15,7 @@ import {
   findAccountByPhone,
   uniqueViolationField,
 } from '../../common/account-identity';
+import { publicRejection } from '../../common/rejection-reasons';
 import { matchesAdminSearch, parseAdminSearch } from '../../common/admin-search';
 import { assertNoContactDetails } from '../../common/contact-guard';
 import { isPhoneVerificationRequired } from '../phone-verification/phone-verification.constants';
@@ -32,6 +33,7 @@ import {
 } from '../contact-sharing/contact-sharing.config';
 import { CategoriesService, RoutingResolution } from '../categories/categories.service';
 import { CustomerActivationService } from '../customer-activation/customer-activation.service';
+import { CriticalMailOutbox, enqueueJobCompleted, enqueueRequestRejected } from '../notifications/critical-mail-outbox.service';
 import { RequestPublishOutbox } from '../notifications/request-publish-outbox.service';
 import { ReviewInvitationOutbox } from '../notifications/review-invitation-outbox.service';
 import { TransactionalMailService } from '../notifications/transactional-mail.service';
@@ -398,6 +400,7 @@ export class ServiceRequestsService {
     @Inject(ReviewInvitationOutbox) private readonly reviewInvitations: ReviewInvitationOutbox,
     @Inject(RequestCancellationOutbox) private readonly cancellationNotices: RequestCancellationOutbox,
     @Inject(ServiceIssueSettingsService) private readonly serviceIssueSettings: ServiceIssueSettingsService,
+    @Inject(CriticalMailOutbox) private readonly criticalMail: CriticalMailOutbox,
   ) {}
 
   /**
@@ -1335,7 +1338,10 @@ export class ServiceRequestsService {
 
     const existing = await this.ensureRequestExists(id);
     const moderationNote = normalizeNullableString(dto.moderationNote);
-    const rejectionReason = normalizeNullableString(dto.rejectionReason);
+    const rejection = publicRejection('request', dto.rejectionCode);
+    // The operator's own wording stays on the admin screens; what the customer
+    // reads is the standard reason behind the code (D3).
+    const rejectionReason = normalizeNullableString(dto.rejectionReason) ?? rejection?.label ?? null;
 
     // Approving is what publishes a request to providers, so it is the one
     // transition the verification gate has to cover. Rejecting or cancelling an
@@ -1354,13 +1360,13 @@ export class ServiceRequestsService {
       });
     }
 
-    if (dto.status === ServiceRequestStatus.REJECTED && !rejectionReason) {
-      throw new BadRequestException('Rejection reason is required when status is REJECTED');
+    if (dto.status === ServiceRequestStatus.REJECTED && !rejection) {
+      throw new BadRequestException('rejectionCode is required when status is REJECTED');
     }
 
     const now = new Date();
 
-    const { request, publishes } = await runSerializable(
+    const { request, publishes, notices } = await runSerializable(
       this.prisma,
       async (tx) => {
         // The status as it is *now*, under the transaction, not as the
@@ -1430,6 +1436,7 @@ export class ServiceRequestsService {
           await this.rejectRequestInTransaction(tx, {
             requestId: id,
             rejectionReason: rejectionReason!,
+            rejectionCode: dto.rejectionCode!,
             moderationNote,
             actorUserId: user?.id ?? null,
             now,
@@ -1443,6 +1450,7 @@ export class ServiceRequestsService {
               status: dto.status,
               moderationNote,
               rejectionReason: null,
+              rejectionCode: null,
               moderatedAt: now,
               // Written in the same statement that sets APPROVED, so the status and
               // the clock the expiry/reminder jobs run on can never disagree.
@@ -1497,10 +1505,18 @@ export class ServiceRequestsService {
           await this.publishOutbox.enqueue(tx, id, now);
         }
 
-        return { request: updated, publishes };
+        // M-02: the customer is owed the outcome by the transaction that decided
+        // it. Reaching here as REJECTED means this call made the move — the
+        // removal refuses a request that already was.
+        const notices =
+          dto.status === ServiceRequestStatus.REJECTED ? await enqueueRequestRejected(tx, id, now) : [];
+
+        return { request: updated, publishes, notices };
       },
       { label: 'serviceRequests.updateStatus' },
     );
+
+    await this.criticalMail.deliverNow(notices);
 
     if (publishes) {
       this.publishOutbox.deliverSoon();
@@ -1544,6 +1560,8 @@ export class ServiceRequestsService {
     input: {
       requestId: string;
       rejectionReason: string;
+      /** A code of the `request` list in packages/shared/rejection-reasons.json. */
+      rejectionCode: string;
       moderationNote: string | null;
       actorUserId: string | null;
       now: Date;
@@ -1559,6 +1577,7 @@ export class ServiceRequestsService {
       data: {
         status: ServiceRequestStatus.REJECTED,
         rejectionReason: input.rejectionReason,
+        rejectionCode: input.rejectionCode,
         moderationNote: input.moderationNote,
         moderatedAt: now,
       },
@@ -1709,20 +1728,22 @@ export class ServiceRequestsService {
    * SUPER_ADMIN may do this — a provider cannot declare its own job finished.
    *
    * The transition is a conditional update, so it is also the concurrency
-   * guard: a second call finds no MATCHED row and gets a 409. It runs in a
-   * transaction only so the review invitation can be written beside it;
-   * nothing is sent until after the commit.
+   * guard: a second call finds no MATCHED row and gets a 409 — coded
+   * REQUEST_ALREADY_COMPLETED when the job is already done, so the screen can
+   * say that instead of failing (M-06). It runs in a transaction so the review
+   * invitation and the provider's notice (H-05) are written beside it; nothing
+   * is sent until after the commit.
    */
   async completeServiceRequest(id: string, user: AuthUser) {
     const request = await this.getRequestForLifecycleAction(id, user);
 
     if (request.status !== ServiceRequestStatus.MATCHED) {
-      throw new ConflictException('Only a matched request can be completed');
+      throw notCompletableException(request.status);
     }
 
     const now = new Date();
 
-    await runSerializable(
+    const notices = await runSerializable(
       this.prisma,
       async (tx) => {
         const updated = await tx.serviceRequest.updateMany({
@@ -1731,7 +1752,8 @@ export class ServiceRequestsService {
         });
 
         if (updated.count !== 1) {
-          throw new ConflictException('Only a matched request can be completed');
+          const current = await tx.serviceRequest.findUnique({ where: { id }, select: { status: true } });
+          throw notCompletableException(current?.status ?? null);
         }
 
         // The current round completes with the request, same completedAt.
@@ -1742,11 +1764,14 @@ export class ServiceRequestsService {
         // a crash between the two can no longer lose it, and a retry of this
         // request collides on (template, dedupeKey) and adds nothing.
         await this.reviewInvitations.enqueue(tx, id, now);
+
+        return enqueueJobCompleted(tx, currentRoundId);
       },
       { label: 'serviceRequests.complete' },
     );
 
     this.reviewInvitations.deliverSoon();
+    await this.criticalMail.deliverNow(notices);
 
     return this.getLifecycleProjection(id);
   }
@@ -2198,6 +2223,8 @@ const customerRequestSelect = {
   qualityScoreVersion: true,
   qualityScoreBreakdown: true,
   directShowcaseProviderId: true,
+  // D3: read only to be turned into the standard reason, never copied out.
+  rejectionCode: true,
   category: {
     // SEO-004: the packaged illustration's key, which no longer follows the slug.
     select: { id: true, name: true, slug: true, illustrationKey: true },
@@ -2389,6 +2416,8 @@ function toCustomerServiceRequest(request: CustomerRequestRow) {
     phoneVerifiedAt: request.phoneVerifiedAt,
     approvedAt: request.approvedAt,
     moderatedAt: request.moderatedAt,
+    rejection:
+      request.status === ServiceRequestStatus.REJECTED ? publicRejection('request', request.rejectionCode) : null,
     expiredAt: request.expiredAt,
     completedAt: request.completedAt,
     cancelledAt: request.cancelledAt,
@@ -2927,3 +2956,12 @@ function normalizeBudgetRange(
   return { budgetMin, budgetMax };
 }
 
+/** M-06: "already done" and "cannot be done" are different answers to the same click. */
+function notCompletableException(status: ServiceRequestStatus | null) {
+  return new ConflictException({
+    statusCode: HttpStatus.CONFLICT,
+    error: 'Conflict',
+    code: status === ServiceRequestStatus.COMPLETED ? 'REQUEST_ALREADY_COMPLETED' : 'REQUEST_NOT_COMPLETABLE',
+    message: 'Only a matched request can be completed',
+  });
+}

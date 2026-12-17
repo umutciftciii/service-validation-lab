@@ -136,6 +136,11 @@ export function OffersTable({ providerId, offers }: OffersTableProps) {
                       <span className={providerStatusBadgeClass(offer.status)}>
                         {providerOfferStatusLabel(offer.status)}
                       </span>
+                      {offer.jobCompletedAt ? (
+                        <div className="pdash-card-sub" data-testid="offer-row-completed">
+                          İş tamamlandı · {formatDateTime(offer.jobCompletedAt)}
+                        </div>
+                      ) : null}
                     </td>
                     <td data-label="Kredi">
                       −{offer.creditCost}

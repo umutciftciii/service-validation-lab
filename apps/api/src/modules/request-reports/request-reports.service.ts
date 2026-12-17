@@ -293,6 +293,7 @@ export class RequestReportsService {
         await this.requests.rejectRequestInTransaction(tx, {
           requestId,
           rejectionReason: rejectionReasonForRemoval(reason),
+          rejectionCode: reason,
           moderationNote: resolutionNote,
           actorUserId: adminUserId,
           now,
