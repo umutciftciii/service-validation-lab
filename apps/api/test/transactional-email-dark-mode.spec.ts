@@ -110,6 +110,7 @@ const FAMILIES: Record<string, TransactionalEmailTemplate[]> = {
     'match-customer',
     'offer-accepted',
     'offer-not-selected',
+    'job-completed-provider',
     'request-expiring',
     'request-expired-customer',
     'request-cancelled-customer',

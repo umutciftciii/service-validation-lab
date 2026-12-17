@@ -685,6 +685,8 @@ export type ProviderOffer = {
    * ACCEPTED and paid, the request is closed to this business.
    */
   matchOutcome?: 'ACTIVE' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | null;
+  /** H-05: when the job this offer won was marked done; null for every other offer. */
+  jobCompletedAt: string | null;
   matchFailure?: { failedAt: string; incidentNumber: string; reason: ServiceIssueReason } | null;
 };
 

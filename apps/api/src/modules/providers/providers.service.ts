@@ -1971,7 +1971,18 @@ export class ProvidersService implements OnModuleInit {
       include: providerOfferInclude,
     });
 
-    return this.withRefundSettlements(offers.map(withRefundEligibility));
+    // H-05: only for the offers this provider won, read from the round each won.
+    const completedRounds = await this.prisma.serviceRequestMatchRound.findMany({
+      where: {
+        matchedOfferId: { in: offers.filter((offer) => offer.status === OfferStatus.ACCEPTED).map((offer) => offer.id) },
+        status: MatchRoundStatus.COMPLETED,
+      },
+      select: { matchedOfferId: true, completedAt: true },
+    });
+    const completedAtByOffer = new Map(completedRounds.map((round) => [round.matchedOfferId, round.completedAt]));
+
+    const projected = await this.withRefundSettlements(offers.map(withRefundEligibility));
+    return projected.map((offer) => ({ ...offer, jobCompletedAt: completedAtByOffer.get(offer.id) ?? null }));
   }
 
   /**
@@ -2054,6 +2065,7 @@ export class ProvidersService implements OnModuleInit {
             where: { matchedOfferId: offer.id },
             select: {
               status: true,
+              completedAt: true,
               failedAt: true,
               failureIncident: { select: { incidentNumber: true, reason: true, reportedAt: true } },
             },
@@ -2066,6 +2078,7 @@ export class ProvidersService implements OnModuleInit {
       ...projected!,
       acceptedWorkScope,
       matchOutcome,
+      jobCompletedAt: wonRound?.status === MatchRoundStatus.COMPLETED ? wonRound.completedAt : null,
       matchFailure:
         wonRound?.status === MatchRoundStatus.FAILED && wonRound.failureIncident
           ? {

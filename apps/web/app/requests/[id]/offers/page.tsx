@@ -30,7 +30,7 @@ import { IconArrowLeft, IconCheck, IconMail, IconPhone } from '../../../landing-
 import { ReviewStars } from '../../../review-stars';
 import { statusPillClass } from '../../../status-pill';
 import { CancelRequestDialog } from './cancel-request-dialog';
-import { completeRequestAction } from './actions';
+import { CompleteRequestDialog } from './complete-request-dialog';
 import { PhoneVerificationCard } from './phone-verification-card';
 import { readTurnstileWebConfig } from '../../../../lib/turnstile';
 import { OffersView } from './offers-view';
@@ -75,11 +75,19 @@ const CANCEL_OUTCOME_MESSAGES: Record<string, { tone: 'success' | 'error'; text:
   },
 };
 
+/** M-06: what a second click, or a click on a match that has since ended, is told. */
+const COMPLETE_OUTCOME_MESSAGES: Record<string, string> = {
+  already: 'Bu hizmet daha önce tamamlandı olarak işaretlenmiş; yeniden işlem yapılmadı.',
+  closed:
+    'Hizmet tamamlandı olarak işaretlenmedi: talebin durumu bu arada değişmiş. Güncel durumu aşağıda görebilirsiniz.',
+};
+
 export default async function RequestOffersPage({ params, searchParams }: RequestOffersPageProps) {
   const { id } = await params;
   const query = (await searchParams) ?? {};
   const verificationState = typeof query.verification === 'string' ? query.verification : null;
   const cancelOutcome = typeof query.cancel === 'string' ? query.cancel : null;
+  const completeOutcome = typeof query.complete === 'string' ? COMPLETE_OUTCOME_MESSAGES[query.complete] : undefined;
   const issueOutcome = typeof query.issue === 'string' ? query.issue : null;
 
   const user = await getCurrentUser();
@@ -152,6 +160,11 @@ export default async function RequestOffersPage({ params, searchParams }: Reques
           data-testid="customer-cancel-outcome"
         >
           {cancelNotice.text}
+        </div>
+      ) : null}
+      {completeOutcome ? (
+        <div className="cdash-notice" role="status" data-testid="complete-outcome">
+          {completeOutcome}
         </div>
       ) : null}
       {issueOutcome && SERVICE_ISSUE_OUTCOME_MESSAGES[issueOutcome] ? (
@@ -244,12 +257,9 @@ export default async function RequestOffersPage({ params, searchParams }: Reques
           ) : null}
 
           {summary?.status === 'MATCHED' ? (
-            <form action={completeRequestAction} style={{ marginTop: 16 }}>
-              <input type="hidden" name="requestId" value={id} />
-              <button className="cdash-btn cdash-btn-primary" type="submit">
-                Hizmet tamamlandı
-              </button>
-            </form>
+            <div style={{ marginTop: 16 }}>
+              <CompleteRequestDialog requestId={id} reviewsEnabled={reviewsEnabled} />
+            </div>
           ) : null}
 
           {/*
