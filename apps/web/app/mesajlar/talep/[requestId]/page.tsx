@@ -7,6 +7,9 @@ import {
 } from '../../../../lib/api';
 import { IconArrowLeft } from '../../../landing-icons';
 import { MessagingFrame } from '../../panel-frame';
+import { privatePageMetadata } from '../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Mesajlaşma');
 
 type RequestThreadPageProps = {
   params: Promise<{ requestId: string }>;

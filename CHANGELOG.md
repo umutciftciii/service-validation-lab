@@ -22,6 +22,20 @@ are in [docs/release.md](docs/release.md).
 
 ### Added
 
+- U-11: the panels' top bar works. Both panels get a search page
+  (`/requests/ara`, `/providers/[id]/ara`) over what the account can already
+  open, and the bell opens a list of what is waiting, with no badge when nothing
+  is. Package purchases filter by status, day and text and download the same
+  rows as CSV. The catalogue narrows to on-site or remote services. Controls
+  that led nowhere are gone: the city select on the catalogue, the invoice
+  button on a purchase and the footer's legal links without a page.
+- U-12, T-05: every web page has one `<main>`, a skip link, its own title and one
+  `<h1>`; text contrast is at least 4.5:1 and links inside a sentence are
+  underlined. Menus close with Escape, the phone drawer is a dialog that holds
+  focus, the category search is a combobox a screen reader follows, and wide
+  tables scroll from the keyboard. `web-accessibility.spec.ts` runs axe over
+  the public, customer and provider screens on a desktop and a phone, and sends
+  a request and an offer with the keyboard alone, on every CI run.
 - A-02: request approval, refusal, completion and cancellation, purchases closed
   by hand, question, condition and routing changes and a provider's services
   now record who made them, in the same transaction, and show it on the

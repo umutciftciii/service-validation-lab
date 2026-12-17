@@ -10,6 +10,7 @@ import { EarlyInput } from './early-input';
 import { PublicChrome } from './public-chrome';
 import { SiteFooter } from './site-footer';
 import { SiteHeader } from './site-header';
+import { SkipLink } from './skip-link';
 
 /**
  * The default every page inherits: the site's title and description, and
@@ -45,6 +46,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="tr" className={archivo.variable}>
       <body>
+        <SkipLink />
         <div className="app-shell">
           {/*
             A panel screen draws its own sidebar and topbar, account menu

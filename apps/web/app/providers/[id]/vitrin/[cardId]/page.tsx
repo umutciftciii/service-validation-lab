@@ -26,6 +26,9 @@ import { showcaseStage } from '../showcase-stage';
 import { lastRejection, rejectedRevision, shownVersion } from '../showcase-ui';
 import { StageAction } from '../stage-action';
 import { NO_FREE_OFFERS_TEXT } from '../../../../../lib/showcase-free-offers';
+import { privatePageMetadata } from '../../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Vitrin kartı');
 
 type ShowcaseCardPageProps = {
   params: Promise<{ id: string; cardId: string }>;

@@ -30,6 +30,9 @@ import {
   providerStatusBadgeClass,
 } from '../../../provider-ui';
 import { withdrawOfferAction } from './actions';
+import { privatePageMetadata } from '../../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Teklif detayı');
 
 type ProviderOfferDetailPageProps = {
   params: Promise<{ id: string; offerId: string }>;

@@ -51,28 +51,26 @@ export function AuthFrame({
   children,
 }: AuthFrameProps) {
   return (
-    <main className="auth-screen auth-screen-split">
+    <main id="icerik" className="auth-screen auth-screen-split">
       <section className="auth-form-side">
         <div className="auth-screen-card">
           {showTabs ? (
-            <div className="auth-tabs" role="tablist" aria-label="Hesap">
+            <nav className="auth-tabs" aria-label="Hesap">
               <Link
                 className={`auth-tab${tab === 'login' ? ' is-active' : ''}`}
                 href={loginHref}
-                role="tab"
-                aria-selected={tab === 'login'}
+                aria-current={tab === 'login' ? 'page' : undefined}
               >
                 Giriş yap
               </Link>
               <Link
                 className={`auth-tab${tab === 'register' ? ' is-active' : ''}`}
                 href={registerHref}
-                role="tab"
-                aria-selected={tab === 'register'}
+                aria-current={tab === 'register' ? 'page' : undefined}
               >
                 Hesap oluştur
               </Link>
-            </div>
+            </nav>
           ) : null}
 
           {children}

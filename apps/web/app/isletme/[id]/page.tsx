@@ -111,7 +111,7 @@ export default async function PublicProviderPage({ params, searchParams }: Publi
   const structuredOrigin = structuredDataOrigin('/isletme/:id', { cursor }, provider.seoIndexable === true);
 
   return (
-    <main className="lp-section">
+    <main id="icerik" className="lp-section">
       <JsonLd data={structuredOrigin ? providerLocalBusinessSchema(structuredOrigin, provider) : null} />
       <div className="lp-container">
         <nav className="pdash-crumbs" aria-label="Breadcrumb">

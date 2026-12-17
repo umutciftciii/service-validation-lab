@@ -49,6 +49,9 @@ type LandingHeroProps = {
   autoPublishEnabled?: boolean;
 };
 
+/** The suggestion list the search box points at (one hero per page). */
+const HERO_LIST_ID = 'lp-hero-search-list';
+
 export function LandingHero({
   isCustomer = false,
   isAuthenticated = false,
@@ -169,6 +172,7 @@ export function LandingHero({
   }
 
   const showDropdown = open && query.trim().length > 0;
+  const listShown = showDropdown && !loading && results.length > 0;
 
   return (
     <section className="lp-hero" id="lp-hero">
@@ -215,8 +219,11 @@ export function LandingHero({
                   }}
                   onFocus={() => setOpen(true)}
                   onKeyDown={onKeyDown}
+                  role="combobox"
                   aria-autocomplete="list"
-                  aria-expanded={showDropdown}
+                  aria-expanded={listShown}
+                  aria-controls={listShown ? HERO_LIST_ID : undefined}
+                  aria-activedescendant={listShown && activeIndex >= 0 ? `${HERO_LIST_ID}-${activeIndex}` : undefined}
                 />
               </div>
               <button
@@ -250,15 +257,19 @@ export function LandingHero({
             </div>
 
             {showDropdown ? (
-              <div className="lp-hero-search-dropdown" role="listbox">
+              <div className="lp-hero-search-dropdown">
                 {loading ? (
-                  <div className="lp-hero-search-status">Aranıyor…</div>
+                  <div className="lp-hero-search-status" role="status">
+                    Aranıyor…
+                  </div>
                 ) : results.length > 0 ? (
                   <>
-                    <ul className="lp-hero-search-list">
+                    <ul className="lp-hero-search-list" role="listbox" id={HERO_LIST_ID} aria-label="Kategoriler">
                       {results.map((hit, index) => (
-                        <li key={hit.id}>
+                        <li key={hit.id} role="presentation">
                           <button
+                            id={`${HERO_LIST_ID}-${index}`}
+                            tabIndex={-1}
                             type="button"
                             className={`lp-hero-search-item${index === activeIndex ? ' is-active' : ''}`}
                             role="option"
@@ -283,7 +294,7 @@ export function LandingHero({
                     </button>
                   </>
                 ) : (
-                  <div className="lp-hero-search-status">
+                  <div className="lp-hero-search-status" role="status">
                     <strong>“{query}”</strong> için eşleşme yok.
                     <button
                       type="button"

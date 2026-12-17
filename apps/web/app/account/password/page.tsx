@@ -4,6 +4,9 @@ import { getAccountProfile, getCurrentUser } from '../../../lib/api';
 import { PASSWORD_MIN_LENGTH } from '../../../lib/password-policy';
 import { PasswordFields } from '../../password-criteria';
 import { PanelShell } from '../../panel-shell';
+import { privatePageMetadata } from '../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Şifre değiştir');
 
 /**
  * What each refusal means, in the reader's own language.
