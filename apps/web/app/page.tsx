@@ -57,6 +57,9 @@ export async function generateMetadata({ searchParams }: HomePageProps): Promise
   });
 }
 
+/** How many categories the home page's grid shows; the strip counts all of them. */
+const HOME_CATEGORY_LIMIT = 10;
+
 export default async function HomePage({ searchParams }: HomePageProps) {
   // The origin the two site-level schemas are written against, or null on a
   // stack that may not be indexed — which renders no structured data at all.
@@ -69,7 +72,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
    */
   let categories: Category[] = [];
   try {
-    categories = await apiFetch<Category[]>('/categories?limit=10');
+    categories = await apiFetch<Category[]>('/categories');
   } catch {
     categories = [];
   }
@@ -102,8 +105,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         refundWindowHours={refundWindowHours}
         autoPublishEnabled={autoPublishEnabled}
       />
-      <MetricStrip categoryCount={categories.length} />
-      <PopularCategories categories={categories} />
+      <MetricStrip categoryCount={categories.length} refundWindowHours={refundWindowHours} />
+      <PopularCategories categories={categories.slice(0, HOME_CATEGORY_LIMIT)} />
       {/*
         After the categories rather than above them, and deliberately.
         Categories are what a visitor with a job in mind is looking for; the
@@ -128,34 +131,38 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 }
 
 /**
- * The metric strip states only what the platform's own rules guarantee, plus
- * the live category count. Nothing here is a volume claim: there is no marketplace
+ * The metric strip states only figures the platform can stand behind: the live
+ * category count (absent when the list could not be read), what a customer pays,
+ * and the refund window in force (U-10). Nothing here is a volume claim: there is no marketplace
  * figure this page could read that would still be true tomorrow.
  */
-function MetricStrip({ categoryCount }: { categoryCount: number }) {
+function MetricStrip({
+  categoryCount,
+  refundWindowHours,
+}: {
+  categoryCount: number;
+  refundWindowHours: number;
+}) {
   return (
     <section className="lp-section" style={{ paddingTop: 0, paddingBottom: 0 }}>
       <div className="lp-container">
         <div className="metric-strip">
-          <div className="metric-cell">
-            <span className="metric-label">Aktif kategori</span>
-            <span className="metric-value">{categoryCount}</span>
-            <span className="metric-hint">kategoriye özel form</span>
-          </div>
-          <div className="metric-cell">
-            <span className="metric-label">Talep geçerliliği</span>
-            <span className="metric-value">14</span>
-            <span className="metric-hint">gün</span>
-          </div>
+          {categoryCount > 0 ? (
+            <div className="metric-cell">
+              <span className="metric-label">Aktif kategori</span>
+              <span className="metric-value">{categoryCount}</span>
+              <span className="metric-hint">kategoriye özel form</span>
+            </div>
+          ) : null}
           <div className="metric-cell">
             <span className="metric-label">Teklif almak</span>
             <span className="metric-value">0 ₺</span>
             <span className="metric-hint">müşteri için ücretsiz</span>
           </div>
           <div className="metric-cell">
-            <span className="metric-label">Kalite skoru</span>
-            <span className="metric-value">%100</span>
-            <span className="metric-hint">her talep puanlanır</span>
+            <span className="metric-label">Görülmeyen teklif</span>
+            <span className="metric-value">{refundWindowHours} saat</span>
+            <span className="metric-hint">sonunda kredi iadesi</span>
           </div>
         </div>
       </div>
@@ -170,7 +177,7 @@ function PopularCategories({ categories }: { categories: Category[] }) {
         <div className="lp-section-head">
           <div>
             <span className="lp-eyebrow">Kategoriler</span>
-            <h2 className="lp-h2">En çok talep edilen hizmetler</h2>
+            <h2 className="lp-h2">Hizmet kategorileri</h2>
           </div>
           <p className="lp-section-sub">
             Bir kategori seç, kategoriye özel sorulara yanıt ver ve gelen teklifleri karşılaştır.
@@ -255,8 +262,8 @@ const buildProviderFeatures = (
   refundWindowHours: number,
 ): Array<{ title: string; desc: string }> => [
   {
-    title: 'İncelenmiş talepler',
-    desc: 'Kategori formuyla detaylandırılan talepler, yayına alınmadan önce incelenir.',
+    title: 'Ayrıntılı talepler',
+    desc: 'Her talep kategoriye özel sorularla gelir; teklif vermeden önce işin kapsamını görürsün.',
   },
   {
     title: 'Talep kalite skoru',

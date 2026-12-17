@@ -968,8 +968,8 @@ function requestReceived(subject: string, fullName: string, data: Data): EmailDo
   return {
     subject,
     preheader: awaitsVerification
-      ? 'Telefonunuzu doğrulayın, talebiniz uzmanlara iletilsin.'
-      : 'Talebiniz onaylandığında uzmanlara iletilecek.',
+      ? 'Telefonunuzu doğrulayın, talebiniz yayına alınsın.'
+      : 'Talebiniz onaylandığında yayına alınacak.',
     audience: 'HİZMET ALAN',
     kicker: 'Talep alındı',
     heading: awaitsVerification ? 'Telefonunuzu doğrulayın' : 'Talebiniz inceleniyor',
@@ -978,8 +978,8 @@ function requestReceived(subject: string, fullName: string, data: Data): EmailDo
     blocks: compact([
       paragraph(
         awaitsVerification
-          ? 'Telefon numaranızı doğruladığınızda talebiniz uygun hizmet verenlere anında iletilir.'
-          : 'Ekibimiz talebinizi inceledikten sonra uygun hizmet verenlere iletilir.',
+          ? 'Telefon numaranızı doğruladığınızda talebiniz yayına alınır; uygun hizmet verenler görüp teklif verebilir.'
+          : 'Ekibimizin incelemesinden sonra talebiniz yayına alınır; uygun hizmet verenler görüp teklif verebilir.',
       ),
       spacer(4),
       dataTable([

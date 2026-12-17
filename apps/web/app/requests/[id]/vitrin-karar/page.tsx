@@ -6,6 +6,7 @@ import {
   fetchOrNotFound,
   formatDateTime,
   getCurrentUser,
+  getMarketplacePublishPolicy,
   SHOWCASE_LEAD_STATUS_LABELS,
   SHOWCASE_LEAD_URGENCY_LABELS,
   type ShowcaseCustomerLead,
@@ -39,10 +40,9 @@ const FALLBACK_ERRORS: Record<string, string> = {
  * given the same weight, because pushing towards the first would be the
  * platform deciding on somebody's behalf which businesses get their details.
  *
- * It also says plainly what happens after a release — the request is reviewed
- * before it reaches anybody else — because that review is the thing that makes
- * releasing safe, and a customer worrying about who sees their request deserves
- * to know it is there.
+ * It also says plainly what happens after a release, and only what does: the
+ * request is reviewed first while the marketplace reviews, and goes live at
+ * once while instant publish is on (U-08).
  *
  * ## Why silence is not a third button
  *
@@ -72,6 +72,7 @@ export default async function ShowcaseFallbackPage({ params, searchParams }: Fal
   }
 
   const lead = request.showcaseLead ?? null;
+  const autoPublishEnabled = await getMarketplacePublishPolicy();
 
   return (
     <CustomerShell user={user} active="offers">
@@ -97,8 +98,8 @@ export default async function ShowcaseFallbackPage({ params, searchParams }: Fal
 
       {decided === 'release' ? (
         <div className="notice" role="status" data-testid="showcase-fallback-released">
-          Talebiniz genel pazara açılıyor. Ekibimiz talebi inceledikten sonra bölgenizdeki
-          hizmet verenlere iletilecek ve teklifler gelmeye başlayacak.
+          Kararınız kaydedildi. Talebiniz yayına alındığında bölgenizdeki uygun hizmet verenler onu görebilir ve teklif
+          verebilir. Güncel durumu talep sayfanızda görürsünüz.
         </div>
       ) : null}
       {decided === 'closed' ? (
@@ -151,8 +152,11 @@ export default async function ShowcaseFallbackPage({ params, searchParams }: Fal
           <div className="cdash-card">
             <h2>Talebimi diğer hizmet verenlere aç</h2>
             <p>
-              Talebiniz önce ekibimiz tarafından incelenir, sonra bölgenizdeki uygun hizmet
-              verenlere iletilir ve birden fazla teklif alabilirsiniz.
+              {autoPublishEnabled
+                ? 'Talebiniz hemen yayına alınır.'
+                : 'Talebiniz ekibimizin incelemesinden sonra yayına alınır.'}{' '}
+              Bölgenizde uygun hizmet veren varsa talebinizi görebilir ve teklif verebilir; birden fazla teklif
+              alabilirsiniz.
             </p>
             <form action={decideShowcaseFallbackAction}>
               <input type="hidden" name="requestId" value={id} />

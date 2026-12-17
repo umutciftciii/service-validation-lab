@@ -21,6 +21,7 @@ import { readAccountStatusHistory } from '../../common/account-status-history';
 import { PrismaService } from '../../prisma/prisma.service';
 import { isSuperAdmin, STAFF_ROLES } from '../auth/admin-permissions';
 import { AuthUser } from '../auth/auth.types';
+import { revokeUserSessions } from '../auth/revoke-user-sessions';
 import { staffAuthenticatorSummary } from '../auth/staff-authenticator.service';
 import { AdminInviteService } from './admin-invite.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -432,6 +433,8 @@ export class UsersService {
         data: { isActive: dto.isActive },
       });
       if (changed.count === 1) {
+        // A-01: in both directions; see revokeUserSessions.
+        await revokeUserSessions(tx, target.id);
         await tx.accountStatusChange.create({
           data: {
             userId: target.id,

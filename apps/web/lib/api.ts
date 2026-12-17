@@ -558,7 +558,8 @@ export type ProviderRequestListItem = {
 };
 
 export type ProviderRequestDetail = Omit<ProviderRequestListItem, 'answersCount'> & {
-  addressNote: string | null;
+  /** Whether the customer wrote one. Its text opens only with an accepted offer. */
+  hasAddressNote?: boolean;
   description: string | null;
   qualityScoreBreakdown: Record<string, RequestQualityBreakdownComponent> | null;
   existingOffer: ExistingOfferSummary | null;
@@ -773,6 +774,13 @@ export type MatchedCustomerContact = {
     customerName: string;
     customerPhone: string;
     customerEmail: string | null;
+  };
+  /** Absent on an API from before the address note moved here. */
+  location?: {
+    city: string;
+    district: string;
+    neighborhood: string | null;
+    addressNote: string | null;
   };
 };
 
@@ -1047,6 +1055,8 @@ export type PaymentMode = {
   provider: PaymentProviderKind;
   mode: 'test';
   liveEnabled: false;
+  /** False where no purchase can be opened; the screens then explain instead of offering a button. */
+  checkoutAvailable: boolean;
 };
 
 /**

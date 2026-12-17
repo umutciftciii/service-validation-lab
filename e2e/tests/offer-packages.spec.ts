@@ -104,6 +104,58 @@ test.describe('monthly quota package', () => {
   });
 });
 
+test.describe('a package with an empty wallet', () => {
+  test('may offer on quota with zero credits, and is told when nothing is left', async ({ browser }) => {
+    const location = uniqueLocation();
+    const category = await createCategory(CATEGORY_COST);
+    const customerAccount = await createCustomer();
+    const adminAccount = await createAdmin();
+    const providerAccount = await createProvider({ categoryId: category.id, location, credits: 0 });
+    const pkg = await createOfferPackage({ type: 'MONTHLY_QUOTA', quotaCredits: CATEGORY_COST });
+    const entitlement = await createEntitlement({
+      providerId: providerAccount.id,
+      packageId: pkg.id,
+      packageName: pkg.name,
+      type: 'MONTHLY_QUOTA',
+      quotaCredits: CATEGORY_COST,
+    });
+
+    const customer = await Actor.open(browser, 'customer', primaryRuntime);
+    const admin = await Actor.open(browser, 'admin', primaryRuntime);
+    const provider = await Actor.open(browser, 'provider', primaryRuntime);
+
+    try {
+      await customer.loginToWeb(customerAccount.email, customerAccount.password);
+      await admin.loginToAdmin(adminAccount.email, adminAccount.password);
+      const requestIds = [];
+      for (let i = 0; i < 2; i += 1) {
+        const requestId = await createRequest(customer, category, requestFormValues(location, customerAccount.name));
+        await approveRequest(admin, requestId);
+        requestIds.push(requestId);
+      }
+      await provider.loginToWeb(providerAccount.email, providerAccount.password);
+
+      await openRequestAsProvider(provider, providerAccount.id, requestIds[0]!);
+      await expect(provider.page.getByText('aylık paket kotanızdan')).toBeVisible();
+      await expect(provider.page.getByText('Teklif sonrası bakiye')).toHaveCount(0);
+      await sendOffer(provider, {
+        providerId: providerAccount.id,
+        requestId: requestIds[0]!,
+        message: 'Kredi olmadan, kotayla gönderilen teklif.',
+      });
+      expect(await remainingQuota(entitlement.id)).toBe(0);
+      expect(await creditBalance(providerAccount.id)).toBe(0);
+
+      // Quota used up and no credit: the form says so before anything is typed.
+      await openRequestAsProvider(provider, providerAccount.id, requestIds[1]!);
+      await expect(provider.page.getByRole('button', { name: 'Teklifi Gönder' })).toBeDisabled();
+      await expect(provider.page.getByText(`Teklif göndermek için ${CATEGORY_COST} kredi gerekir`)).toBeVisible();
+    } finally {
+      await Promise.all([customer.close(), admin.close(), provider.close()]);
+    }
+  });
+});
+
 test.describe('category unlimited package', () => {
   test('costs nothing inside its scope and falls back to credits outside it', async ({
     browser,

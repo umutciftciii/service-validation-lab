@@ -4,12 +4,14 @@ import {
   apiFetch,
   fetchOrNotFound,
   getCurrentUser,
+  type PaymentMode,
   type ProviderProfile,
   type ShowcasePackage,
   type ShowcasePackageTerms,
 } from '../../../../../lib/api';
 import { ProviderShell } from '../../../provider-shell';
 import { readCreditBalance } from '../../../provider-data';
+import { SALES_CLOSED_TEXT } from '../../package-purchases/sales-closed';
 import { SHOWCASE_ERROR_MESSAGES } from '../showcase-errors';
 import { PackagePicker } from './package-picker';
 
@@ -34,7 +36,7 @@ export default async function ShowcasePackagesPage({ params, searchParams }: Pro
     redirect(`/login?redirectTo=/providers/${id}/vitrin/paketler`);
   }
 
-  const [provider, creditBalance, packages, terms] = await Promise.all([
+  const [provider, creditBalance, packages, terms, paymentMode] = await Promise.all([
     fetchOrNotFound(() => apiFetch<ProviderProfile>(`/providers/${id}`)),
     readCreditBalance(id),
     apiFetch<{ packages: ShowcasePackage[] }>(`/providers/${id}/showcase/packages`)
@@ -42,9 +44,11 @@ export default async function ShowcasePackagesPage({ params, searchParams }: Pro
       .catch(() => [] as ShowcasePackage[]),
     // No terms means no sale can be made; the picker then shows nothing technical.
     apiFetch<ShowcasePackageTerms>(`/providers/${id}/showcase/packages/terms`).catch(() => null),
+    apiFetch<PaymentMode>('/payments/mode').catch(() => null),
   ]);
 
-  const unavailable = packages.length === 0 || terms === null;
+  const salesClosed = paymentMode?.checkoutAvailable === false;
+  const unavailable = packages.length === 0 || terms === null || salesClosed;
 
   return (
     <ProviderShell
@@ -85,7 +89,7 @@ export default async function ShowcasePackagesPage({ params, searchParams }: Pro
 
       {unavailable ? (
         <div className="vitrin-empty" data-testid="showcase-package-unavailable">
-          <p style={{ margin: 0 }}>Bu paket şu an satın alınamıyor.</p>
+          <p style={{ margin: 0 }}>{salesClosed ? SALES_CLOSED_TEXT : 'Bu paket şu an satın alınamıyor.'}</p>
           <Link className="pdash-btn pdash-btn-ghost" href={`/providers/${id}/vitrin`}>Vitrin kartlarıma dön</Link>
         </div>
       ) : (

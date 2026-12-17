@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   NotificationChannel,
   NotificationStatus,
@@ -14,13 +16,16 @@ import {
 } from '../src/modules/notifications/request-expiry-outbox.service';
 import { RequestExpiryService } from '../src/modules/request-lifecycle/request-expiry.service';
 import { readRequestLifecycleScanLimit } from '../src/modules/request-lifecycle/request-lifecycle.constants';
+import { UnviewedOfferRefundService } from '../src/modules/offers/unviewed-offer-refund.service';
 import { RequestReminderService } from '../src/modules/request-lifecycle/request-reminder.service';
 import {
+  backdateOfferSubmission,
   createApprovedRequest,
   createCategory,
   createDiscoverableProvider,
   createTestApp,
   createUser,
+  currentCreditBalance,
   daysAgo,
   grantCredits,
   loginAs,
@@ -513,6 +518,141 @@ describe('reminder job', () => {
     const log = (await reminderLogs())[0]!;
     expect(log.userId).toBeNull();
     expect(log.requestId).toBe(serviceRequest.id);
+  });
+});
+
+/**
+ * H-02: what happens to the offers of a request that ran out of time. They
+ * close with it, and their credit stays exactly where the unviewed-offer rule
+ * puts it: unread comes back once, read stays spent.
+ */
+describe('offers of an expired request', () => {
+  function storedOffer(id: string) {
+    return ctx.prisma.offer.findUniqueOrThrow({ where: { id } });
+  }
+
+  function act(requestId: string, offerId: string, cookie: string, body: object) {
+    return request(ctx.server)
+      .post(`/service-requests/${requestId}/offers/${offerId}/action`)
+      .set('Cookie', cookie)
+      .send(body);
+  }
+
+  it('closes every undecided offer and leaves a decided one as it is', async () => {
+    const { category, serviceRequest } = await approvedRequest({ days: 14 });
+    const statuses = [OfferStatus.SUBMITTED, OfferStatus.VIEWED, OfferStatus.SHORTLISTED, OfferStatus.REJECTED];
+    const offers = [];
+    for (const status of statuses) {
+      const offer = await addOffer(category.id, serviceRequest.id);
+      await ctx.prisma.offer.update({ where: { id: offer.offerId }, data: { status } });
+      offers.push(offer);
+    }
+
+    expect(await expiry.execute()).toMatchObject({ expired: 1 });
+
+    const after = await Promise.all(offers.map((offer) => storedOffer(offer.offerId)));
+    expect(after.map((offer) => offer.status)).toEqual([
+      OfferStatus.EXPIRED,
+      OfferStatus.EXPIRED,
+      OfferStatus.EXPIRED,
+      OfferStatus.REJECTED,
+    ]);
+
+    const panel = await request(ctx.server)
+      .get(`/providers/${offers[0]!.provider.id}/offers/${offers[0]!.offerId}`)
+      .set('Cookie', offers[0]!.cookie)
+      .expect(200);
+    expect(panel.body.closureNotice).toBe('Talebin süresi dolduğu için teklifiniz kapandı.');
+    const me = await request(ctx.server).get('/providers/me/dashboard').set('Cookie', offers[0]!.cookie).expect(200);
+    expect(me.body.activeOffersCount).toBe(0);
+  });
+
+  it('pays the unread offer back once and keeps the read one spent', async () => {
+    const { category, customer, serviceRequest } = await approvedRequest({ days: 14 });
+    const unread = await addOffer(category.id, serviceRequest.id);
+    const read = await addOffer(category.id, serviceRequest.id);
+    const customerCookie = await loginAs(ctx.prisma, customer!.id);
+    await request(ctx.server)
+      .post(`/service-requests/${serviceRequest.id}/offers/${read.offerId}/view`)
+      .set('Cookie', customerCookie)
+      .expect(201);
+
+    await expiry.execute();
+
+    // The look after the end is history: it stamps nothing.
+    await request(ctx.server)
+      .post(`/service-requests/${serviceRequest.id}/offers/${unread.offerId}/view`)
+      .set('Cookie', customerCookie)
+      .expect(201);
+    expect((await storedOffer(unread.offerId)).viewedAt).toBeNull();
+
+    const refunds = ctx.app.get(UnviewedOfferRefundService);
+    // Not before the window the offer was sold with has passed.
+    expect(await refunds.execute()).toMatchObject({ refunded: 0 });
+
+    await backdateOfferSubmission(ctx.prisma, unread.offerId, 72);
+    await backdateOfferSubmission(ctx.prisma, read.offerId, 72);
+    const runs = await Promise.all([refunds.execute(), refunds.execute()]);
+    expect(runs.reduce((sum, run) => sum + run.refunded, 0)).toBe(1);
+    expect(await refunds.execute()).toMatchObject({ refunded: 0 });
+
+    expect(await currentCreditBalance(ctx.prisma, unread.provider.id)).toBe(10);
+    expect(await currentCreditBalance(ctx.prisma, read.provider.id)).toBe(10 - CATEGORY_COST);
+    expect((await storedOffer(unread.offerId)).status).toBe(OfferStatus.EXPIRED);
+  });
+
+  it('refuses accept and reject with the real reason', async () => {
+    const { category, customer, serviceRequest } = await approvedRequest({ days: 14 });
+    const { offerId } = await addOffer(category.id, serviceRequest.id);
+    const customerCookie = await loginAs(ctx.prisma, customer!.id);
+    await expiry.execute();
+
+    for (const body of [ACCEPT_OFFER, { action: 'REJECT' }]) {
+      const refused = await act(serviceRequest.id, offerId, customerCookie, body).expect(409);
+      expect(refused.body).toMatchObject({
+        code: 'OFFER_EXPIRED',
+        message: 'Bu talebin süresi doldu; teklif artık kabul edilemez veya reddedilemez.',
+      });
+    }
+    expect((await storedOffer(offerId)).status).toBe(OfferStatus.EXPIRED);
+  });
+
+  it('does not say "already accepted" for a request that ran out of time', async () => {
+    const { category, customer, serviceRequest } = await approvedRequest({ days: 2 });
+    const { offerId } = await addOffer(category.id, serviceRequest.id);
+    // The row an older release left behind: request expired, offer still live.
+    await ctx.prisma.serviceRequest.update({
+      where: { id: serviceRequest.id },
+      data: { status: ServiceRequestStatus.EXPIRED, expiredAt: new Date() },
+    });
+
+    const refused = await act(
+      serviceRequest.id,
+      offerId,
+      await loginAs(ctx.prisma, customer!.id),
+      ACCEPT_OFFER,
+    ).expect(409);
+    expect(refused.body.code).toBe('REQUEST_EXPIRED');
+  });
+
+  it('the migration closes the offers earlier releases left behind, credits untouched', async () => {
+    const { category, serviceRequest } = await approvedRequest({ days: 14 });
+    const { offerId } = await addOffer(category.id, serviceRequest.id);
+    const live = await approvedRequest({ days: 2 });
+    const untouched = await addOffer(live.category.id, live.serviceRequest.id);
+    await expiry.execute();
+    await ctx.prisma.offer.update({ where: { id: offerId }, data: { status: OfferStatus.SUBMITTED } });
+    const before = await storedOffer(offerId);
+
+    const sql = readFileSync(
+      resolve(__dirname, '../../../prisma/migrations/20261217120000_expire_offers_of_expired_rounds/migration.sql'),
+      'utf8',
+    );
+    await ctx.prisma.$executeRawUnsafe(sql);
+
+    const after = await storedOffer(offerId);
+    expect(after).toEqual({ ...before, status: OfferStatus.EXPIRED, updatedAt: after.updatedAt });
+    expect((await storedOffer(untouched.offerId)).status).toBe(OfferStatus.SUBMITTED);
   });
 });
 

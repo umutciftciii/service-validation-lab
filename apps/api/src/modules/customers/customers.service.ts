@@ -7,6 +7,7 @@ import {
 import { AdminPermission, CustomerOrigin, OfferStatus, Prisma, UserRole } from '@prisma/client';
 import type { AuthUser } from '../auth/auth.types';
 import { mayEmbed, staffActorSelect } from '../auth/embedded-permissions';
+import { revokeUserSessions } from '../auth/revoke-user-sessions';
 import { INSUFFICIENT_PERMISSION } from '../auth/permissions.guard';
 import { AuditPageQueryDto } from '../../common/admin-audit';
 import { parseAdminDateRange } from '../../common/admin-date-range';
@@ -473,6 +474,8 @@ export class CustomersService {
         data: { isActive: dto.isActive },
       });
       if (changed.count === 1) {
+        // A-01: in both directions; see revokeUserSessions.
+        await revokeUserSessions(tx, customerId);
         await tx.accountStatusChange.create({
           data: {
             userId: customerId,
