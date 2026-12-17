@@ -8,6 +8,7 @@ import {
   MATCH_CHAIN_REQUEST_SELECT,
 } from '../match-rounds/match-round-chain';
 import {
+  disclosureCoversAddressNote,
   readContactSharingConfig,
   requireContactSharingEnabled,
   type EnabledContactSharingConfig,
@@ -40,14 +41,25 @@ const providerContactSelect = {
 } satisfies Prisma.ProviderProfileSelect;
 
 /**
- * Everything the provider may learn about the customer who chose them: the
- * three fields the customer typed into the request, and nothing from the linked
- * User account.
+ * Who the customer is, as typed into the request: three fields, and nothing
+ * from the linked User account.
  */
 const customerContactSelect = {
   customerName: true,
   customerPhone: true,
   customerEmail: true,
+} satisfies Prisma.ServiceRequestSelect;
+
+/**
+ * Where the job is, for the chosen provider only (U-01). The neighbourhood was
+ * already on the request the provider offered on; the address note was not, and
+ * this is the only place it ever leaves the customer's side.
+ */
+const jobLocationSelect = {
+  city: true,
+  district: true,
+  neighborhood: true,
+  addressNote: true,
 } satisfies Prisma.ServiceRequestSelect;
 
 const revealSelect = {
@@ -124,6 +136,14 @@ export class ContactSharingService {
         customerName: request.customerName,
         customerPhone: request.customerPhone,
         customerEmail: request.customerEmail,
+      },
+      location: {
+        city: request.city,
+        district: request.district,
+        neighborhood: request.neighborhood,
+        addressNote: disclosureCoversAddressNote(reveal.disclosureVersion)
+          ? request.addressNote
+          : null,
       },
     };
   }
@@ -202,6 +222,7 @@ export class ContactSharingService {
         ...MATCH_CHAIN_REQUEST_SELECT,
         customerId: true,
         ...customerContactSelect,
+        ...jobLocationSelect,
       },
     });
 

@@ -279,7 +279,7 @@ function neighborhoodHelp(input: {
   return (
     input.helpText ??
     (input.neighborhoodRequired
-      ? 'Yerinde hizmet için mahalle gereklidir; hizmet verenler bölgelerine göre eşleşir.'
+      ? 'Yerinde hizmet için mahalle gereklidir; bölgenizdeki uygun hizmet verenler il, ilçe ve mahallenizi görür.'
       : 'İsteğe bağlı.')
   );
 }
