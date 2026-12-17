@@ -9679,3 +9679,18 @@ a.dashboard-kpi-note {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* A refusal under the field it is about (components/refusal-form.tsx). */
+.field-refusal {
+  color: var(--color-danger);
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.question-status-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}

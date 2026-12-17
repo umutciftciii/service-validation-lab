@@ -11,6 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AdminPermission, PackagePurchaseStatus } from '@prisma/client';
+import { AuditPageQueryDto } from '../../common/admin-audit';
 import { readRequestMeta, type RequestMetaSource } from '../../common/request-meta';
 import { WEB_SURFACE_CHANNEL } from '../../common/web-surface-channel';
 import { AdminAccessGuard } from '../auth/admin-access.guard';
@@ -128,6 +129,17 @@ export class PackagePurchasesController {
   @RequiresPermission(AdminPermission.PACKAGE_PURCHASES_READ)
   getAdminPurchase(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.packagePurchasesService.getAdminPurchase(id, user);
+  }
+
+  @Get('package-purchases/:id/history')
+  @UseGuards(AuthGuard, AdminAccessGuard, PermissionsGuard)
+  @RequiresPermission(AdminPermission.PACKAGE_PURCHASES_READ)
+  getAdminPurchaseHistory(
+    @Param('id') id: string,
+    @Query() query: AuditPageQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.packagePurchasesService.getAdminPurchaseHistory(id, query, user);
   }
 
   @Patch('package-purchases/:id/status')

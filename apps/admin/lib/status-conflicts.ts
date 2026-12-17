@@ -34,8 +34,9 @@
  */
 
 import { CONFIRMATION_PROOF_REFUSAL_MESSAGE } from './confirmation-proof-keys';
+import type { ApiRefusal } from './api-refusal';
 
-export type OfferStatusErrorKey = 'decided' | 'disclosureRequired' | 'insufficientCredit' | 'stale' | 'confirmationRequired';
+export type OfferStatusErrorKey = 'failed' | 'decided' | 'disclosureRequired' | 'insufficientCredit' | 'stale' | 'confirmationRequired';
 
 export const OFFER_STATUS_ERROR_MESSAGES: Record<OfferStatusErrorKey, string> = {
   decided:
@@ -44,6 +45,7 @@ export const OFFER_STATUS_ERROR_MESSAGES: Record<OfferStatusErrorKey, string> = 
     'Teklif kabul edilmedi. İletişim paylaşımı açık ve müşterinin güncel bilgilendirme metnine onayı kayıtlı değil; kabul iletişim bilgilerini açacağı için bu onay olmadan yapılamaz. Müşteri teklifi kendi panelinden, bilgilendirmeyi onaylayarak kabul edebilir. Talep ve teklifler değişmedi.',
   insufficientCredit:
     'Teklif kabul edilmedi. Bu teklifin kredisi daha önce firmaya iade edilmişti; kabul krediyi yeniden düşer ve firmanın bakiyesi yetmiyor. Firma bakiye yükledikten sonra tekrar deneyin. Talep, teklifler ve krediler değişmedi.',
+  failed: 'Teklif durumu değiştirilmedi: işlem tamamlanamadı. Teklif, talep ve krediler değişmedi; biraz sonra yeniden deneyin.',
   // ADMIN-DESTRUCTIVE-CONFIRMATION-001: the dialog's proof was missing or
   // spent; nothing was sent to the API.
   confirmationRequired: CONFIRMATION_PROOF_REFUSAL_MESSAGE,
@@ -62,6 +64,52 @@ export function offerStatusErrorKey(code: string | null): OfferStatusErrorKey {
 export function offerStatusErrorMessage(key: string | undefined): string | null {
   return key && Object.prototype.hasOwnProperty.call(OFFER_STATUS_ERROR_MESSAGES, key)
     ? OFFER_STATUS_ERROR_MESSAGES[key as OfferStatusErrorKey]
+    : null;
+}
+
+/**
+ * The operations refund's refusals (`POST /offers/:id/refund-credit`, A-04).
+ * Nothing was written in any of them.
+ */
+export type OfferRefundErrorKey =
+  | 'reasonRequired'
+  | 'confirmationRequired'
+  | 'creditBalanceLimit'
+  | 'failedMatch'
+  | 'alreadyRefunded'
+  | 'nothingToRefund'
+  | 'failed';
+
+export const OFFER_REFUND_ERROR_MESSAGES: Record<OfferRefundErrorKey, string> = {
+  reasonRequired: 'İade yapılmadı: bir operasyon gerekçesi seçin.',
+  confirmationRequired: CONFIRMATION_PROOF_REFUSAL_MESSAGE,
+  // API-HARDENING-001: giving the credit back would pass the ledger bound.
+  creditBalanceLimit:
+    'İade yapılmadı: kredi hizmet verenin bakiyesini üst sınırın üzerine çıkaracaktı. Kredi ve kayıtlar değişmedi; bakiye düştükten sonra yeniden deneyin.',
+  // REL-002 Faz 3: the accepted offer of a failed match.
+  failedMatch:
+    'İade yapılmadı: bu eşleşme hizmet aksaklığı bildirimiyle kapandı, teklif bazlı iade yapılamaz. Gerekiyorsa hizmet verene kredi yükleyerek telafi edin.',
+  alreadyRefunded:
+    'İade yapılmadı: bu teklifin kredisi zaten iade edilmiş. Ayrıntısı aşağıdaki kredi kaydında görünüyor.',
+  nothingToRefund: 'İade yapılmadı: bu teklif için kredi harcanmamış, geri verilecek bir tutar yok.',
+  failed: 'İade yapılamadı. Kredi ve kayıtlar değişmedi; biraz sonra yeniden deneyin.',
+};
+
+/** Null when the failure is not an API refusal; that one still surfaces as an error. */
+export function offerRefundErrorKey(refusal: ApiRefusal | null): OfferRefundErrorKey | null {
+  if (!refusal) return null;
+  if (refusal.code === 'CREDIT_BALANCE_LIMIT_EXCEEDED') return 'creditBalanceLimit';
+  if (refusal.code === 'FAILED_MATCH_NOT_REFUNDABLE') return 'failedMatch';
+  // The endpoint's bare 409s both say the credit has already gone back.
+  if (refusal.status === 409) return 'alreadyRefunded';
+  // Its bodies are the screen's own, so a 400 left over is the missing spend.
+  if (refusal.status === 400) return 'nothingToRefund';
+  return 'failed';
+}
+
+export function offerRefundErrorMessage(key: string | undefined): string | null {
+  return key && Object.prototype.hasOwnProperty.call(OFFER_REFUND_ERROR_MESSAGES, key)
+    ? OFFER_REFUND_ERROR_MESSAGES[key as OfferRefundErrorKey]
     : null;
 }
 

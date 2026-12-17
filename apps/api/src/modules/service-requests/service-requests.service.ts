@@ -15,12 +15,14 @@ import {
   findAccountByPhone,
   uniqueViolationField,
 } from '../../common/account-identity';
+import type { AuditPageQueryDto } from '../../common/admin-audit';
+import { readRecordAudit, recordAudit, statusChange } from '../../common/record-audit';
 import { publicRejection } from '../../common/rejection-reasons';
 import { matchesAdminSearch, parseAdminSearch } from '../../common/admin-search';
 import { assertNoContactDetails } from '../../common/contact-guard';
 import { isPhoneVerificationRequired } from '../phone-verification/phone-verification.constants';
 import { equivalentPhoneSpellings, normalizePhoneNumber } from '../phone-verification/phone.util';
-import { AdminPermission, CancelWinnerRefundDecision, CustomerOrigin, MatchRoundStatus, NumberedEntityType, OfferEntitlementSource, OfferStatus, Prisma, QuestionConditionMatchMode, RequestDeliveryMode, ServiceRequestQuestion, ServiceRequestQuestionSystemField, ServiceRequestQuestionType, ServiceRequestReportResolution, ServiceRequestCancelActor, ServiceRequestStatus, ShowcaseLeadCloseReason, UserRole } from '@prisma/client';
+import { AdminPermission, CancelWinnerRefundDecision, CustomerOrigin, MatchRoundStatus, NumberedEntityType, OfferEntitlementSource, OfferStatus, Prisma, QuestionConditionMatchMode, RecordAuditAction, RecordAuditEntity, RequestDeliveryMode, ServiceRequestQuestion, ServiceRequestQuestionSystemField, ServiceRequestQuestionType, ServiceRequestReportResolution, ServiceRequestCancelActor, ServiceRequestStatus, ShowcaseLeadCloseReason, UserRole } from '@prisma/client';
 import { resolveRequestDeliveryMode } from '../../common/delivery-mode';
 import { assertNeighborhoodForOnSite } from '../../common/request-neighborhood-rule';
 import { runSerializable } from '../../common/serializable-transaction';
@@ -1319,6 +1321,12 @@ export class ServiceRequestsService {
     return withQualityLabel(request);
   }
 
+  /** Who moved this request, when, and why (A-02), newest first. */
+  async getServiceRequestHistory(id: string, query: AuditPageQueryDto | undefined, viewer: AuthUser) {
+    await this.ensureRequestExists(id);
+    return readRecordAudit(this.prisma, RecordAuditEntity.SERVICE_REQUEST, id, query, viewer);
+  }
+
   async updateServiceRequestStatus(
     id: string,
     dto: UpdateServiceRequestStatusDto,
@@ -1465,6 +1473,16 @@ export class ServiceRequestsService {
             },
             include,
           });
+          if (user) {
+            await recordAudit(tx, {
+              entityType: RecordAuditEntity.SERVICE_REQUEST,
+              entityId: id,
+              action: RecordAuditAction.STATUS_CHANGED,
+              changes: statusChange(current.status, dto.status),
+              note: moderationNote,
+              actorId: user.id,
+            });
+          }
           // The round's offer period follows moderation: a (re-)approval or a
           // reopen after removal (re)starts it from this approvedAt, a move
           // back to IN_REVIEW suspends it. The guard above proved the request
@@ -1568,6 +1586,7 @@ export class ServiceRequestsService {
     },
   ): Promise<{ cancelledOfferIds: string[]; refundedOfferIds: string[] }> {
     const { requestId, now } = input;
+    const before = await tx.serviceRequest.findUnique({ where: { id: requestId }, select: { status: true } });
     const moved = await tx.serviceRequest.updateMany({
       where: {
         id: requestId,
@@ -1589,6 +1608,18 @@ export class ServiceRequestsService {
         code: 'REQUEST_NOT_REMOVABLE',
         message:
           'Bu talep mevcut durumundan kaldırılamaz: eşleşmiş talep reddedilmez, kapanmış talep zaten yayında değil.',
+      });
+    }
+
+    if (before && input.actorUserId) {
+      await recordAudit(tx, {
+        entityType: RecordAuditEntity.SERVICE_REQUEST,
+        entityId: requestId,
+        action: RecordAuditAction.STATUS_CHANGED,
+        changes: statusChange(before.status, ServiceRequestStatus.REJECTED),
+        reason: input.rejectionReason,
+        note: input.moderationNote,
+        actorId: input.actorUserId,
       });
     }
 
@@ -1755,6 +1786,14 @@ export class ServiceRequestsService {
           const current = await tx.serviceRequest.findUnique({ where: { id }, select: { status: true } });
           throw notCompletableException(current?.status ?? null);
         }
+
+        await recordAudit(tx, {
+          entityType: RecordAuditEntity.SERVICE_REQUEST,
+          entityId: id,
+          action: RecordAuditAction.STATUS_CHANGED,
+          changes: statusChange(ServiceRequestStatus.MATCHED, ServiceRequestStatus.COMPLETED),
+          actorId: user.id,
+        });
 
         // The current round completes with the request, same completedAt.
         const { currentRoundId } = await getCurrentRoundOrThrow(tx, id);
@@ -1975,6 +2014,13 @@ export class ServiceRequestsService {
               : CancelWinnerRefundDecision.NOTHING_TO_REFUND;
         }
 
+        await recordAudit(tx, {
+          entityType: RecordAuditEntity.SERVICE_REQUEST,
+          entityId: id,
+          action: RecordAuditAction.STATUS_CHANGED,
+          changes: statusChange(current.status, ServiceRequestStatus.CANCELLED),
+          actorId: user.id,
+        });
         await tx.serviceRequestCancellation.create({
           data: {
             requestId: id,

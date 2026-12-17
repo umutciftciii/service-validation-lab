@@ -8,7 +8,7 @@ import { Prisma } from '@prisma/client';
  *
  * The rows live in their own domain tables (AdminRoleAuditLog,
  * AccountStatusChange, ProviderStatusChange, CompanySettingsChange,
- * CatalogAuditLog), each holding exactly the facts its domain has. This file is
+ * CatalogAuditLog, RecordAuditLog), each holding exactly the facts its domain has. This file is
  * where they meet: one entry shape, one diff primitive and one page shape, so
  * every "Neler oldu" on the admin panel reads the same contract and draws it
  * with the same component.
@@ -31,7 +31,10 @@ export type AdminAuditDomain =
   | 'SEO_NOT_FOUND_PATH'
   | 'OPS_ALERT_RECIPIENT'
   // G11-A (K1): an operator's re-send of one notification.
-  | 'NOTIFICATION';
+  | 'NOTIFICATION'
+  // A-02: RecordAuditLog.
+  | 'SERVICE_REQUEST'
+  | 'PACKAGE_PURCHASE';
 
 /** A reference to another record, with the name it had when the row was written. */
 export type AuditRef = { id: string; name: string | null };
@@ -62,6 +65,10 @@ export type AdminAuditEntry = {
    * the note said before, so it is never shown as "from → to".
    */
   note?: string | null;
+  /** A-02: the question a category change was about, with the label it had then. */
+  question?: AuditRef | null;
+  /** A-02: whose account the actor is, where it may be other than staff. */
+  actorKind?: 'STAFF' | 'CUSTOMER' | 'PROVIDER';
   /**
    * The account a role row is about (an assignment granted or revoked), when
    * the row names one. Role domain only.

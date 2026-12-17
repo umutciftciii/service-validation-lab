@@ -19,8 +19,12 @@ import {
   ShowcasePlacementStatus,
   UserRole,
   SourceChannel,
+  RecordAuditAction,
+  RecordAuditEntity,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import type { AuditPageQueryDto } from '../../common/admin-audit';
+import { readRecordAudit, recordAudit, statusChange } from '../../common/record-audit';
 import { CREDIT_LEDGER_INTEGER_MAX } from '../../common/credit-limits';
 import type { RequestMeta } from '../../common/request-meta';
 import { runSerializable } from '../../common/serializable-transaction';
@@ -732,6 +736,15 @@ export class PackagePurchasesService implements OnModuleInit {
     });
   }
 
+  /** Who closed this purchase by hand, and when (A-02). */
+  async getAdminPurchaseHistory(id: string, query: AuditPageQueryDto | undefined, viewer: AuthUser) {
+    const purchase = await this.prisma.packagePurchase.findUnique({ where: { id }, select: { id: true } });
+    if (!purchase) {
+      throw new NotFoundException('Package purchase not found');
+    }
+    return readRecordAudit(this.prisma, RecordAuditEntity.PACKAGE_PURCHASE, id, query, viewer);
+  }
+
   async updateAdminPurchaseStatus(
     id: string,
     dto: UpdatePackagePurchaseStatusDto,
@@ -788,6 +801,17 @@ export class PackagePurchasesService implements OnModuleInit {
         });
         if (count !== 1) {
           throw purchaseNotPendingException();
+        }
+
+        if (viewer) {
+          await recordAudit(tx, {
+            entityType: RecordAuditEntity.PACKAGE_PURCHASE,
+            entityId: id,
+            action: RecordAuditAction.STATUS_CHANGED,
+            changes: statusChange(PackagePurchaseStatus.PENDING, status),
+            note: normalizeNullableString(dto.adminNote),
+            actorId: viewer.id,
+          });
         }
 
         // Booked with the write. Only a vitrin purchase an operator cancelled

@@ -1,7 +1,14 @@
-import { SupportTicketStatus, UserRole } from '@prisma/client';
+import { AdminPermission, SupportTicketStatus, UserRole } from '@prisma/client';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createTestApp, createUser, loginAs, resetDatabase, type TestContext } from './harness';
+import {
+  createAdminWithPermissions,
+  createTestApp,
+  createUser,
+  loginAs,
+  resetDatabase,
+  type TestContext,
+} from './harness';
 
 /**
  * The admin dashboard's summary.
@@ -169,7 +176,45 @@ describe('who may read the summary', () => {
       noEligibleProviderRequests: 0,
       unansweredOver24hRequests: 0,
       unansweredScanTruncated: false,
+      // A-06: the other queues a person decides.
+      waitingPackageRefunds: 0,
+      openCreditHolds: 0,
+      openEligibilityHolds: 0,
+      openReviewReports: 0,
+      newContactMessages: 0,
+      openServiceIncidents: 0,
     });
+  });
+
+  it('counts only undecided work, and only for a role that may open its list (A-06)', async () => {
+    const root = await signIn(UserRole.SUPER_ADMIN);
+    await ctx.prisma.contactMessage.createMany({
+      data: (['NEW', 'NEW', 'HANDLED'] as const).map((status) => ({
+        name: 'Ayşe',
+        email: 'ayse@example.com',
+        topic: 'OTHER',
+        body: 'Yardım istiyorum.',
+        status,
+        ...(status === 'HANDLED' ? { handledAt: new Date(), handledById: root.userId } : {}),
+      })),
+    });
+    expect((await fetchSummary(root).expect(200)).body.newContactMessages).toBe(2);
+
+    const { admin } = await createAdminWithPermissions(ctx.prisma, [AdminPermission.DASHBOARD_READ]);
+    const limited = await request(ctx.server)
+      .get('/dashboard/admin-summary')
+      .set('Cookie', await loginAs(ctx.prisma, admin.id))
+      .expect(200);
+    for (const key of [
+      'waitingPackageRefunds',
+      'openCreditHolds',
+      'openEligibilityHolds',
+      'openReviewReports',
+      'newContactMessages',
+      'openServiceIncidents',
+    ]) {
+      expect(limited.body).not.toHaveProperty(key);
+    }
   });
 
   it('refuses a customer and a provider', async () => {

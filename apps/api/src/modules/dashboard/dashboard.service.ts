@@ -1,10 +1,19 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AdminPermission, ProviderStatus, ServiceRequestStatus, SupportTicketStatus } from '@prisma/client';
+import {
+  AdminPermission,
+  ContactMessageStatus,
+  PackagePurchaseCreditHoldStatus,
+  PackageRefundRequestStatus,
+  ProviderStatus,
+  ServiceRequestStatus,
+  SupportTicketStatus,
+} from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthUser } from '../auth/auth.types';
 import { mayEmbed } from '../auth/embedded-permissions';
 import { refundCandidateWhere } from '../offers/refund-policy';
 import { reportedRequestWhere } from '../request-reports/request-report-queue';
+import { OPEN_INCIDENT_STATUSES } from '../service-incidents/admin-service-incidents.service';
 import { showcaseReviewQueueWhere } from '../showcase/showcase-review-queue';
 import { UnansweredRequestsService } from '../unanswered-requests/unanswered-requests.service';
 
@@ -31,6 +40,8 @@ export class DashboardService {
    */
   async adminSummary(viewer: AuthUser | null = null) {
     const now = new Date();
+    const count = (permission: AdminPermission, read: () => Promise<number>) =>
+      mayEmbed(viewer, permission) ? read() : Promise.resolve(null);
     const mayReadShowcaseQueue = mayEmbed(viewer, AdminPermission.SHOWCASE_REVIEW_READ);
     const mayReadReportQueue = mayEmbed(viewer, AdminPermission.REQUEST_REPORTS_READ);
     const mayReadRequests = mayEmbed(viewer, AdminPermission.REQUESTS_READ);
@@ -49,6 +60,12 @@ export class DashboardService {
       pendingShowcaseReviews,
       matchReviewRequests,
       unanswered,
+      waitingPackageRefunds,
+      openCreditHolds,
+      openEligibilityHolds,
+      openReviewReports,
+      newContactMessages,
+      openServiceIncidents,
     ] = await Promise.all([
       this.prisma.serviceRequest.count(),
       this.prisma.serviceRequest.count({ where: { status: ServiceRequestStatus.SUBMITTED } }),
@@ -94,6 +111,30 @@ export class DashboardService {
       // G-10 PR-B: the unanswered queue's own scan — live requests nobody can
       // answer, and live requests still without an offer after 24 hours.
       mayReadRequests ? this.unanswered.dashboardCounts() : Promise.resolve(null),
+      // A-06: the other queues a person has to decide, each by the predicate
+      // of the view its link opens.
+      count(AdminPermission.PACKAGE_REFUND_READ, () =>
+        this.prisma.packageRefundRequest.count({
+          where: { status: { in: [PackageRefundRequestStatus.SUBMITTED, PackageRefundRequestStatus.UNDER_REVIEW] } },
+        }),
+      ),
+      count(AdminPermission.PACKAGE_PURCHASES_READ, () =>
+        this.prisma.packagePurchase.count({
+          where: { creditHold: { is: { status: PackagePurchaseCreditHoldStatus.OPEN } } },
+        }),
+      ),
+      count(AdminPermission.PROMOTION_ELIGIBILITY_REVIEW, () =>
+        this.prisma.promotionEligibilityHold.count({ where: { review: { is: null } } }),
+      ),
+      count(AdminPermission.PROVIDER_REVIEWS_READ, () =>
+        this.prisma.providerReviewReport.count({ where: { resolvedAt: null } }),
+      ),
+      count(AdminPermission.SUPPORT_READ, () =>
+        this.prisma.contactMessage.count({ where: { status: ContactMessageStatus.NEW } }),
+      ),
+      count(AdminPermission.SERVICE_INCIDENTS_READ, () =>
+        this.prisma.providerServiceIncident.count({ where: { status: { in: OPEN_INCIDENT_STATUSES } } }),
+      ),
     ]);
 
     return {
@@ -110,6 +151,12 @@ export class DashboardService {
       ...(reportedRequests === null ? {} : { reportedRequests }),
       ...(pendingShowcaseReviews === null ? {} : { pendingShowcaseReviews }),
       ...(matchReviewRequests === null ? {} : { matchReviewRequests }),
+      ...(waitingPackageRefunds === null ? {} : { waitingPackageRefunds }),
+      ...(openCreditHolds === null ? {} : { openCreditHolds }),
+      ...(openEligibilityHolds === null ? {} : { openEligibilityHolds }),
+      ...(openReviewReports === null ? {} : { openReviewReports }),
+      ...(newContactMessages === null ? {} : { newContactMessages }),
+      ...(openServiceIncidents === null ? {} : { openServiceIncidents }),
       ...(unanswered === null
         ? {}
         : {

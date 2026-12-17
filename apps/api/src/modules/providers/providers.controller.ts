@@ -28,6 +28,7 @@ import { AddProviderServiceCategoryDto } from './dto/add-provider-service-catego
 import { CreateProviderDto } from './dto/create-provider.dto';
 import { CreateOfferDto } from './dto/create-offer.dto';
 import { UpdateProviderStatusDto } from './dto/update-provider-status.dto';
+import { UpdateProviderDetailsDto } from './dto/update-provider-details.dto';
 import { UpdateProviderDto } from './dto/update-provider.dto';
 import { ProvidersService } from './providers.service';
 
@@ -184,6 +185,30 @@ export class ProvidersController {
     return this.providersService.getProviderStatusHistory(providerId, query, user);
   }
 
+  /** A-02/A-07: staff changes to the provider's details and services. */
+  @Get(':providerId/change-history')
+  @UseGuards(AuthGuard, AdminAccessGuard, PermissionsGuard)
+  @RequiresPermission(AdminPermission.PROVIDERS_READ_DETAIL)
+  getProviderChangeHistory(
+    @Param('providerId') providerId: string,
+    @Query() query: AuditPageQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.providersService.getProviderChangeHistory(providerId, query, user);
+  }
+
+  /** A-07: staff correct a business's details; services and areas are untouched. */
+  @Patch(':providerId/details')
+  @UseGuards(AuthGuard, AdminAccessGuard, PermissionsGuard)
+  @RequiresPermission(AdminPermission.PROVIDERS_WRITE)
+  updateProviderDetails(
+    @Param('providerId') providerId: string,
+    @Body() dto: UpdateProviderDetailsDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.providersService.updateProviderDetails(providerId, dto, user);
+  }
+
   @Get(':providerId/admin-detail')
   @UseGuards(AuthGuard, AdminAccessGuard, PermissionsGuard)
   @RequiresPermission(AdminPermission.PROVIDERS_READ_DETAIL)
@@ -221,8 +246,9 @@ export class ProvidersController {
   addProviderServiceCategory(
     @Param('providerId') providerId: string,
     @Body() dto: AddProviderServiceCategoryDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.providersService.addServiceCategory(providerId, dto);
+    return this.providersService.addServiceCategory(providerId, dto, user);
   }
 
   @Delete(':providerId/service-categories/:categoryId')
@@ -231,8 +257,9 @@ export class ProvidersController {
   removeProviderServiceCategory(
     @Param('providerId') providerId: string,
     @Param('categoryId') categoryId: string,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.providersService.removeServiceCategory(providerId, categoryId);
+    return this.providersService.removeServiceCategory(providerId, categoryId, user);
   }
 
   /**

@@ -1602,6 +1602,16 @@ export type AdminSummary = {
   /** G-10 PR-B: the unanswered queue's scan (REQUESTS_READ only). */
   noEligibleProviderRequests?: number;
   unansweredOver24hRequests?: number;
+  /**
+   * A-06: the remaining queues a person decides, each absent without its own
+   * read permission and each the size of the list view its cell opens.
+   */
+  waitingPackageRefunds?: number;
+  openCreditHolds?: number;
+  openEligibilityHolds?: number;
+  openReviewReports?: number;
+  newContactMessages?: number;
+  openServiceIncidents?: number;
   /** True when the scan hit its cap; the two counts are then lower bounds. */
   unansweredScanTruncated?: boolean;
 };
@@ -4689,7 +4699,10 @@ export type AdminAuditDomain =
   // OBS-ALERT-002: operations-alert recipients and the routing events.
   | 'OPS_ALERT_RECIPIENT'
   // G11-A (K1): an operator's re-send of one notification.
-  | 'NOTIFICATION';
+  | 'NOTIFICATION'
+  // A-02: request moderation and completion, purchases closed by hand.
+  | 'SERVICE_REQUEST'
+  | 'PACKAGE_PURCHASE';
 
 export type AuditRef = { id: string; name: string | null };
 export type AuditValue = string | number | boolean | null | AuditRef | AuditRef[] | string[];
@@ -4708,6 +4721,10 @@ export type AdminAuditEntry = {
   createdAt: string;
   targetUser?: { id: string; name: string | null; email?: string | null } | null;
   payload?: Record<string, unknown>;
+  /** A-02: the question a category entry is about. */
+  question?: AuditRef;
+  /** A-02: whether staff or the request's own customer acted. */
+  actorKind?: 'STAFF' | 'CUSTOMER' | 'PROVIDER';
 };
 
 export type AdminAuditPage = {
@@ -4740,6 +4757,19 @@ export function getCustomerStatusHistory(customerId: string, page?: number) {
 
 export function getProviderStatusHistory(providerId: string, page?: number) {
   return apiFetch<AdminAuditPage>(`/providers/${providerId}/status-history${auditQuery(page)}`);
+}
+
+/** A-02/A-07: details corrected and services bound by staff. */
+export function getProviderChangeHistory(providerId: string, page?: number) {
+  return apiFetch<AdminAuditPage>(`/providers/${providerId}/change-history${auditQuery(page)}`);
+}
+
+export function getRequestHistory(requestId: string, page?: number) {
+  return apiFetch<AdminAuditPage>(`/service-requests/${requestId}/history${auditQuery(page)}`);
+}
+
+export function getPackagePurchaseHistory(purchaseId: string, page?: number) {
+  return apiFetch<AdminAuditPage>(`/package-purchases/${purchaseId}/history${auditQuery(page)}`);
 }
 
 export function getCompanySettingsHistory(page?: number) {

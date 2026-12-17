@@ -140,7 +140,8 @@ test.describe('admin dashboard (Genel görünüm)', () => {
       // A super admin may open everything: five cells (REL-002 Faz 5 added the
       // MATCH_REVIEW queue), four figures, the list — and (G-10 PR-B) the two
       // unanswered-queue views in their own "Talep ulaşımı" card.
-      await expect(admin.page.getByTestId('dashboard-queue')).toHaveCount(5);
+      // A-06 adds the six remaining decision queues to the first five.
+      await expect(admin.page.getByTestId('dashboard-queue')).toHaveCount(11);
       await expect(admin.page.getByTestId('dashboard-reach-queue')).toHaveCount(2);
       await expect(
         admin.page.locator('[data-testid="dashboard-reach-queue"][data-metric="noEligibleProviderRequests"]'),
@@ -321,15 +322,16 @@ test.describe('admin dashboard (Genel görünüm)', () => {
       await expectNoUnsourcedDesign(actor.page);
       await actor.close();
 
-      // SUPPORT_READ: the support cell only.
+      // SUPPORT_READ: the support cell and (A-06) the contact messages.
       const supportActor = await Actor.open(browser, 'admin-dashboard-k2-support', primaryRuntime, { viewport: DESKTOP });
       try {
         await supportActor.loginToAdmin(support.email, support.password);
         await supportActor.gotoAdmin('/');
         await assertNoErrorScreen(supportActor.page);
         const cells = supportActor.page.getByTestId('dashboard-queue');
-        await expect(cells).toHaveCount(1);
+        await expect(cells).toHaveCount(2);
         await expect(cells.first()).toHaveAttribute('data-metric', 'openSupportTickets');
+        await expect(cells.last()).toHaveAttribute('data-metric', 'newContactMessages');
         await expect(supportActor.page.getByTestId('dashboard-system')).toHaveCount(0);
         await cells.first().click();
         await expect(supportActor.page).toHaveURL(/\/support\?status=OPEN(,|%2C)IN_PROGRESS$/);
@@ -413,14 +415,14 @@ test.describe('admin dashboard (Genel görünüm)', () => {
         await expect(trigger).toHaveAttribute('aria-expanded', 'false');
       }
 
-      // 1440: four queues in one row, four figures in one row.
+      // 1440: eleven queues five to a row (A-06), four figures in one row.
       const tops = async (selector: string) =>
         new Set(
           await admin.page
             .locator(selector)
             .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top))),
         ).size;
-      expect(await tops('[data-testid="dashboard-queue"]')).toBe(1);
+      expect(await tops('[data-testid="dashboard-queue"]')).toBe(3);
       expect(await tops('[data-testid="dashboard-kpi"]')).toBe(1);
     } finally {
       await admin.close();

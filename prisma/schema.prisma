@@ -601,6 +601,7 @@ model User {
   providerStatusChangesMade       ProviderStatusChange[]               @relation("ProviderStatusChangeActor")
   companySettingsChanges          CompanySettingsChange[]              @relation("CompanySettingsChangeActor")
   catalogAuditEntries             CatalogAuditLog[]                    @relation("CatalogAuditActor")
+  recordAuditEntries              RecordAuditLog[]                     @relation("RecordAuditActor")
   revokedProviderInvites          ProviderInviteToken[]                @relation("ProviderInviteTokenRevokedBy")
   /// SEO-004. Redirects and 404 suggestions this operator created, edited,
   /// deactivated or decided, and the SEO audit rows they authored. Restrict on
@@ -6997,15 +6998,55 @@ enum CatalogAuditAction {
 /// when nothing references it, and its history must neither block that nor be
 /// deleted with it; the history of a deleted record stays readable by id.
 model CatalogAuditLog {
-  id         String             @id @default(cuid())
-  entityType CatalogAuditEntity
-  entityId   String
-  action     CatalogAuditAction
-  changes    Json
-  actorId    String
-  createdAt  DateTime           @default(now())
+  id            String             @id @default(cuid())
+  entityType    CatalogAuditEntity
+  entityId      String
+  action        CatalogAuditAction
+  changes       Json
+  actorId       String
+  /// A-02. Set when the change was to one of a category's questions: the
+  /// question's id (no foreign key, like `entityId`) and the label it had.
+  questionId    String?
+  questionLabel String?
+  createdAt     DateTime           @default(now())
 
   actor User @relation("CatalogAuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId, createdAt, id])
+  @@index([actorId])
+}
+
+/// Which record a RecordAuditLog row describes.
+enum RecordAuditEntity {
+  SERVICE_REQUEST
+  PACKAGE_PURCHASE
+  PROVIDER
+}
+
+enum RecordAuditAction {
+  STATUS_CHANGED
+  DETAILS_UPDATED
+  CATEGORY_ADDED
+  CATEGORY_REMOVED
+}
+
+/// A-02. One thing a person did to a request, a package purchase or a
+/// provider: `changes` is an array of `{ field, from, to }`. Written in the
+/// transaction that made the change; never updated. A provider's own status
+/// moves stay in ProviderStatusChange. `entityId` has no foreign key, as in
+/// CatalogAuditLog: history outlives its record.
+model RecordAuditLog {
+  id         String            @id @default(cuid())
+  entityType RecordAuditEntity
+  entityId   String
+  action     RecordAuditAction
+  changes    Json
+  reason     String?
+  note       String?
+  actorId    String
+  createdAt  DateTime          @default(now())
+
+  actor User @relation("RecordAuditActor", fields: [actorId], references: [id], onDelete: Restrict)
 
   @@index([entityType, entityId, createdAt, id])
   @@index([actorId])

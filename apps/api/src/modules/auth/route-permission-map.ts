@@ -185,6 +185,7 @@ export const ADMIN_ROUTE_PERMISSIONS: readonly AdminRoutePermission[] = [
   { method: 'GET', path: '/package-purchases', permission: AdminPermission.PACKAGE_PURCHASES_READ },
   { method: 'GET', path: '/package-purchases/summary', permission: AdminPermission.PACKAGE_PURCHASES_READ },
   { method: 'GET', path: '/package-purchases/:id', permission: AdminPermission.PACKAGE_PURCHASES_READ },
+  { method: 'GET', path: '/package-purchases/:id/history', permission: AdminPermission.PACKAGE_PURCHASES_READ },
   { method: 'PATCH', path: '/package-purchases/:id/status', permission: AdminPermission.PACKAGE_PURCHASE_STATUS_WRITE },
   { method: 'GET', path: '/payments/config', permission: AdminPermission.PAYMENTS_CONFIG_READ },
   { method: 'GET', path: '/provider-reviews/:reviewId', permission: AdminPermission.PROVIDER_REVIEWS_READ },
@@ -196,6 +197,8 @@ export const ADMIN_ROUTE_PERMISSIONS: readonly AdminRoutePermission[] = [
   { method: 'PATCH', path: '/providers/:id/status', permission: AdminPermission.PROVIDERS_MODERATE },
   { method: 'GET', path: '/providers/:providerId/admin-detail', permission: AdminPermission.PROVIDERS_READ_DETAIL },
   { method: 'GET', path: '/providers/:providerId/status-history', permission: AdminPermission.PROVIDERS_READ_DETAIL },
+  { method: 'GET', path: '/providers/:providerId/change-history', permission: AdminPermission.PROVIDERS_READ_DETAIL },
+  { method: 'PATCH', path: '/providers/:providerId/details', permission: AdminPermission.PROVIDERS_WRITE },
   { method: 'POST', path: '/providers/:providerId/claim-invitations', permission: AdminPermission.PROVIDER_CLAIM_INVITE_ISSUE },
   { method: 'POST', path: '/providers/:providerId/credits/deduct', permission: AdminPermission.CREDITS_DEDUCT },
   { method: 'POST', path: '/providers/:providerId/credits/grant', permission: AdminPermission.CREDITS_GRANT },
@@ -209,6 +212,7 @@ export const ADMIN_ROUTE_PERMISSIONS: readonly AdminRoutePermission[] = [
   { method: 'PATCH', path: '/questions/:id/status', permission: AdminPermission.QUESTIONS_WRITE },
   { method: 'GET', path: '/service-requests', permission: AdminPermission.REQUESTS_READ },
   { method: 'GET', path: '/service-requests/:id', permission: AdminPermission.REQUESTS_READ },
+  { method: 'GET', path: '/service-requests/:id/history', permission: AdminPermission.REQUESTS_READ },
   // PR #118: the lifecycle cancel moves off `@Roles(CUSTOMER, SUPER_ADMIN)`.
   // The owning customer still reaches it (the guard has no opinion on a
   // non-staff caller); staff need REQUESTS_CANCEL. Keeping the winner's credit

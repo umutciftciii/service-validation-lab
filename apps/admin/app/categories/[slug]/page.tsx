@@ -393,7 +393,7 @@ export default async function CategoryDetailPage({ params, searchParams }: Categ
             page={history}
             meta={category.createdAt ? `Kategori ${formatDateTime(category.createdAt)} tarihinde oluşturuldu` : undefined}
             empty="Kayıt tutulmaya başladığından beri bu kategoride değişiklik yapılmadı."
-            footnote={`${AUDIT_SINCE_NOTE} Soru değişiklikleri bu geçmişte yer almaz.`}
+            footnote={AUDIT_SINCE_NOTE}
             testId="category-activity"
             pager={{ path, params: { tab: 'gecmis' }, pageParam: 'gecmisSayfa' }}
           />

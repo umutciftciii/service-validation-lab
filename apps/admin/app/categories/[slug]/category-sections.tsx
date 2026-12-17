@@ -10,10 +10,12 @@ import {
   formatDateTime,
   type Category,
   type Question,
-  type QuestionOption,
   type QuestionSystemField,
   type QuestionType,
 } from '../../../lib/api';
+import { FieldRefusal, RefusalForm, RefusalSubmit } from '../../../components/refusal-form';
+import type { RefusalFormState } from '../../../lib/refusal-form-state';
+import { formatOptionLines } from '../question-options';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { DetailFormFooter } from '../../../components/detail-form-footer';
 import { EmptyState } from '../../../components/empty-state';
@@ -433,7 +435,7 @@ export function RouterTargetsSection({
   /** Services and other routers; never a group, never itself. */
   targets: Category[];
   canWriteQuestions: boolean;
-  replaceRulesAction: FormAction;
+  replaceRulesAction: QuestionFormAction;
 }) {
   return (
     <SectionCard
@@ -445,7 +447,12 @@ export function RouterTargetsSection({
       {routerQuestion && !canWriteQuestions ? (
         <RouterRulesReadOnly question={routerQuestion} targets={targets} />
       ) : routerQuestion ? (
-        <form action={replaceRulesAction} className="compact-form compact-form-wide">
+        <RefusalForm
+          action={replaceRulesAction}
+          className="compact-form compact-form-wide"
+          savedMessage="Yönlendirme kaydedildi."
+          testId="router-rules-form"
+        >
           <input type="hidden" name="id" value={routerQuestion.id} />
           <input type="hidden" name="categorySlug" value={categorySlug} />
           <p className="help-text" style={{ margin: 0 }}>
@@ -480,7 +487,7 @@ export function RouterTargetsSection({
               targetNames={Object.fromEntries(targets.map((target) => [target.slug, target.name]))}
             />
           </DetailFormFooter>
-        </form>
+        </RefusalForm>
       ) : (
         <EmptyState
           title="Yönlendirme sorusu yok."
@@ -518,11 +525,14 @@ function RouterRulesReadOnly({ question, targets }: { question: Question; target
 
 // ---- Soru seti --------------------------------------------------------------------
 
+/** An action that answers the form it was sent from (`components/refusal-form.tsx`). */
+export type QuestionFormAction = (previous: RefusalFormState, formData: FormData) => Promise<RefusalFormState>;
+
 export type QuestionActions = {
-  update: FormAction;
-  replaceConditions: FormAction;
-  updateStatus: FormAction;
-  create: FormAction;
+  update: QuestionFormAction;
+  replaceConditions: QuestionFormAction;
+  updateStatus: QuestionFormAction;
+  create: QuestionFormAction;
 };
 
 /**
@@ -618,16 +628,19 @@ export function QuestionSetSection({
                 </summary>
                 {canWriteQuestions ? (
                   <div className="question-edit-panel">
-                    <form action={actions.update} className="compact-form compact-form-wide">
+                    <RefusalForm
+                      action={actions.update}
+                      className="compact-form compact-form-wide"
+                      savedMessage="Soru kaydedildi."
+                      testId="question-edit-form"
+                    >
                       <input type="hidden" name="id" value={question.id} />
                       <input type="hidden" name="categorySlug" value={category.slug} />
                       <QuestionFields question={question} allowRouter={isRouter} />
                       <div className="panel-footer">
-                        <button className="btn btn-primary btn-sm" type="submit">
-                          Soruyu kaydet
-                        </button>
+                        <RefusalSubmit className="btn btn-primary btn-sm">Soruyu kaydet</RefusalSubmit>
                       </div>
-                    </form>
+                    </RefusalForm>
 
                     <ConditionEditor
                       question={question}
@@ -636,11 +649,7 @@ export function QuestionSetSection({
                       action={actions.replaceConditions}
                     />
 
-                    <form
-                      action={actions.updateStatus}
-                      className="status-form"
-                      style={{ display: 'flex', gap: 8, alignItems: 'center' }}
-                    >
+                    <RefusalForm action={actions.updateStatus} className="status-form question-status-form" testId="question-status-form">
                       <input type="hidden" name="id" value={question.id} />
                       <input type="hidden" name="categorySlug" value={category.slug} />
                       <input type="hidden" name="isActive" value={String(!question.isActive)} />
@@ -666,7 +675,7 @@ export function QuestionSetSection({
                           Aktifleştir
                         </button>
                       )}
-                    </form>
+                    </RefusalForm>
                   </div>
                 ) : (
                   <div className="question-edit-panel">
@@ -682,20 +691,23 @@ export function QuestionSetSection({
           <details className="question-create-panel">
             <summary>Yeni soru ekle</summary>
             <div className="question-create-panel-body">
-              <form action={actions.create} className="compact-form compact-form-wide">
+              <RefusalForm
+                action={actions.create}
+                className="compact-form compact-form-wide"
+                savedMessage="Soru oluşturuldu."
+                testId="question-create-form"
+              >
                 <input type="hidden" name="categoryId" value={category.id} />
                 <input type="hidden" name="categorySlug" value={category.slug} />
                 <QuestionFields allowRouter={isRouter} />
                 <div className="compact-actions">
-                  <button className="btn btn-primary btn-sm" type="submit">
-                    Soruyu oluştur
-                  </button>
+                  <RefusalSubmit className="btn btn-primary btn-sm">Soruyu oluştur</RefusalSubmit>
                   <span className="muted" style={{ fontSize: 12 }}>
                     Oluşturulan soru varsayılan olarak aktif olur. Koşul ve yönlendirme hedefi soru kaydedildikten
                     sonra tanımlanır.
                   </span>
                 </div>
-              </form>
+              </RefusalForm>
             </div>
           </details>
         ) : null}
@@ -840,7 +852,7 @@ export function ConditionEditor({
   question: Question;
   categorySlug: string;
   siblings: Question[];
-  action: FormAction;
+  action: QuestionFormAction;
 }) {
   // Only an earlier SELECT/MULTI_SELECT question can be a source: that ordering
   // is what keeps the dependency graph acyclic, and the API refuses anything
@@ -879,7 +891,12 @@ export function ConditionEditor({
   const multiSelectSourceExists = sources.some((source) => source.type === 'MULTI_SELECT');
 
   return (
-    <form action={action} className="compact-form compact-form-wide">
+    <RefusalForm
+      action={action}
+      className="compact-form compact-form-wide"
+      savedMessage="Koşul kaydedildi."
+      testId="question-condition-form"
+    >
       <input type="hidden" name="id" value={question.id} />
       <input type="hidden" name="categorySlug" value={categorySlug} />
       <div className="compact-field-grid">
@@ -938,14 +955,12 @@ export function ConditionEditor({
         </label>
       </div>
       <div className="compact-actions">
-        <button className="btn btn-secondary btn-sm" type="submit">
-          Koşulu kaydet
-        </button>
+        <RefusalSubmit className="btn btn-secondary btn-sm">Koşulu kaydet</RefusalSubmit>
         <span className="muted" style={{ fontSize: 12 }}>
           Koşul sağlanmadığında soru müşteriye gösterilmez ve cevabı kabul edilmez.
         </span>
       </div>
-    </form>
+    </RefusalForm>
   );
 }
 
@@ -954,8 +969,10 @@ function QuestionFields({ question, allowRouter }: { question?: Question; allowR
     <>
       <div className="compact-field-grid">
         <label className="field field-6">
-          <span>Key</span>
-          <input name="key" required pattern="[a-z0-9]+([_-][a-z0-9]+)*" defaultValue={question?.key ?? ''} />
+          <span>Soru anahtarı</span>
+          <input name="key" required pattern="[a-z0-9]+([_\-][a-z0-9]+)*" defaultValue={question?.key ?? ''} />
+          <span className="help-text">Küçük harf, rakam, tire ve alt çizgi; Türkçe harf olmadan. Örnek: oda_sayisi</span>
+          <FieldRefusal field="key" />
         </label>
         <label className="field field-6">
           <span>Etiket</span>
@@ -966,7 +983,7 @@ function QuestionFields({ question, allowRouter }: { question?: Question; allowR
           <select name="type" defaultValue={question?.type ?? 'TEXT'}>
             {selectableTypes(question?.type).map((type) => (
               <option key={type} value={type}>
-                {type}
+                {QUESTION_TYPE_LABELS[type]}
               </option>
             ))}
           </select>
@@ -988,7 +1005,7 @@ function QuestionFields({ question, allowRouter }: { question?: Question; allowR
             <option value="">— (normal soru)</option>
             {SYSTEM_FIELDS.map((field) => (
               <option key={field.value} value={field.value}>
-                {field.label} · {field.type}
+                {field.label} · {QUESTION_TYPE_LABELS[field.type]}
               </option>
             ))}
           </select>
@@ -1005,7 +1022,7 @@ function QuestionFields({ question, allowRouter }: { question?: Question; allowR
           </select>
           <span className="help-text">
             {allowRouter
-              ? 'Kategori başına yalnız bir yönlendirme sorusu olabilir ve SELECT tipinde olmalıdır.'
+              ? 'Kategori başına yalnız bir yönlendirme sorusu olabilir ve “Tek seçim” tipinde olmalıdır.'
               : 'Yalnızca yönlendirici tipindeki kategorilerde kullanılabilir.'}
           </span>
         </label>
@@ -1014,9 +1031,20 @@ function QuestionFields({ question, allowRouter }: { question?: Question; allowR
           <input name="helpText" defaultValue={question?.helpText ?? ''} />
         </label>
         <label className="field field-12 q-options">
-          <span>Seçenekler (JSON)</span>
-          <textarea name="options" defaultValue={formatOptions(question?.options)} spellCheck={false} />
-          <span className="help-text">Yalnızca SELECT ve MULTI_SELECT tipleri için. Diğer tiplerde boş bırakılabilir.</span>
+          <span>Seçenekler (her satıra bir seçenek)</span>
+          <textarea
+            name="options"
+            rows={Math.min(Math.max((question?.options ?? []).length + 1, 4), 14)}
+            defaultValue={formatOptionLines(question?.options)}
+            placeholder={'Montaj\nBakım\nArıza onarımı'}
+            spellCheck={false}
+          />
+          <span className="help-text">
+            Müşterinin göreceği metni yazın; yalnız tek ve çoklu seçim sorularında kullanılır. “|” işaretinden sonraki
+            bölüm seçeneğin anahtarıdır: yeni seçenekte yazmazsanız metinden üretilir, kayıtlı seçenekte değiştirmeyin;
+            eski cevaplar ve koşullar ona bağlıdır.
+          </span>
+          <FieldRefusal field="options" />
         </label>
       </div>
       <input type="hidden" name="isActive" value={String(question?.isActive ?? true)} />
@@ -1028,10 +1056,6 @@ function QuestionFields({ question, allowRouter }: { question?: Question; allowR
       {allowRouter ? null : <input type="hidden" name="isRouter" value="false" />}
     </>
   );
-}
-
-function formatOptions(options: QuestionOption[] | null | undefined) {
-  return options ? JSON.stringify(options, null, 2) : '';
 }
 
 // ---- Kategori bilgileri sekmesinin alt kartları -----------------------------------
@@ -1271,8 +1295,8 @@ export function RouterExplainerSection() {
 export function QuestionHints() {
   return (
     <>
-      Soru sırası müşteri formundaki gösterim sırasını belirler. SELECT ve MULTI_SELECT tiplerinde{' '}
-      <code>options</code> JSON alanı zorunludur. Koşullu bir soru, kaynak sorudan <strong>sonra</strong>{' '}
+      Soru sırası müşteri formundaki gösterim sırasını belirler. Tek ve çoklu seçim sorularında seçenekler her satıra
+      bir tane yazılır. Koşullu bir soru, kaynak sorudan <strong>sonra</strong>{' '}
       sıralanmalıdır. Sistem alanına bağlı sorular ayrı bir alan açmaz; talebin adres, bütçe, açıklama veya tarih
       alanını adlandırır ve gerektiğinde zorunlu kılar.
     </>
