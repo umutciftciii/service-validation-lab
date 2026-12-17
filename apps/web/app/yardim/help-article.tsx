@@ -20,7 +20,7 @@ export function HelpArticle({
   other: { href: string; label: string };
 }) {
   return (
-    <main className="lp-container help-page">
+    <main id="icerik" className="lp-container help-page">
       <p className="kicker">
         <Link href="/yardim">Yardım</Link>
       </p>

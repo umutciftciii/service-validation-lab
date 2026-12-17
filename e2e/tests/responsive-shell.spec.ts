@@ -174,7 +174,7 @@ test.describe('panel shells on a phone', () => {
         // The screen itself is on the first screen, not under the navigation.
         await expectVisibleWithoutScrolling(
           provider.page,
-          '.pdash-main > *:nth-child(2)',
+          '.panel-main > *:first-child',
           `provider credits @${width}`,
         );
 
@@ -233,7 +233,7 @@ test.describe('panel shells on a phone', () => {
 
         await expectVisibleWithoutScrolling(
           customer.page,
-          '.cdash-main > *:nth-child(2)',
+          '.panel-main > *:first-child',
           `customer dashboard @${width}`,
         );
 

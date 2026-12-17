@@ -15,6 +15,9 @@ import { ReviewStars } from '../../../review-stars';
 import { CustomerShell } from '../../customer-shell';
 import type { ReviewSubmitStatus } from './actions';
 import { ReviewForm } from './review-form';
+import { privatePageMetadata } from '../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Hizmet vereni değerlendir');
 
 type ReviewPageProps = {
   params: Promise<{ id: string }>;

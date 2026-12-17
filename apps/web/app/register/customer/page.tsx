@@ -7,6 +7,9 @@ import { ACTIVATION_RESEND_PATH } from '../../login/activation-hint';
 import { registerErrorMessage } from '../error-message';
 import { RegisterDuplicateActions } from '../duplicate-actions';
 import { PasswordFields } from '../../password-criteria';
+import { privatePageMetadata } from '../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Müşteri hesabı oluştur');
 
 type CustomerRegisterPageProps = {
   searchParams: Promise<{ error?: string; notice?: string }>;

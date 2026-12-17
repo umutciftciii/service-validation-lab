@@ -280,7 +280,7 @@ function CompareTable({
   return (
     <>
       <div className="compare-panel">
-        <div className="tablewrap">
+        <div className="tablewrap" role="region" aria-label="Teklif karşılaştırma tablosu" tabIndex={0}>
           <table className="compare-table">
             <caption className="visually-hidden">Gelen tekliflerin karşılaştırması</caption>
             <thead>

@@ -22,6 +22,38 @@ are in [docs/release.md](docs/release.md).
 
 ### Added
 
+- N-01: a message left unread for half an hour sends its reader one e-mail with
+  a link to the conversation. It never quotes the message, the same unread
+  streak is written about once, and a conversation sends at most one every four
+  hours. The `notification-delivery` job writes it.
+- N-03: a business that becomes eligible after a request was published is told
+  about it. The hourly `open-request-notice` job (`OPEN_REQUEST_NOTICE_CRON`)
+  uses the publication notice's own key, so nobody is told twice, writes only
+  between 09:00 and 21:00 Istanbul time and at most three a day per business.
+- F4: delivery reports from Resend. `POST /notifications/resend/webhook` checks
+  the Svix signature with `RESEND_WEBHOOK_SECRET` (unset: the endpoint is 404
+  and sending is unchanged) and records delivered, delayed, failed, suppressed,
+  bounced and complained, each event once and without the address or the body.
+  Migration `20261219090000_notification_delivery_events` adds
+  `NotificationDeliveryEvent` and two columns on `NotificationLog`. The admin
+  list filters by the report and the detail shows every one.
+- F5: customer, provider, staff, request and support ticket screens link to
+  their "Bildirim geçmişi" for `NOTIFICATION_LOGS_READ` and warn when an e-mail
+  did not arrive. Every template has a Turkish name and says who it is for.
+- U-11: the panels' top bar works. Both panels get a search page
+  (`/requests/ara`, `/providers/[id]/ara`) over what the account can already
+  open, and the bell opens a list of what is waiting, with no badge when nothing
+  is. Package purchases filter by status, day and text and download the same
+  rows as CSV. The catalogue narrows to on-site or remote services. Controls
+  that led nowhere are gone: the city select on the catalogue, the invoice
+  button on a purchase and the footer's legal links without a page.
+- U-12, T-05: every web page has one `<main>`, a skip link, its own title and one
+  `<h1>`; text contrast is at least 4.5:1 and links inside a sentence are
+  underlined. Menus close with Escape, the phone drawer is a dialog that holds
+  focus, the category search is a combobox a screen reader follows, and wide
+  tables scroll from the keyboard. `web-accessibility.spec.ts` runs axe over
+  the public, customer and provider screens on a desktop and a phone, and sends
+  a request and an offer with the keyboard alone, on every CI run.
 - A-02: request approval, refusal, completion and cancellation, purchases closed
   by hand, question, condition and routing changes and a provider's services
   now record who made them, in the same transaction, and show it on the

@@ -193,6 +193,8 @@ services:
       EMAIL_FROM: ${EMAIL_FROM:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_TIMEOUT_MS: ${RESEND_TIMEOUT_MS:-}
+      # F4: signing secret of the delivery webhook. Empty: no reports, 404.
+      RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
       SUPPORT_INBOX_EMAIL: ${SUPPORT_INBOX_EMAIL:-}
       # OBS-ALERT-001: operations alerts. Production refuses to boot with no
@@ -208,6 +210,7 @@ services:
       NOTIFICATION_STUCK_RECOVERY_CRON: ${NOTIFICATION_STUCK_RECOVERY_CRON:-}
       # MAIL-RELIABILITY-001: the delivery and retry job's cadence; empty means every five minutes.
       NOTIFICATION_DELIVERY_CRON: ${NOTIFICATION_DELIVERY_CRON:-}
+      OPEN_REQUEST_NOTICE_CRON: ${OPEN_REQUEST_NOTICE_CRON:-}
       # OBS-ALERT-002: the keys behind managed alert recipients. Required on
       # staging and production (the API refuses to boot without them and
       # refuses the published development keys); api only, never logged.

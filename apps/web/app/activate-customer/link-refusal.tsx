@@ -53,7 +53,7 @@ const REFUSALS: Record<string, Refusal> = {
 export function ActivationLinkRefusal({ code }: { code: string | null }) {
   const { title, body, primary, secondary } = (code && Object.hasOwn(REFUSALS, code) && REFUSALS[code]) || INVALID;
   return (
-    <main className="auth-screen">
+    <main id="icerik" className="auth-screen">
       <div className="auth-screen-card auth-screen-card-compact" data-testid="activation-link-refusal">
         <img className="auth-brand-logo" src="/brand/logo.png" alt="TakTick" />
         <h1 className="auth-screen-title">{title}</h1>
@@ -74,7 +74,7 @@ export function ActivationLinkRefusal({ code }: { code: string | null }) {
 /** The API could not be asked: nothing is known about the link, so nothing is said about it. */
 export function ActivationLinkUnchecked({ retryHref }: { retryHref: string }) {
   return (
-    <main className="auth-screen">
+    <main id="icerik" className="auth-screen">
       <div className="auth-screen-card auth-screen-card-compact" data-testid="activation-link-unchecked">
         <img className="auth-brand-logo" src="/brand/logo.png" alt="TakTick" />
         <h1 className="auth-screen-title">Bağlantı şu anda kontrol edilemiyor</h1>

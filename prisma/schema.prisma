@@ -2194,12 +2194,12 @@ model PhoneVerification {
 /// recipient beyond a mask: no code, no token, no action URL, no message body,
 /// no raw phone or e-mail address.
 model NotificationLog {
-  id                     String              @id @default(cuid())
+  id                     String                      @id @default(cuid())
   channel                NotificationChannel
   template               String
   /// e.g. "u***@example.com" or "+90 *** *** ** 34".
   maskedRecipient        String
-  status                 NotificationStatus  @default(PENDING)
+  status                 NotificationStatus          @default(PENDING)
   providerMessageId      String?
   /// Safe, enumerable failure class — never a raw provider error string.
   errorCode              String?
@@ -2235,7 +2235,7 @@ model NotificationLog {
   /// Starts at 1 because a row only exists once a send has been attempted, and
   /// the default backfills rows written before the column existed with the one
   /// attempt they really had.
-  attemptCount           Int                 @default(1)
+  attemptCount           Int                         @default(1)
   /// When the most recent attempt was claimed. Distinct from sentAt/failedAt:
   /// those record an outcome, this records that the work started, so a row
   /// stuck in PENDING still says when.
@@ -2256,17 +2256,25 @@ model NotificationLog {
   /// once uncertain stays uncertain whatever a later attempt's refusal says —
   /// a 429 on the repeat of a timed-out send does not make the first one unsent.
   deliveryUncertainSince DateTime?
-  createdAt              DateTime            @default(now())
+  createdAt              DateTime                    @default(now())
   sentAt                 DateTime?
   failedAt               DateTime?
+  /// F4. What the e-mail provider last reported about the accepted message —
+  /// `SENT` only says it was accepted. NULL: nothing reported yet. Moves
+  /// forward only (a late "delivered" never hides a bounce).
+  deliveryStatus         NotificationDeliveryStatus?
+  deliveryStatusAt       DateTime?
 
-  retryAudits NotificationRetryAudit[]
+  retryAudits    NotificationRetryAudit[]
+  deliveryEvents NotificationDeliveryEvent[]
 
   request  ServiceRequest?  @relation(fields: [requestId], references: [id], onDelete: SetNull)
   user     User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
   provider ProviderProfile? @relation(fields: [providerId], references: [id], onDelete: SetNull)
 
   @@unique([template, dedupeKey])
+  @@index([providerMessageId])
+  @@index([deliveryStatus, createdAt])
   @@index([channel, createdAt])
   @@index([status, createdAt])
   @@index([template, createdAt])
@@ -2288,6 +2296,38 @@ model NotificationLog {
 enum NotificationRetryAuditPhase {
   REQUESTED
   COMPLETED
+}
+
+/// F4. The e-mail provider's reports about a message it accepted.
+enum NotificationDeliveryStatus {
+  /// The recipient's server asked to try later; the provider keeps trying.
+  DELAYED
+  DELIVERED
+  /// The provider could not send it (not the recipient's refusal).
+  FAILED
+  /// Not sent: the address is on the provider's suppression list.
+  SUPPRESSED
+  /// The recipient's server refused it.
+  BOUNCED
+  /// The recipient marked it as spam.
+  COMPLAINED
+}
+
+/// F4. One signed delivery report, once: the id is the provider's own event
+/// id, so a redelivered webhook collides here and changes nothing. Holds no
+/// address, no subject and none of the provider's text.
+model NotificationDeliveryEvent {
+  id                String                     @id
+  notificationLogId String
+  status            NotificationDeliveryStatus
+  /// "Permanent", "Transient" or "Undetermined" for a bounce; NULL otherwise.
+  bounceType        String?
+  occurredAt        DateTime
+  receivedAt        DateTime                   @default(now())
+
+  notificationLog NotificationLog @relation(fields: [notificationLogId], references: [id], onDelete: Cascade)
+
+  @@index([notificationLogId, occurredAt])
 }
 
 /// G11-A (K1). Append-only (trigger): who re-sent which notification, why, and

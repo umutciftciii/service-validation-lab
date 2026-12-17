@@ -351,6 +351,11 @@ describe('notification log — what the payload may contain', () => {
         'hasPayloadDigest',
         'deliveryCertainty',
         'retryWindowEndsAt',
+        // F4: what the e-mail provider reported — a class, times and a bounce
+        // type. Never the address or the provider's own sentence.
+        'deliveryStatus',
+        'deliveryStatusAt',
+        'deliveryEvents',
       ].sort(),
     );
   });

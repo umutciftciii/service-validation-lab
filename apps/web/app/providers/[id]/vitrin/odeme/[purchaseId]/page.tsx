@@ -10,6 +10,9 @@ import {
 import { ProviderShell } from '../../../../provider-shell';
 import { readCreditBalance } from '../../../../provider-data';
 import { NO_FREE_OFFERS_TEXT } from '../../../../../../lib/showcase-free-offers';
+import { privatePageMetadata } from '../../../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Vitrin ödemesi');
 
 type Props = {
   params: Promise<{ id: string; purchaseId: string }>;

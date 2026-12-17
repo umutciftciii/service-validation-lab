@@ -434,6 +434,7 @@ const TRUNCATED_TABLES = [
   'EmailVerificationToken',
   'PaymentWebhookEvent',
   'ContactRevealEvent',
+  'NotificationDeliveryEvent',
   'NotificationLog',
   'PhoneVerification',
   'ProviderClaimToken',

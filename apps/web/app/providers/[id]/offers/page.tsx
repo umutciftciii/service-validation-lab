@@ -10,6 +10,9 @@ import {
 import { ProviderShell } from '../../provider-shell';
 import { readCreditBalance } from '../../provider-data';
 import { OffersTable } from './offers-table';
+import { privatePageMetadata } from '../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Tekliflerim');
 
 type ProviderOffersPageProps = {
   params: Promise<{ id: string }>;
