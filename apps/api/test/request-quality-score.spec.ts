@@ -31,6 +31,7 @@ import {
   resetDatabase,
   serviceRequestPayload,
   type TestContext,
+  storedRequest,
 } from './harness';
 
 /**
@@ -292,7 +293,7 @@ describe('quality on a created request', () => {
         serviceRequestPayload(category.slug, {
           description,
           addressNote: 'Üçüncü kat, asansör var, otopark bahçede; zil çalışmıyor.',
-          neighborhood: bare.body.neighborhood,
+          neighborhood: (await storedRequest(ctx.prisma, bare)).neighborhood,
         }),
       )
       .expect(201);
@@ -314,7 +315,7 @@ describe('quality on a created request', () => {
       .send(serviceRequestPayload(remote.slug, { ...body, neighborhood: null }))
       .expect(201);
 
-    expect(b.body.deliveryMode).toBe('REMOTE');
+    expect((await storedRequest(ctx.prisma, b)).deliveryMode).toBe('REMOTE');
     expect(await quality(b.body.id)).toEqual(await quality(a.body.id));
   });
 

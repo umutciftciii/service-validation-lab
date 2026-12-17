@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { startTransition, useEffect } from 'react';
 
 type ErrorPageProps = {
   error: Error & { digest?: string };
@@ -15,6 +16,8 @@ type ErrorPageProps = {
  * details, and Next already logs the full error server-side under that digest.
  */
 export default function ErrorPage({ error, reset }: ErrorPageProps) {
+  const router = useRouter();
+
   useEffect(() => {
     console.error('Unhandled route error', error.digest ?? '(no digest)');
   }, [error]);
@@ -33,7 +36,18 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
           </p>
         ) : null}
         <div className="inline-actions" style={{ marginTop: 24 }}>
-          <button className="btn btn-primary" type="button" onClick={reset}>
+          <button
+            className="btn btn-primary"
+            type="button"
+            // `reset` alone re-renders what the server already sent, which for a
+            // failed server read is the same error. The refresh asks again.
+            onClick={() =>
+              startTransition(() => {
+                router.refresh();
+                reset();
+              })
+            }
+          >
             Tekrar dene
           </button>
           <Link className="btn btn-secondary" href="/">

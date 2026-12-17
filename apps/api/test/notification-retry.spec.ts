@@ -10,7 +10,9 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RequestPublishOutbox } from '../src/modules/notifications/request-publish-outbox.service';
 import { TransactionalMailService } from '../src/modules/notifications/transactional-mail.service';
+import { enqueueMatchNotices } from '../src/modules/notifications/critical-mail-outbox.service';
 import {
+  bookAndDeliver,
   createApprovedRequest,
   createCategory,
   createDiscoverableProvider,
@@ -547,7 +549,7 @@ describe('rebuilding from live data', () => {
     });
 
     ctx.notifications.failNextSend = true;
-    await mail.sendMatchNotifications(offer.id);
+    await bookAndDeliver(ctx, (tx) => enqueueMatchNotices(tx, offer.id));
     ctx.notifications.clear();
 
     const log = await ctx.prisma.notificationLog.findFirstOrThrow({

@@ -20,7 +20,7 @@ import {
 } from '../../common/showcase-area-key';
 import { PrismaService } from '../../prisma/prisma.service';
 import { resolveArea } from '../locations/turkey-locations';
-import { TransactionalMailService } from '../notifications/transactional-mail.service';
+import { CriticalMailOutbox, enqueuePlacementActivated } from '../notifications/critical-mail-outbox.service';
 import {
   CreateShowcaseCardDto,
   ShowcaseCardContentDto,
@@ -110,7 +110,7 @@ export class ProviderShowcaseCardsService {
     private readonly placements: ShowcasePlacementService,
     @Inject(ShowcaseEntitlementService)
     private readonly entitlements: ShowcaseEntitlementService,
-    @Inject(TransactionalMailService) private readonly mail: TransactionalMailService,
+    @Inject(CriticalMailOutbox) private readonly criticalMail: CriticalMailOutbox,
   ) {}
 
   /** The terms the submit endpoint requires acceptance of, for the form to show. */
@@ -735,11 +735,14 @@ export class ProviderShowcaseCardsService {
     const now = new Date();
     let activatedPlacementId: string | null = null;
     let activatedQuotaTotal = 0;
+    let notices: string[] = [];
 
     try {
       await runSerializable(
         this.prisma,
         async (tx) => {
+          activatedPlacementId = null;
+          notices = [];
           const card = await tx.showcaseCard.findUniqueOrThrow({
             where: { id: cardId },
             select: {
@@ -821,6 +824,7 @@ export class ProviderShowcaseCardsService {
             });
             activatedPlacementId = placementId;
             activatedQuotaTotal = quotaTotal;
+            notices = await enqueuePlacementActivated(tx, placementId);
           }
         },
         { label: 'showcase.useEntitlement' },
@@ -846,7 +850,7 @@ export class ProviderShowcaseCardsService {
       if (activatedQuotaTotal > 0) {
         logShowcaseAllowanceGranted(activatedPlacementId, activatedQuotaTotal);
       }
-      await this.mail.sendShowcasePlacementActivated(activatedPlacementId);
+      await this.criticalMail.deliverNow(notices);
     }
 
     return this.getCard(providerId, cardId);

@@ -16,6 +16,7 @@ import {
   resetDatabase,
   serviceRequestPayload,
   type TestContext,
+  storedRequest,
 } from './harness';
 
 /**
@@ -388,7 +389,7 @@ describe('rule 3 (A): no request without an account, and a failed mail locks not
     const response = await guestRequest({ customerEmail: 'guest-b@example.test', customerPhone: '05321112244' });
 
     expect(response.status).toBe(201);
-    const customerId = response.body.customerId as string;
+    const customerId = (await storedRequest(ctx.prisma, response)).customerId as string;
     expect(await ctx.prisma.serviceRequest.count({ where: { id: response.body.id, customerId } })).toBe(1);
     expect(await ctx.prisma.user.count({ where: { id: customerId } })).toBe(1);
     const log = await ctx.prisma.notificationLog.findFirstOrThrow({

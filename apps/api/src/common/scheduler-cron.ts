@@ -1,5 +1,5 @@
 import { validateCronExpression } from 'cron';
-import { SCHEDULER_JOB_KEYS, SchedulerJobKey } from '../modules/operations-settings/scheduler-jobs';
+import { type RecordedJobKey, SCHEDULER_JOB_KEYS, SchedulerJobKey } from '../modules/operations-settings/scheduler-jobs';
 
 /**
  * When each background job wakes up.
@@ -85,6 +85,28 @@ export const NOTIFICATION_STUCK_RECOVERY_CRON = {
 
 export function readNotificationStuckRecoveryCron(): string {
   return readCron(NOTIFICATION_STUCK_RECOVERY_CRON.variable, NOTIFICATION_STUCK_RECOVERY_CRON.fallback);
+}
+
+/**
+ * MAIL-RELIABILITY-001: sends the intents still owed and repeats the failures
+ * that pass on their own. Every five minutes by default; a pass with nothing
+ * owed is two indexed reads.
+ */
+export const NOTIFICATION_DELIVERY_CRON = {
+  variable: 'NOTIFICATION_DELIVERY_CRON',
+  fallback: '*/5 * * * *',
+} as const;
+
+export function readNotificationDeliveryCron(): string {
+  return readCron(NOTIFICATION_DELIVERY_CRON.variable, NOTIFICATION_DELIVERY_CRON.fallback);
+}
+
+/** The expression of any recorded job, switchable or always on. */
+export function readRecordedJobCron(job: RecordedJobKey): string {
+  if (job === 'seo-not-found-retention') return readSeoNotFoundRetentionCron();
+  if (job === 'notification-stuck-recovery') return readNotificationStuckRecoveryCron();
+  if (job === 'notification-delivery') return readNotificationDeliveryCron();
+  return readSchedulerCron(job);
 }
 
 export function readSchedulerCron(job: SchedulerJobKey): string {

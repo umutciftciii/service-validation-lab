@@ -4,7 +4,7 @@ import {
   apiFetch,
   AuthUser,
   Category,
-  getCurrentUser,
+  getCurrentUserForDisplay,
   getMarketplacePublishPolicy,
   getRefundPolicy,
   unviewedOfferRefundNotice,
@@ -74,7 +74,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     categories = [];
   }
 
-  const user = await getCurrentUser();
+  const user = await getCurrentUserForDisplay();
   const isCustomer = user?.role === 'CUSTOMER';
   const isAuthenticated = !!user;
 

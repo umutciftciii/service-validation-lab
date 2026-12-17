@@ -1,4 +1,5 @@
-import type { SchedulerJobKey } from '../operations-settings/scheduler-jobs';
+import type { RecordedJobKey } from '../operations-settings/scheduler-jobs';
+import { CRITICAL_MAIL_TEMPLATES } from './critical-mail-outbox.service';
 import { PACKAGE_REFUND_NOTIFICATION_TEMPLATES } from './package-refund-notification-outbox.service';
 import { REQUEST_CANCELLATION_NOTIFICATION_TEMPLATES } from './request-cancellation-outbox.service';
 import { REQUEST_EXPIRED_TEMPLATES } from './request-expiry-outbox.service';
@@ -21,6 +22,13 @@ import type { TransactionalEmailTemplate } from './templates/transactional-templ
  */
 export const OUTBOX_FAMILIES = [
   {
+    // MAIL-RELIABILITY-001: delivered after the commit, and by the always-on
+    // delivery job when that did not happen. The job sweeps the families below
+    // too; they stay judged by the job they have always ridden on.
+    job: 'notification-delivery',
+    templates: [...CRITICAL_MAIL_TEMPLATES],
+  },
+  {
     // The request lifecycle tick sweeps the publish, review, refund,
     // cancellation, service-issue and allowance-void outboxes after the expiry
     // run, and the expiry run delivers its own notices.
@@ -41,7 +49,7 @@ export const OUTBOX_FAMILIES = [
     job: 'showcase-placement-expiry',
     templates: [...SHOWCASE_LIFECYCLE_TEMPLATES],
   },
-] as const satisfies readonly { job: SchedulerJobKey; templates: readonly TransactionalEmailTemplate[] }[];
+] as const satisfies readonly { job: RecordedJobKey; templates: readonly TransactionalEmailTemplate[] }[];
 
 export type OutboxFamily = (typeof OUTBOX_FAMILIES)[number];
 

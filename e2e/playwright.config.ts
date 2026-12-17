@@ -84,6 +84,7 @@ const sharedEnv = {
   SEO_NOT_FOUND_RETENTION_CRON: '0 0 1 1 *',
   // G11-A: the stuck-notification recovery settles rows a spec may have seeded PENDING.
   NOTIFICATION_STUCK_RECOVERY_CRON: '0 0 1 1 *',
+  NOTIFICATION_DELIVERY_CRON: '0 0 1 1 *',
   // OBS-ALERT-001: the alert evaluator, pinned like the jobs it watches.
   OPS_ALERT_CRON: '0 0 1 1 *',
   // OBS-ALERT-002: the env address the recipients screen imports and reverts
