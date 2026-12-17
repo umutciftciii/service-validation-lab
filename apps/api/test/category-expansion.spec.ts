@@ -21,6 +21,7 @@ import {
   resetDatabase,
   serviceRequestPayload,
   type TestContext,
+  storedRequest,
 } from './harness';
 import { listNeighborhoods } from '../src/modules/locations/turkey-locations';
 
@@ -130,9 +131,10 @@ describe('request access matrix', () => {
       .send(serviceRequestPayload(category.slug))
       .expect(201);
 
-    expect(response.body.categoryId).toBe(category.id);
+    const row = await storedRequest(ctx.prisma, response);
+    expect(row.categoryId).toBe(category.id);
     // Unrouted: the entry *was* the category, which is what NULL records.
-    expect(response.body.entryCategoryId ?? null).toBeNull();
+    expect(row.entryCategoryId).toBeNull();
   });
 
   it('refuses a draft category to the public and allows it to an admin', async () => {

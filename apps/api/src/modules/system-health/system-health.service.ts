@@ -2,9 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { NotificationChannel, NotificationStatus, SchedulerRunStatus, SchedulerRunTrigger } from '@prisma/client';
 import { AppEnvironment, readAppEnvironment } from '../../common/app-environment';
 import {
-  readNotificationStuckRecoveryCron,
-  readSchedulerCron,
-  readSeoNotFoundRetentionCron,
+  readRecordedJobCron,
 } from '../../common/scheduler-cron';
 import { readOverdueIntents, stuckAttemptWhere } from '../notification-logs/notification-backlog';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -204,12 +202,6 @@ export function schedulerErrorType(errorCode: string | null): SchedulerErrorType
 }
 
 const RECORDED_JOBS: readonly RecordedJobKey[] = [...SCHEDULER_JOB_KEYS, ...RECORDED_ONLY_JOB_KEYS];
-
-function cronOf(job: RecordedJobKey): string {
-  if (job === 'seo-not-found-retention') return readSeoNotFoundRetentionCron();
-  if (job === 'notification-stuck-recovery') return readNotificationStuckRecoveryCron();
-  return readSchedulerCron(job);
-}
 
 @Injectable()
 export class SystemHealthService {
@@ -411,7 +403,7 @@ export class SystemHealthService {
 
       const switchable = (SCHEDULER_JOB_KEYS as readonly string[]).includes(job);
       const enabled = switchable ? flags[job as keyof typeof flags] : true;
-      const cron = cronOf(job);
+      const cron = readRecordedJobCron(job);
       const failuresSinceLastSuccess = failures.filter(
         (failure) => !lastSuccess || failure.startedAt > lastSuccess.startedAt,
       ).length;

@@ -122,7 +122,8 @@ import {
  *    timestamp) of the thing that happened. The unique index on
  *    (template, dedupeKey) is what makes that a guarantee: a retried request, a
  *    second API instance, or an admin who clicks twice all collide and send
- *    nothing. A failed send is not retried — see NotificationDispatcher.
+ *    nothing. A failed send is repeated on that same row — see
+ *    NotificationDispatcher and the notification-delivery job.
  *
  * 3. **A snapshot, not a live read.** The values are read once, here, and
  *    handed to the renderer as strings. A profile edited after the fact cannot
@@ -360,324 +361,13 @@ export class TransactionalMailService {
   // the request, and each intent is rebuilt by `composeRetryMessage` below
   // (`request-published`, `request-available`) when the outbox delivers it.
 
-  // ─────────────────────────────── 07 · offer.created ────────────────────────
-
-  async sendOfferReceived(offerId: string) {
-    const offer = await loadOffer(this.prisma, offerId);
-    if (!offer?.request.customerEmail) {
-      return;
-    }
-
-    // The customer's own count of offers they can still act on — the same
-    // number their panel shows, which excludes withdrawn ones.
-    const openOfferCount = await this.prisma.offer.count({
-      where: { requestId: offer.requestId, status: { not: OfferStatus.WITHDRAWN } },
-    });
-
-    await this.send(
-      'offer-received',
-      offer.request.customerEmail,
-      offerReceivedData(offer, openOfferCount),
-      {
-        requestId: offer.requestId,
-        userId: offer.request.customerId,
-        dedupeKey: `offer-received:${offer.id}`,
-      },
-    );
-  }
-
-  // ──────────────── 08 + 10 · offer.accepted → both sides of the match ───────
-
-  /**
-   * The two messages one acceptance produces.
-   *
-   * Contact details appear in either of them only when the accept transaction
-   * really opened them: the flag on, the request's disclosure acceptance
-   * current, and the ContactRevealEvent written and agreeing with
-   * `matchedOfferId`. That is the same set of conditions the contact endpoints
-   * check, read from the same row — with any of them missing the fields are
-   * simply not passed and the rows disappear from the design.
-   */
-  async sendMatchNotifications(offerId: string) {
-    const offer = await loadOffer(this.prisma, offerId);
-    if (!offer || offer.status !== OfferStatus.ACCEPTED) {
-      return;
-    }
-
-    const disclosed = await contactDisclosureFor(this.prisma, offer.requestId, offer.id, offer.providerId);
-
-    if (offer.request.customerEmail) {
-      await this.send(
-        'match-customer',
-        offer.request.customerEmail,
-        matchCustomerData(offer, disclosed),
-        {
-          requestId: offer.requestId,
-          userId: offer.request.customerId,
-          providerId: offer.providerId,
-          dedupeKey: `match-customer:${offer.id}`,
-        },
-      );
-    }
-
-    const providerRecipient = recipientFor(offer.provider);
-    if (providerRecipient) {
-      await this.send(
-        'offer-accepted',
-        providerRecipient,
-        offerAcceptedData(offer, disclosed),
-        {
-          requestId: offer.requestId,
-          providerId: offer.providerId,
-          userId: offer.provider.userId,
-          dedupeKey: `offer-accepted:${offer.id}`,
-        },
-      );
-    }
-  }
-
-  // ───────────────── 11 · offer.rejected → the providers not chosen ──────────
-
-  /**
-   * Sent for an offer that was really rejected — by hand or by the accept
-   * cascade — and for nothing else.
-   *
-   * The status is re-read here rather than trusted from the caller, because the
-   * one mistake this message must not make is telling a provider who withdrew
-   * their own offer that they "were not selected". A WITHDRAWN, CANCELLED or
-   * EXPIRED offer produces nothing.
-   */
-  async sendOfferNotSelected(offerIds: readonly string[]) {
-    for (const offerId of offerIds) {
-      const offer = await loadOffer(this.prisma, offerId);
-      if (!offer || offer.status !== OfferStatus.REJECTED) {
-        continue;
-      }
-
-      const recipient = recipientFor(offer.provider);
-      if (!recipient) {
-        continue;
-      }
-
-      await this.send(
-        'offer-not-selected',
-        recipient,
-        offerNotSelectedData(offer),
-        {
-          requestId: offer.requestId,
-          providerId: offer.providerId,
-          userId: offer.provider.userId,
-          dedupeKey: `offer-not-selected:${offer.id}`,
-        },
-      );
-    }
-  }
-
-  // ────────────────────────────── 12 · credit.refunded ───────────────────────
-
-  /**
-   * Every figure comes from the ledger row the refund wrote: the amount, the
-   * balance it produced, and the balance before it. Nothing is recomputed from
-   * a live balance, so a purchase that lands a second later cannot rewrite what
-   * this message said the refund did.
-   */
-  async sendCreditRefunded(refundTransactionId: string) {
-    const transaction = await this.prisma.providerCreditTransaction.findUnique({
-      where: { id: refundTransactionId },
-      select: {
-        id: true,
-        type: true,
-        amount: true,
-        balanceAfter: true,
-        reason: true,
-        referenceType: true,
-        referenceId: true,
-        providerId: true,
-      },
-    });
-
-    if (!transaction || transaction.type !== CreditTransactionType.OFFER_REFUND) {
-      return;
-    }
-
-    const provider = await loadProvider(this.prisma, transaction.providerId);
-    if (!provider?.recipient) {
-      return;
-    }
-
-    const offer =
-      isOfferLedgerReference(transaction.referenceType) && transaction.referenceId
-        ? await loadOffer(this.prisma, transaction.referenceId)
-        : null;
-    const settlement = await loadRefundSettlement(this.prisma, transaction.id);
-
-    await this.send(
-      'credit-refunded',
-      provider.recipient,
-      creditRefundedData(provider, offer, transaction, settlement),
-      {
-        providerId: provider.id,
-        userId: provider.userId,
-        requestId: offer?.requestId ?? null,
-        dedupeKey: `credit-refunded:${transaction.id}`,
-      },
-    );
-  }
-
-  // ────────────────── 16 · credits.package_purchase_settled ──────────────────
-
-  /**
-   * The receipt for a credit package that has been paid for and loaded.
-   *
-   * Called after the settling transaction has committed, by both paths that can
-   * legitimately produce one: the signature-verified Lemon Squeezy webhook and,
-   * in a deployment wired to the mock provider, the in-app payment form. It is
-   * never called from inside either transaction, so a settlement that rolls
-   * back leaves no message and no audit row behind it.
-   *
-   * Everything it needs is re-read here from the committed rows, and every one
-   * of the three preconditions is checked again rather than trusted from the
-   * caller:
-   *
-   * - the purchase is PAID;
-   * - it sold credits (`ONE_TIME_CREDITS`) — a period package moves no balance
-   *   and has nothing to say that this message's heading would be true of;
-   * - the credit movement exists, and is the PACKAGE_PURCHASE row this purchase
-   *   points at. The credits in the message come from that ledger row, so the
-   *   figure the provider reads is the figure their balance actually moved by.
-   *
-   * `dedupeKey` names the purchase. One purchase settles once, so the unique
-   * index on (template, dedupeKey) is what makes a redelivered webhook — or a
-   * webhook and a mock settlement racing in a misconfigured deployment —
-   * produce exactly one receipt.
-   */
-  async sendPackagePurchaseConfirmation(purchaseId: string) {
-    const purchase = await loadPackagePurchase(this.prisma, purchaseId);
-    if (!purchase) {
-      return;
-    }
-
-    const provider = await loadProvider(this.prisma, purchase.providerId);
-    if (!provider?.recipient) {
-      return;
-    }
-
-    await this.send(
-      'package-purchase-confirmation',
-      provider.recipient,
-      packagePurchaseConfirmationData(provider, purchase),
-      {
-        providerId: provider.id,
-        userId: provider.userId,
-        dedupeKey: `package-purchase:${purchase.id}`,
-      },
-    );
-  }
-
-  // ───────────────────────────── vitrin, phase two ────────────────────────────
-
-  /**
-   * The placement is live — to the provider who paid for it.
-   *
-   * Re-reads everything from the committed rows and checks the precondition
-   * again rather than trusting the caller: a placement that is not ACTIVE has
-   * nothing this message's heading would be true of.
-   *
-   * `dedupeKey` names the placement. One payment produces one run — the unique
-   * index on `purchaseId` says so — and the index on (template, dedupeKey)
-   * turns a redelivered webhook into exactly one notice.
-   */
-  async sendShowcasePlacementActivated(placementId: string) {
-    const placement = await loadShowcasePlacement(this.prisma, placementId);
-    if (!placement || placement.status !== ShowcasePlacementStatus.ACTIVE) {
-      return;
-    }
-
-    const provider = await loadProvider(this.prisma, placement.providerId);
-    if (!provider?.recipient) {
-      return;
-    }
-
-    await this.send(
-      'showcase-placement-activated',
-      provider.recipient,
-      showcasePlacementActivatedData(provider, placement),
-      {
-        providerId: provider.id,
-        userId: provider.userId,
-        dedupeKey: `showcase-placement-activated:${placement.id}`,
-      },
-    );
-  }
-
-  // ───────────────────────────── vitrin, phase three ──────────────────────────
-
-  /**
-   * The package was paid for — to the provider who bought it.
-   *
-   * Re-reads the committed purchase and the right it granted, and refuses
-   * anything that is not a PAID vitrin purchase with a right behind it: the
-   * legacy card-bound purchase, which settled straight into a placement, has
-   * its own notice and no right to describe.
-   *
-   * `dedupeKey` names the purchase. One purchase settles once, so a redelivered
-   * webhook — or the webhook and the mock form racing — produce one message.
-   */
-  async sendShowcasePackagePaymentSucceeded(purchaseId: string) {
-    const purchase = await loadSettledShowcasePurchase(this.prisma, purchaseId);
-    if (!purchase) {
-      return;
-    }
-
-    const provider = await loadProvider(this.prisma, purchase.providerId);
-    if (!provider?.recipient) {
-      return;
-    }
-
-    await this.send(
-      'showcase-package-payment-succeeded',
-      provider.recipient,
-      showcasePaymentSucceededData(provider, purchase),
-      {
-        providerId: provider.id,
-        userId: provider.userId,
-        dedupeKey: `showcase-package-payment-succeeded:${purchase.id}`,
-      },
-    );
-  }
-
-  /**
-   * The payment did not complete — to the provider who started it.
-   *
-   * Only a *payment* failure qualifies: a card the mock form declined, or a
-   * pending purchase an operator cancelled. A purchase that failed because the
-   * checkout could never be opened — `PACKAGE_NOT_MAPPED`, a provider that was
-   * down — is this deployment's configuration problem and is refused here:
-   * the provider never reached a payment page, and a message telling them
-   * their payment failed would be a lie about their card.
-   */
-  async sendShowcasePackagePaymentFailed(purchaseId: string) {
-    const purchase = await loadFailedShowcasePurchase(this.prisma, purchaseId);
-    if (!purchase) {
-      return;
-    }
-
-    const provider = await loadProvider(this.prisma, purchase.providerId);
-    if (!provider?.recipient) {
-      return;
-    }
-
-    await this.send(
-      'showcase-package-payment-failed',
-      provider.recipient,
-      showcasePaymentFailedData(provider, purchase),
-      {
-        providerId: provider.id,
-        userId: provider.userId,
-        dedupeKey: `showcase-package-payment-failed:${purchase.id}`,
-      },
-    );
-  }
+  // ──────── 07, 08, 10, 11, 12, 16 · offers, credits and payments ────────────
+  //
+  // Not sent from here any more: each is booked as an intent inside the
+  // transaction that makes it true (critical-mail-outbox.service.ts) and
+  // rebuilt by `composeRetryMessage` below when the outbox delivers it. The
+  // same holds for the notice that a vitrin placement is on the air and for
+  // the two about a vitrin package's payment.
 
   /**
    * A version was approved — one message, whichever of the two facts it
@@ -688,7 +378,7 @@ export class TransactionalMailService {
    * version means "approved and live" as a single notice; nothing on the air
    * means "approved", and the way back onto the air is a package. A placement
    * that went up at a *different* moment from the approval is not this
-   * method's business — `sendShowcasePlacementActivated` covers it.
+   * method's business — `enqueuePlacementActivated` covers it.
    *
    * `dedupeKey` names the version. A version is approved once, so the pair of
    * keys — one per template — makes each approval exactly one message even if
@@ -2054,7 +1744,9 @@ export class TransactionalMailService {
 
     try {
       return 'dedupeKey' in context
-        ? await this.dispatcher.sendEmailOnce(message, context)
+        ? await this.dispatcher.sendEmailOnce(message, context, {
+            repeatNow: !isRetryableTransactionalTemplate(template),
+          })
         : await this.dispatcher.sendEmail(message, context);
     } catch (error) {
       // Nothing about the message: not the address, not the subject, not the
@@ -3462,7 +3154,7 @@ async function loadPackagePurchase(prisma: PrismaService, purchaseId: string) {
   // A vitrin purchase has no `package` at all and no credit transaction, so it
   // falls out here — which is correct: it loaded no balance, and this receipt's
   // heading would be a false statement about it. Its own notice is
-  // `sendShowcasePlacementActivated`.
+  // `showcase-placement-activated`.
   if (
     !purchase ||
     purchase.status !== PackagePurchaseStatus.PAID ||

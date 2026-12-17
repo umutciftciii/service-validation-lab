@@ -67,6 +67,22 @@ export const SAFE_IDEMPOTENCY_WINDOW_MS = 23 * 60 * 60 * 1000;
  */
 export type AttemptPrior = 'FIRST' | 'NOT_SENT' | 'UNCERTAIN';
 
+/**
+ * MAIL-RELIABILITY-001. The pauses before a message that cannot be rebuilt is
+ * offered again. Short, because somebody is waiting on a screen for the link.
+ */
+export const QUICK_RETRY_DELAYS_MS = [500, 1_500];
+
+/** No quick repeat once the first try took this long: the caller has waited enough. */
+const QUICK_RETRY_BUDGET_MS = 5_000;
+
+/** Classes another try a moment later can cure. */
+const QUICK_RETRY_CODES: ReadonlySet<NotificationErrorCode> = new Set<NotificationErrorCode>([
+  'RATE_LIMITED',
+  'PROVIDER_ERROR',
+  'IDEMPOTENCY_IN_PROGRESS',
+]);
+
 /** One attempt's ownership of a row: the claim it holds and what came before. */
 export type AttemptClaim = { claimedAt: Date; prior: AttemptPrior };
 
@@ -116,14 +132,13 @@ export type DedupedDispatchOutcome =
  * Nothing that could be replayed is stored: no code, token, action URL or
  * message body, and the recipient only ever appears masked.
  *
- * There is deliberately no *automatic* re-send. A FAILED row stays visible in
- * NotificationLog and the transition is not re-opened, which is the same choice
- * the request reminder makes and for the same reason: re-mailing on every pass
- * while a transport is broken turns one undelivered message into a flood.
- *
- * What does exist is {@link NotificationDispatcher.resendExistingEmail}: one
- * deliberate admin action, against one existing row, re-sent under that row's
- * own idempotency key. It creates no notification identity of its own — no new
+ * A failure is repeated in one of two places. A message nothing can rebuild
+ * later — it carries a single-use link or a code that is stored nowhere, or its
+ * template has no composer — is repeated on the spot, a bounded number of times ({@link QUICK_RETRY_DELAYS_MS}). Every other message is settled
+ * FAILED and repeated later, by the `notification-delivery` job on a bounded
+ * schedule or by an operator, through {@link
+ * NotificationDispatcher.resendExistingEmail}: one existing row, re-sent under
+ * that row's own idempotency key. It creates no notification identity of its own — no new
  * log row, no new dedupeKey — so "one message per real transition" survives it,
  * and a timeout that actually delivered is de-duplicated by the provider rather
  * than delivered twice.
@@ -148,7 +163,7 @@ export class NotificationDispatcher {
       maskEmail(message.to),
       context,
       null,
-      this.emailSender(message),
+      this.repeatingSender(this.emailSender(message), message.template),
       message.to,
     );
 
@@ -163,19 +178,22 @@ export class NotificationDispatcher {
 
   /**
    * Sends at most one message per state transition. See
-   * {@link DedupedDispatchContext}.
+   * {@link DedupedDispatchContext}. `repeatNow` is for a message nothing can
+   * rebuild later: a passing failure is repeated on the spot instead.
    */
   sendEmailOnce(
     message: NotificationMessage,
     context: DedupedDispatchContext,
+    options: { repeatNow?: boolean } = {},
   ): Promise<DedupedDispatchOutcome> {
+    const sender = this.emailSender(message);
     return this.dispatch(
       NotificationChannel.EMAIL,
       message.template,
       maskEmail(message.to),
       context,
       context.dedupeKey,
-      this.emailSender(message),
+      options.repeatNow ? this.repeatingSender(sender, message.template) : sender,
       message.to,
     );
   }
@@ -206,6 +224,46 @@ export class NotificationDispatcher {
       usesGate: this.email.usesSubmitGate,
       send: (logId, gate) =>
         this.email.send({ ...message, idempotencyKey: notificationIdempotencyKey(logId) }, gate),
+    };
+  }
+
+  /**
+   * The same message under the same idempotency key, offered again after a
+   * passing failure. The pre-send gate is asked every time, so a repeat is
+   * byte-identical and the row still this attempt's.
+   */
+  private repeatingSender(sender: Sender, template: string): Sender {
+    if (!sender.usesGate) return sender;
+    return {
+      usesGate: true,
+      send: async (logId, gate) => {
+        const startedAt = Date.now();
+        for (let repeats = 0; ; repeats += 1) {
+          try {
+            return await sender.send(logId, gate);
+          } catch (error) {
+            const delay = QUICK_RETRY_DELAYS_MS[repeats];
+            const errorCode = classifyNotificationError(error);
+            if (
+              error instanceof NotificationGateClosedError ||
+              delay === undefined ||
+              !QUICK_RETRY_CODES.has(errorCode) ||
+              Date.now() - startedAt > QUICK_RETRY_BUDGET_MS
+            ) {
+              throw error;
+            }
+            this.logger.warn(`${template} will be offered again: ${errorCode}`);
+            await this.prisma.notificationLog.updateMany({
+              where: { id: logId, status: NotificationStatus.PENDING },
+              data: {
+                attemptCount: { increment: 1 },
+                ...(codeLeavesDeliveryUncertain(errorCode) ? { deliveryUncertainSince: new Date() } : {}),
+              },
+            });
+            await new Promise((resolve) => setTimeout(resolve, delay));
+          }
+        }
+      },
     };
   }
 

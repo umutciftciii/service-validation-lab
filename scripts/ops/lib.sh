@@ -356,3 +356,37 @@ run_mut() {
   fi
   "$@"
 }
+
+# A per-user LaunchAgent that runs one script of this directory.
+#   install_launch_agent LABEL PLIST LOG SCHEDULE_XML SCRIPT ARG
+# The agent's PATH is spelled out: launchd's own has no docker.
+install_launch_agent() {
+  local label="$1" plist="$2" log_file="$3" schedule="$4" script="$5" arg="$6" value
+  require_cmd launchctl
+  for value in "$plist" "$log_file" "$script"; do
+    case "$value" in *[\<\>\&]*) die "a path with < > or & cannot go into a LaunchAgent: $value" ;; esac
+  done
+  mkdir -p "$(dirname "$plist")"
+  cat >"$plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>$label</string>
+<key>ProgramArguments</key><array><string>/bin/bash</string><string>$script</string><string>$arg</string></array>
+<key>EnvironmentVariables</key><dict><key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+$schedule
+<key>StandardOutPath</key><string>$log_file</string>
+<key>StandardErrorPath</key><string>$log_file</string>
+</dict></plist>
+PLIST
+  launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+  launchctl bootstrap "gui/$(id -u)" "$plist"
+  log "installed: $plist (log: $log_file)"
+}
+
+uninstall_launch_agent() {
+  require_cmd launchctl
+  launchctl bootout "gui/$(id -u)/$1" 2>/dev/null || true
+  rm -f "${2:?}"
+  log "removed: $2"
+}

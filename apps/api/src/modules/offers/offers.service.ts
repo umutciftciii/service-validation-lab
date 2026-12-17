@@ -43,7 +43,7 @@ import {
   contactDisclosureSupersededException,
   readContactSharingConfig,
 } from '../contact-sharing/contact-sharing.config';
-import { TransactionalMailService } from '../notifications/transactional-mail.service';
+import { CriticalMailOutbox, enqueueCreditRefunded, enqueueMatchNotices, enqueueOfferNotSelected } from '../notifications/critical-mail-outbox.service';
 import { ProviderReviewsService } from '../provider-reviews/provider-reviews.service';
 import { CustomerOfferActionDto } from './dto/customer-offer-action.dto';
 import { RefundOfferCreditDto } from './dto/refund-offer-credit.dto';
@@ -111,7 +111,7 @@ export class OffersService {
 
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
-    @Inject(TransactionalMailService) private readonly mail: TransactionalMailService,
+    @Inject(CriticalMailOutbox) private readonly criticalMail: CriticalMailOutbox,
     @Inject(ProviderReviewsService) private readonly reviews: ProviderReviewsService,
   ) {}
 
@@ -335,17 +335,12 @@ export class OffersService {
    * third bar, specific to this path.
    */
   async refundOfferCredit(id: string, dto: RefundOfferCreditDto, user: AuthUser) {
-    const result = await this.refundOfferCreditRecord(id, dto, user);
+    const { notices, ...result } = await this.refundOfferCreditRecord(id, dto, user);
 
-    // After the ledger row is committed, and driven by that row: every figure
-    // in the message is read back from the transaction the refund wrote, never
-    // from a live balance. The provider is told a credit came back and how
-    // much; the operations reason and the operator's note stay in the admin
-    // surfaces, which is why the mail reads `reason` and never the audit row.
-    await this.notify(
-      () => this.mail.sendCreditRefunded(result.refundTransaction.id),
-      `offer ${id}`,
-    );
+    // After the commit. The notice was booked with the refund, and every figure
+    // in it is read back from the ledger row the refund wrote. The operations
+    // reason and the operator's note stay in the admin surfaces.
+    await this.criticalMail.deliverNow(notices);
 
     return result;
   }
@@ -361,6 +356,7 @@ export class OffersService {
           where: { id },
           select: {
             id: true,
+            requestId: true,
             providerId: true,
             creditCost: true,
             creditSpentTransactionId: true,
@@ -427,6 +423,7 @@ export class OffersService {
           refundTransaction,
           /** The net of everything this refund wrote — the same figure the e-mail and the web report. */
           settlement,
+          notices: await enqueueCreditRefunded(tx, refundTransaction.id, offer.requestId),
         };
       },
       { label: 'offers.refundOfferCredit' },
@@ -695,14 +692,9 @@ export class OffersService {
         version: dto.contactDisclosureVersion?.trim().toLowerCase() || null,
       });
 
-      // Both halves of the match, then the offers the cascade closed. All of it
-      // after the transaction committed, and each message keyed on its own
-      // offer, so a retry of this request re-sends nothing.
-      await this.notify(() => this.mail.sendMatchNotifications(offerId), `offer ${offerId}`);
-      await this.notify(
-        () => this.mail.sendOfferNotSelected(accepted.rejectedOfferIds),
-        `request ${requestId}`,
-      );
+      // Both halves of the match, then the offers the cascade closed: booked by
+      // the accept transaction, sent now that it has committed.
+      await this.criticalMail.deliverNow(accepted.notices);
 
       return this.withProviderReviewSummary(accepted.detail);
     }
@@ -721,9 +713,11 @@ export class OffersService {
     // write, so a round that closes (an acceptance, an expiry, a cancel)
     // cannot slip between the check and the update. An offer of a closed or
     // earlier round is history: 409 OFFER_ROUND_CLOSED.
+    let notices: string[] = [];
     const updated = await runSerializable(
       this.prisma,
       async (tx) => {
+        notices = [];
         const offerRound = await tx.offer.findUniqueOrThrow({
           where: { id: offerId },
           select: { status: true, matchRoundId: true, providerId: true },
@@ -755,7 +749,7 @@ export class OffersService {
           });
         }
 
-        return tx.offer.updateMany({
+        const written = await tx.offer.updateMany({
           where: {
             id: offerId,
             status: { in: [...CUSTOMER_ACTIONABLE_OFFER_STATUSES] },
@@ -773,6 +767,12 @@ export class OffersService {
             ...(status === OfferStatus.REJECTED ? { rejectedAt: now } : {}),
           },
         });
+        // A hand-rejected offer earns the same message the cascade sends. A
+        // shortlisted one does not: nothing has been decided yet.
+        if (written.count === 1 && status === OfferStatus.REJECTED) {
+          notices = await enqueueOfferNotSelected(tx, [offerId]);
+        }
+        return written;
       },
       { label: 'offers.updateRequestOfferAction' },
     );
@@ -807,11 +807,7 @@ export class OffersService {
       include: customerOfferInclude,
     });
 
-    // A hand-rejected offer earns the same message the cascade sends. A
-    // shortlisted one does not: nothing has been decided yet.
-    if (status === OfferStatus.REJECTED) {
-      await this.notify(() => this.mail.sendOfferNotSelected([offerId]), `offer ${offerId}`);
-    }
+    await this.criticalMail.deliverNow(notices);
 
     return this.withProviderReviewSummary(toCustomerOfferDetail(offer));
   }
@@ -1075,7 +1071,13 @@ export class OffersService {
 
         return {
           detail: toCustomerOfferDetail(accepted),
-          rejectedOfferIds: closing.map((entry) => entry.id),
+          notices: [
+            ...(await enqueueMatchNotices(tx, offerId)),
+            ...(await enqueueOfferNotSelected(
+              tx,
+              closing.map((entry) => entry.id),
+            )),
+          ],
         };
       },
       { label: 'offers.acceptRequestOffer' },

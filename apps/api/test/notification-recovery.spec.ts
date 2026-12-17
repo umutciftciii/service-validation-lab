@@ -575,7 +575,11 @@ describe('outbox sweeps', () => {
   it('lists every outbox template in exactly one family', () => {
     expect(new Set(OUTBOX_TEMPLATES).size).toBe(OUTBOX_TEMPLATES.length);
     expect(OUTBOX_TEMPLATES).toEqual(expect.arrayContaining(['request-published', 'request-available']));
-    expect(OUTBOX_FAMILIES.map((family) => family.job)).toEqual(['request-expiry', 'showcase-placement-expiry']);
+    expect(OUTBOX_FAMILIES.map((family) => family.job)).toEqual([
+      'notification-delivery',
+      'request-expiry',
+      'showcase-placement-expiry',
+    ]);
   });
 });
 
