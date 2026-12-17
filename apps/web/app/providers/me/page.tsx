@@ -22,6 +22,9 @@ import { ProviderShell } from '../provider-shell';
 import { ProviderStatusNotice } from '../provider-status-notice';
 import { providerOfferStatusLabel, providerStatusBadgeClass } from '../provider-ui';
 import { DeliveryModeBadge } from '../../request-fields/delivery-mode-badge';
+import { privatePageMetadata } from '../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Hizmet veren paneli');
 
 type MyProviderPageProps = { searchParams: Promise<{ application?: string }> };
 
@@ -267,7 +270,7 @@ export default async function MyProviderPage({ searchParams }: MyProviderPagePro
               <p>Eşleşen talepleri inceleyip ilk teklifinizi gönderebilirsiniz.</p>
             </div>
           ) : (
-            <div className="tablewrap">
+            <div className="tablewrap" role="region" aria-label="Uygun talepler tablosu" tabIndex={0}>
               <table className="pdash-table">
                 <thead>
                   <tr>

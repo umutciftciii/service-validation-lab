@@ -18,6 +18,9 @@ import { ProviderStatusNotice } from '../provider-status-notice';
 import { readCreditBalance, readListOrNull } from '../provider-data';
 import { providerStatusBadgeClass } from '../provider-ui';
 import { AccountContactCard } from './account-contact-card';
+import { privatePageMetadata } from '../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('İşletme profili');
 
 type ProviderPreviewPageProps = {
   params: Promise<{ id: string }>;

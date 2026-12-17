@@ -33,14 +33,14 @@ const cols: Array<{ title: string; links: Array<{ label: string; href: string }>
       { label: 'Taleplerim', href: '/requests/my' },
     ],
   },
+  /*
+   * Only what can be read. The terms of use, the privacy notice and the rest
+   * are not written yet (U-02), and a link to nowhere under their names said
+   * they were. Each joins this list with the page it opens.
+   */
   {
     title: 'Yasal',
-    links: [
-      { label: 'Kullanım Şartları', href: '#' },
-      { label: 'Gizlilik', href: '#' },
-      { label: 'KVKK', href: '#' },
-      { label: 'Çerez Politikası', href: '#' },
-    ],
+    links: [{ label: 'İletişim Bilgisi Paylaşımı', href: '/sozlesmeler/iletisim-paylasimi' }],
   },
 ];
 
@@ -80,9 +80,7 @@ export function SiteFooter({ isAuthenticated = false }: SiteFooterProps = {}) {
             © {new Date().getFullYear()} TakTick. Tüm hakları saklıdır. <ReleaseVersion />
           </div>
           <nav className="lp-footer-legal" aria-label="Yasal">
-            <Link href="#">Kullanım Şartları</Link>
-            <Link href="#">Gizlilik</Link>
-            <Link href="#">KVKK</Link>
+            <Link href="/sozlesmeler/iletisim-paylasimi">İletişim Bilgisi Paylaşımı</Link>
           </nav>
         </div>
       </div>

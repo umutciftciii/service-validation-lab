@@ -23,6 +23,9 @@ import {
   PurchaseTermsDocuments,
 } from '../package-purchases/purchase-terms-documents';
 import { AutoRenewControls } from './auto-renew-controls';
+import { privatePageMetadata } from '../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Paketlerim');
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -202,7 +205,7 @@ export default async function ProviderSubscriptionsPage({ params, searchParams }
               <span className="pdash-section-count">{past.length}</span>
             </h2>
           </div>
-          <div className="pdash-table-scroll">
+          <div className="pdash-table-scroll" role="region" aria-label="Paketler tablosu" tabIndex={0}>
             <table className="pdash-table">
               <thead>
                 <tr>

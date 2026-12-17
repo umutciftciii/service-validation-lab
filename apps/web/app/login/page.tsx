@@ -9,6 +9,9 @@ import {
   isCredentialRefusal,
   readTurnstileWebConfig,
 } from '../../lib/turnstile';
+import { privatePageMetadata } from '../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Giriş yap');
 
 type LoginPageProps = {
   searchParams: Promise<{

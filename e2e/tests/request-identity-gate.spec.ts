@@ -511,7 +511,7 @@ async function leaveThroughLoginCta(page: Page, back: string): Promise<void> {
 async function signOut(page: Page): Promise<void> {
   await page.goto(new URL('/', page.url()).toString(), { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Kullanıcı menüsü').click();
-  await page.locator('[role="menu"] button').filter({ hasText: /Çıkış/i }).click();
+  await page.locator('[data-account-menu] button').filter({ hasText: /Çıkış/i }).click();
   await expect(page).toHaveURL(/\/login/);
 }
 

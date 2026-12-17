@@ -1,8 +1,11 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
+
+export const metadata: Metadata = { title: 'Sayfa bulunamadı · TakTick' };
 
 export default function NotFound() {
   return (
-    <main>
+    <main id="icerik">
       <div className="page-narrow">
         <span className="kicker">404</span>
         <h1 className="page-title">Sayfa bulunamadı</h1>

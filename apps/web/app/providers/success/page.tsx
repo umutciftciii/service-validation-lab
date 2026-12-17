@@ -1,6 +1,9 @@
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { APPLY_HINT_COOKIE, isProviderClaimEnabled } from '../../../lib/provider-claim';
+import { privatePageMetadata } from '../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Başvurunuz alındı');
 
 /**
  * The application confirmation.
@@ -19,7 +22,7 @@ export default async function ProviderSuccessPage() {
     : null;
 
   return (
-    <main>
+    <main id="icerik">
       <div className="page-narrow">
         <section>
           <span className="kicker">Başvuru alındı</span>

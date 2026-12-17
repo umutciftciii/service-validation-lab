@@ -5,6 +5,9 @@ import { IconArrowLeft } from '../../landing-icons';
 import { PanelShell } from '../../panel-shell';
 import { initialPackageRefundSelection } from '../../../lib/package-refund';
 import { NewTicketForm } from '../new-ticket-form';
+import { privatePageMetadata } from '../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Yeni destek talebi');
 
 /**
  * Opening a ticket, from either panel.

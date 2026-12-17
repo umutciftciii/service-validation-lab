@@ -45,7 +45,7 @@ describe('AuthFrame', () => {
 
   it('marks the poster as complementary, labelled, and the frame as the split one', () => {
     expect(html).toMatch(/<aside class="auth-poster" aria-label="TakTick hesabı">/);
-    expect(html).toMatch(/<main class="auth-screen auth-screen-split">/);
+    expect(html).toMatch(/<main id="icerik" class="auth-screen auth-screen-split">/);
   });
 
   it('places the poster left only from the desktop breakpoint up', () => {
@@ -87,8 +87,10 @@ describe('SiteFooter', () => {
 
   it('keeps the legal links in their own landmark, outside the folding groups', () => {
     const legal = html.slice(indexOf(html, '<nav class="lp-footer-legal" aria-label="Yasal">'));
-    for (const name of ['Kullanım Şartları', 'Gizlilik', 'KVKK']) {
-      expect(legal).toContain(`>${name}</a>`);
-    }
+    expect(legal).toContain('href="/sozlesmeler/iletisim-paylasimi"');
+  });
+
+  it('links to nothing that does not exist (U-02, U-11)', () => {
+    expect(html).not.toContain('href="#"');
   });
 });

@@ -4,6 +4,9 @@ import { AuthFrame } from '../auth-frame';
 import { apiUrl, readApiMessage } from '../api-base';
 import { PASSWORD_MIN_LENGTH } from '../../lib/password-policy';
 import { PasswordFields } from '../password-criteria';
+import { privatePageMetadata } from '../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Şifre sıfırlama');
 
 type ResetPasswordPageProps = {
   searchParams: Promise<{

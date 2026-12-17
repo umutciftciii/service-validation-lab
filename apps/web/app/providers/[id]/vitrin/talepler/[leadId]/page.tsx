@@ -23,6 +23,9 @@ import { OfferPriceField } from '../../../../offer-price-field';
 import { OfferScheduleFields, OfferScheduleNotice } from '../../../../offer-schedule-fields';
 import { isOfferScheduleErrorCode } from '@taktic/shared';
 import { NO_FREE_OFFERS_TEXT } from '../../../../../../lib/showcase-free-offers';
+import { privatePageMetadata } from '../../../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Vitrin talebi');
 
 type LeadPageProps = {
   params: Promise<{ id: string; leadId: string }>;

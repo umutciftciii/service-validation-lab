@@ -13,6 +13,9 @@ import { markThreadRead } from '../mark-read';
 import { MessagingFrame } from '../panel-frame';
 import { ThreadSkeleton } from '../skeletons';
 import { ThreadView } from '../thread-view';
+import { privatePageMetadata } from '../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Mesajlaşma');
 
 type ThreadPageProps = {
   params: Promise<{ threadId: string }>;

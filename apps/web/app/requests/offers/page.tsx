@@ -9,6 +9,9 @@ import {
 import { IconArrowRight, IconPlus } from '../../landing-icons';
 import { CustomerShell } from '../customer-shell';
 import { loadCustomerOffers, loadCustomerRequests } from '../customer-panel-data';
+import { privatePageMetadata } from '../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Teklifler');
 
 /**
  * Every offer the customer has received, across all of their requests.
