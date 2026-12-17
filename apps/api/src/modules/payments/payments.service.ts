@@ -18,7 +18,7 @@ import {
   packagePurchaseOmit,
 } from '../package-purchases/package-purchases.service';
 import { CreateCheckoutSessionDto } from './dto/create-checkout-session.dto';
-import { assertMockCheckoutPermitted } from './mock-payment-availability';
+import { assertMockCheckoutPermitted, isMockPaymentPermitted } from './mock-payment-availability';
 import {
   PaymentProviderKind,
   resolvePaymentProviderKind,
@@ -69,10 +69,14 @@ export class PaymentsService {
    * credential, no store id, no endpoint.
    */
   readPaymentMode() {
+    const provider = resolvePaymentProviderKind();
     return {
-      provider: resolvePaymentProviderKind(),
+      provider,
       mode: 'test' as const,
       liveEnabled: false as const,
+      // Whether a purchase can be opened here at all: the same rule the
+      // checkout refuses by, so a screen never offers a button that cannot work.
+      checkoutAvailable: provider !== 'mock' || isMockPaymentPermitted(),
     };
   }
 

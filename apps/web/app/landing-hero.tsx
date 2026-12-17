@@ -192,8 +192,8 @@ export function LandingHero({
             ))}
           </h1>
           <p className="lp-hero-sub">
-            Talebin kategoriye özel sorularla netleşir, kalite skoruyla puanlanır ve yalnızca
-            bölgende çalışan onaylı işletmelere iletilir. Teklif almak ücretsiz.
+            Talebin kategoriye özel sorularla netleşir, kalite skoruyla puanlanır. Onu yalnız
+            bölgendeki uygun ve onaylı işletmeler görür. Teklif almak ücretsiz.
           </p>
 
           <div className="lp-hero-search" ref={wrapperRef}>

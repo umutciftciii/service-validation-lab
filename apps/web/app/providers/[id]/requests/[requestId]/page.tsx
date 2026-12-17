@@ -4,6 +4,7 @@ import {
   apiFetch,
   fetchOrNotFound,
   getCurrentUser,
+  type OfferCostPreview,
   ProviderRequestDetail,
   RequestQualityBreakdownComponent,
   formatPrice,
@@ -27,6 +28,7 @@ import {
   formatBudgetRange,
 } from '../../../provider-ui';
 import { createOfferAction } from './actions';
+import { OfferCostPanel } from '../../vitrin/talepler/[leadId]/offer-cost-panel';
 import { OfferPriceField } from '../../../offer-price-field';
 import { OfferScheduleFields, OfferScheduleNotice } from '../../../offer-schedule-fields';
 import { OfferSubmitRefusalNotice } from '../../../offer-submit-refusal';
@@ -69,7 +71,20 @@ export default async function ProviderRequestDetailPage({
   // inactive or unpriced, and offering is impossible.
   const offerCreditCost = request.offerCreditCost;
   const canOffer = request.canOffer;
-  const hasEnoughCredit = offerCreditCost !== null && creditBalance >= offerCreditCost;
+  /*
+   * What would really pay for this offer, asked of the API rather than guessed
+   * from the balance: a provider with quota or an unlimited period may offer
+   * with no credit at all. When it cannot be read the form stays usable and
+   * the API decides on submit, as it always does.
+   */
+  const costPreview =
+    canOffer && !request.existingOffer ? await readOfferCost(id, requestId) : null;
+  const expectedCreditCost = costPreview?.creditCost ?? offerCreditCost;
+  const offerBlocked =
+    costPreview?.kind === 'INSUFFICIENT_CREDITS' || costPreview?.kind === 'DAILY_LIMIT';
+  // Only a one-time credit moves the balance.
+  const spendsCredits =
+    !costPreview || costPreview.kind === 'CREDITS' || costPreview.kind === 'INSUFFICIENT_CREDITS';
   // The detail payload already carries the balance for an approved provider;
   // the credits route is only consulted when it does not.
   const sidebarBalance = request.providerCreditBalance ?? (await readCreditBalance(id));
@@ -162,8 +177,10 @@ export default async function ProviderRequestDetailPage({
             <p style={{ whiteSpace: 'pre-wrap', margin: 0, fontSize: 14 }}>
               {request.description ?? 'Müşteri ek açıklama yazmadı.'}
             </p>
-            {request.addressNote ? (
-              <p className="pdash-card-sub">Adres notu: {request.addressNote}</p>
+            {request.hasAddressNote ? (
+              <p className="pdash-card-sub" data-testid="address-note-withheld">
+                Müşteri bir adres notu bıraktı. Not, teklifiniz kabul edilirse açılır.
+              </p>
             ) : null}
           </section>
 
@@ -248,12 +265,14 @@ export default async function ProviderRequestDetailPage({
               ) : null}
             </div>
 
-            {canOffer && offerCreditCost !== null ? (
+            {canOffer && offerCreditCost !== null && spendsCredits ? (
               <p className="pdash-card-sub">
                 Bu teklif <strong data-testid="offer-credit-cost">{offerCreditCost}</strong> kredi
                 kullanır. Bakiyen{' '}
                 <strong data-testid="provider-credit-balance">{creditBalance}</strong>.
               </p>
+            ) : costPreview ? (
+              <OfferCostPanel preview={costPreview} />
             ) : (
               <p className="pdash-card-sub">
                 Mevcut kredi: <strong>{creditBalance}</strong>
@@ -373,7 +392,7 @@ export default async function ProviderRequestDetailPage({
                   refuses the submit if they differ, so the provider is never
                   charged a price they did not see. It never sets the charge.
                 */}
-                <input type="hidden" name="expectedCreditCost" value={offerCreditCost ?? ''} />
+                <input type="hidden" name="expectedCreditCost" value={expectedCreditCost ?? ''} />
                 {/* B-04: what was typed comes back after a refused submit. */}
                 <OfferFormDraft providerId={id} requestId={requestId} restore={Boolean(offerError)} />
 
@@ -400,16 +419,16 @@ export default async function ProviderRequestDetailPage({
                   <textarea name="internalNote" placeholder="Müşteri görmez, sadece sizin notunuz" />
                 </label>
 
-                {offerCreditCost !== null ? (
+                {costPreview?.kind === 'CREDITS' ? (
                   <p
                     className="pdash-card-sub"
                     style={{ paddingTop: 12, borderTop: '1px solid var(--color-divider)' }}
                   >
-                    Teklif sonrası bakiye: <strong>{creditBalance - offerCreditCost}</strong> kredi
+                    Teklif sonrası bakiye: <strong>{creditBalance - costPreview.creditCost}</strong> kredi
                   </p>
                 ) : null}
 
-                {canOffer && !hasEnoughCredit ? (
+                {costPreview?.kind === 'INSUFFICIENT_CREDITS' ? (
                   <div className="pdash-notice pdash-notice-warn">
                     Teklif göndermek için {offerCreditCost} kredi gerekir; bakiyeniz {creditBalance}.
                   </div>
@@ -418,9 +437,10 @@ export default async function ProviderRequestDetailPage({
                 <button
                   className="pdash-btn pdash-btn-primary pdash-btn-block"
                   type="submit"
-                  disabled={!canOffer || !hasEnoughCredit}
+                  disabled={offerBlocked}
                 >
-                  Teklifi Gönder{offerCreditCost !== null ? ` · ${offerCreditCost} kredi` : ''}
+                  Teklifi Gönder
+                  {spendsCredits && offerCreditCost !== null ? ` · ${offerCreditCost} kredi` : ''}
                 </button>
 
                 <p className="pdash-card-sub">{refundPolicy.unviewedOfferRefundNotice}</p>
@@ -431,6 +451,15 @@ export default async function ProviderRequestDetailPage({
       </div>
     </ProviderShell>
   );
+}
+
+/** The API's preview of this offer's cost, or null when it cannot be read. */
+async function readOfferCost(providerId: string, requestId: string): Promise<OfferCostPreview | null> {
+  try {
+    return await apiFetch<OfferCostPreview>(`/providers/${providerId}/requests/${requestId}/offer-cost`);
+  } catch {
+    return null;
+  }
 }
 
 function renderBreakdownRows(breakdown: Record<string, RequestQualityBreakdownComponent> | null) {

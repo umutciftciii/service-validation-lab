@@ -25,6 +25,7 @@ import { runSerializable } from '../../common/serializable-transaction';
 import type { AuthUser } from '../auth/auth.types';
 import { assertDeltaPermissions } from '../auth/delta-permissions';
 import { PrismaService } from '../../prisma/prisma.service';
+import { answerableQuestionWhere } from '../questions/answerable-question-types';
 import { ShowcasePlacementService } from '../showcase/showcase-placement.service';
 import { activeProviderInviteFilter } from '../provider-invites/provider-invites.constants';
 import {
@@ -65,6 +66,7 @@ import {
   serializeQuestion,
   type QuestionWithRules,
 } from './category-serialization';
+import { searchCategories } from './category-search';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { ResolveRoutingDto } from './dto/resolve-routing.dto';
 import { resolveRequestedStatus } from './dto/update-category-status.dto';
@@ -360,7 +362,7 @@ export class CategoriesService {
       ...(includeInactive
         ? {}
         : { status: ServiceCategoryStatus.ACTIVE, kind: ServiceCategoryKind.LEAF }),
-      ...(q
+      ...(q && includeInactive
         ? {
             OR: [
               { name: { contains: q, mode: 'insensitive' } },
@@ -371,29 +373,33 @@ export class CategoriesService {
         : {}),
     };
 
-    const query = {
-      where,
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      take: limit,
-    } satisfies Prisma.ServiceCategoryFindManyArgs;
+    const orderBy = [{ sortOrder: 'asc' }, { name: 'asc' }] satisfies Prisma.ServiceCategoryOrderByWithRelationInput[];
 
     // Two shapes rather than one filtered afterwards: the public response never
     // computes the provider count, so there is no field for a later change to
     // forget to strip.
     if (!includeInactive) {
-      const publicCategories = await this.prisma.serviceCategory.findMany({
-        ...query,
+      // A search reads the whole public list and is answered in memory, where
+      // Turkish letters, endings and synonyms can be matched (U-06); the limit
+      // applies to what it found.
+      const listed = await this.prisma.serviceCategory.findMany({
+        where,
+        orderBy,
+        ...(q ? {} : { take: limit }),
         include: {
           parent: { select: { id: true, name: true, slug: true } },
           _count: { select: publicCategoryCounts },
         },
       });
+      const publicCategories = q ? searchCategories(listed, q).slice(0, limit) : listed;
 
       return publicCategories.map((category) => withoutPageContent(withoutOperatorColumns(category)));
     }
 
     const categories = await this.prisma.serviceCategory.findMany({
-      ...query,
+      where,
+      orderBy,
+      take: limit,
       include: {
         parent: { select: { id: true, name: true, slug: true } },
         _count: { select: operatorCategoryCounts() },
@@ -453,7 +459,7 @@ export class CategoriesService {
     const include = {
       parent: { select: { id: true, name: true, slug: true } },
       questions: {
-        where: includeInactive ? {} : { isActive: true },
+        where: includeInactive ? {} : { isActive: true, ...answerableQuestionWhere },
         orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }],
         include: questionWithRulesInclude,
       },

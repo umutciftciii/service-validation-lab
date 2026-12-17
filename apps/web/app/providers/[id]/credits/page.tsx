@@ -20,6 +20,7 @@ import {
 } from '../../../../lib/api';
 import { IconArrowRight } from '../../../landing-icons';
 import { createPackagePurchaseAction } from '../package-purchases/actions';
+import { SALES_CLOSED_TEXT, SalesClosedNotice } from '../package-purchases/sales-closed';
 import { PurchaseTermsConsent } from '../package-purchases/purchase-terms-consent';
 import {
   CREDIT_BALANCE_LIMIT_MESSAGE,
@@ -243,16 +244,20 @@ export default async function ProviderCreditsPage({
         </span>
       </div>
 
-      <div className="pdash-notice" data-testid="payment-mode-notice" style={{ marginTop: 24 }}>
-        <span>
-          <strong>Test ödemesi:</strong>{' '}
-          {paymentMode.provider === 'lemon-squeezy-test'
-            ? 'Paket satın alma akışı Lemon Squeezy sandbox (test) ortamında çalışır. Gerçek bir tahsilat yapılmaz ve kartınızdan para çekilmez; yalnızca test kartları kabul edilir.'
-            : 'Paket satın alma akışı uygulama içi mock ödeme ile çalışır. Gerçek ödeme sağlayıcısı veya gerçek kart işlemi yoktur.'}{' '}
-          Krediler yalnızca doğrulanmış ödeme bildirimi sonrasında hesabınıza yüklenir.{' '}
-          <Link href={`/providers/${id}/package-purchases`}>Geçmiş satın almalarımı gör</Link>
-        </span>
-      </div>
+      {paymentMode.checkoutAvailable ? (
+        <div className="pdash-notice" data-testid="payment-mode-notice" style={{ marginTop: 24 }}>
+          <span>
+            <strong>Test ödemesi:</strong>{' '}
+            {paymentMode.provider === 'lemon-squeezy-test'
+              ? 'Paket satın alma akışı Lemon Squeezy sandbox (test) ortamında çalışır. Gerçek bir tahsilat yapılmaz ve kartınızdan para çekilmez; yalnızca test kartları kabul edilir.'
+              : 'Paket satın alma akışı uygulama içi mock ödeme ile çalışır. Gerçek ödeme sağlayıcısı veya gerçek kart işlemi yoktur.'}{' '}
+            Krediler yalnızca doğrulanmış ödeme bildirimi sonrasında hesabınıza yüklenir.{' '}
+            <Link href={`/providers/${id}/package-purchases`}>Geçmiş satın almalarımı gör</Link>
+          </span>
+        </div>
+      ) : (
+        <SalesClosedNotice />
+      )}
 
       <div className="pdash-notice" style={{ marginTop: 16 }}>
         <span>
@@ -280,7 +285,7 @@ export default async function ProviderCreditsPage({
         </p>
       ) : null}
 
-      {purchaseTerms.required && activePackages.length > 0 ? (
+      {paymentMode.checkoutAvailable && purchaseTerms.required && activePackages.length > 0 ? (
         <PurchaseTermsDocuments terms={purchaseTerms} />
       ) : null}
 
@@ -351,27 +356,31 @@ export default async function ProviderCreditsPage({
                 </div>
 
                 <div className="pkg-foot">
-                  <form action={createPackagePurchaseAction} className="pdash-form">
-                    <input type="hidden" name="providerId" value={id} />
-                    <input type="hidden" name="packageId" value={creditPackage.id} />
-                    <label className="pdash-form-row">
-                      <span>Not (isteğe bağlı)</span>
-                      <input name="providerNote" placeholder="Satın alma için kısa not" />
-                    </label>
-                    {purchaseTerms.required ? (
-                      <>
-                        <input type="hidden" name="returnTo" value="credits" />
-                        <PurchaseTermsConsent
-                          version={purchaseTerms.version}
-                          buttonLabel="Test Ödemesiyle Paket Al"
-                        />
-                      </>
-                    ) : (
-                      <button className="pdash-btn pdash-btn-primary pdash-btn-block" type="submit">
-                        Test Ödemesiyle Paket Al
-                      </button>
-                    )}
-                  </form>
+                  {!paymentMode.checkoutAvailable ? (
+                    <span className="pkg-note">{SALES_CLOSED_TEXT}</span>
+                  ) : (
+                    <form action={createPackagePurchaseAction} className="pdash-form">
+                      <input type="hidden" name="providerId" value={id} />
+                      <input type="hidden" name="packageId" value={creditPackage.id} />
+                      <label className="pdash-form-row">
+                        <span>Not (isteğe bağlı)</span>
+                        <input name="providerNote" placeholder="Satın alma için kısa not" />
+                      </label>
+                      {purchaseTerms.required ? (
+                        <>
+                          <input type="hidden" name="returnTo" value="credits" />
+                          <PurchaseTermsConsent
+                            version={purchaseTerms.version}
+                            buttonLabel="Test Ödemesiyle Paket Al"
+                          />
+                        </>
+                      ) : (
+                        <button className="pdash-btn pdash-btn-primary pdash-btn-block" type="submit">
+                          Test Ödemesiyle Paket Al
+                        </button>
+                      )}
+                    </form>
+                  )}
                   <span className="pkg-note">Krediler süresizdir.</span>
                 </div>
               </article>

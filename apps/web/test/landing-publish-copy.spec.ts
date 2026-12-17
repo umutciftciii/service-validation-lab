@@ -113,6 +113,33 @@ describe('the copy pair', () => {
   });
 });
 
+describe('the figures on the home page (U-10)', () => {
+  it('counts every category, shows ten, and prints no invented figure', async () => {
+    publishPolicy(true);
+    routes['/categories'] = () =>
+      Response.json(
+        Array.from({ length: 12 }, (_, index) => ({
+          id: `c${index}`,
+          slug: `kategori-${index}`,
+          name: `Kategori ${index}`,
+          description: null,
+        })),
+      );
+    const markup = await renderHome();
+    const text = textOf(markup);
+    expect(text).toContain('Aktif kategori 12');
+    expect(markup.match(/class="lp-cat-card"/g)).toHaveLength(10);
+    expect(text).not.toContain('%100');
+    expect(text).not.toContain('Talep geçerliliği');
+  });
+
+  it('shows no count when the categories could not be read', async () => {
+    publishPolicy(true);
+    routes['/categories'] = () => new Response('down', { status: 503 });
+    expect(textOf(await renderHome())).not.toContain('Aktif kategori');
+  });
+});
+
 describe('the home page', () => {
   it('shows the instant wording with the switch on', async () => {
     publishPolicy(true);
@@ -154,8 +181,9 @@ describe('the home page', () => {
     for (const state of [true, false]) {
       publishPolicy(state);
       const text = textOf(await renderHome());
-      // The provider value proposition: about what a provider sees.
-      expect(text, String(state)).toContain('İncelenmiş talepler.');
+      // The provider value proposition promises no review in either state (U-08).
+      expect(text, String(state)).toContain('Ayrıntılı talepler.');
+      expect(text, String(state)).not.toContain('yayına alınmadan önce incelenir');
       // The FAQ about the provider application: a real operator process.
       expect(text, String(state)).toContain('ekibimiz başvurunu inceler');
     }

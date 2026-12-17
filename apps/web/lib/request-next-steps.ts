@@ -10,9 +10,9 @@
 export const NEXT_STEPS_TITLE = 'Sırada ne var?';
 
 const REVIEW_SENTENCE =
-  'Talebiniz ön incelemeden geçtikten sonra bölgenizdeki onaylı hizmet verenlere iletilir ve 14 gün boyunca teklif alır.';
+  'Talebiniz ön incelemeden geçtikten sonra yayına alınır ve 14 gün boyunca teklife açık kalır. Bölgenizde uygun, onaylı hizmet veren varsa talebiniz onlara iletilir; yoksa bunu talep sayfanızda görürsünüz.';
 const INSTANT_SENTENCE =
-  'Talebiniz bölgenizdeki onaylı hizmet verenlere iletilir ve 14 gün boyunca teklif alır.';
+  'Talebiniz hemen yayına alınır ve 14 gün boyunca teklife açık kalır. Bölgenizde uygun, onaylı hizmet veren varsa talebiniz onlara iletilir; yoksa bunu talep sayfanızda görürsünüz.';
 
 export function nextStepsNoteText(autoPublishEnabled: boolean): string {
   return autoPublishEnabled ? INSTANT_SENTENCE : REVIEW_SENTENCE;
@@ -25,8 +25,8 @@ export function nextStepsNoteText(autoPublishEnabled: boolean): string {
  * an operator, and with instant publish on there is none.
  */
 const REVIEW_INTRO =
-  'Soruları yanıtla, talebin ön incelemeden geçtikten sonra bölgendeki onaylı ustalara iletilir.';
-const INSTANT_INTRO = 'Soruları yanıtla, talebin bölgendeki uygun hizmet verenlere iletilir.';
+  'Soruları yanıtla; talebin ön incelemeden geçtikten sonra bölgendeki onaylı hizmet verenlerin tekliflerine açılır.';
+const INSTANT_INTRO = 'Soruları yanıtla; talebin bölgendeki uygun hizmet verenlerin tekliflerine açılır.';
 
 export function requestFormIntroText(autoPublishEnabled: boolean): string {
   return autoPublishEnabled ? INSTANT_INTRO : REVIEW_INTRO;
@@ -56,7 +56,7 @@ const REVIEW_LANDING: LandingPublishCopy = {
 const INSTANT_LANDING: LandingPublishCopy = {
   trustCard: {
     title: 'Onaylı hizmet verenlere iletim',
-    desc: 'Talebin bölgendeki uygun ve onaylı hizmet verenlere iletilir; teklifler onlardan toplanır.',
+    desc: 'Talebini yalnız bölgendeki uygun ve onaylı hizmet verenler görür ve teklif verebilir.',
   },
   heroCard: { label: 'Onaylı hizmet verenler', value: 'Her talep' },
 };

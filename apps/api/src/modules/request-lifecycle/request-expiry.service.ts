@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { MatchRoundStatus, Prisma, ServiceRequestStatus } from '@prisma/client';
+import { MatchRoundStatus, OfferStatus, Prisma, ServiceRequestStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RequestExpiryOutbox } from '../notifications/request-expiry-outbox.service';
+import { CUSTOMER_ACTIONABLE_OFFER_STATUSES } from '../offers/offer-transitions';
 import { DEFAULT_REQUEST_LIFECYCLE_SCAN_LIMIT } from './request-lifecycle.constants';
 import { transitionRoundToExpired } from '../match-rounds/match-round-transitions';
 
@@ -35,6 +36,12 @@ export type RequestExpiryResult = {
  * concurrent run, an offer accept (MATCHED), a cancellation or a completion has
  * already moved matches nothing and is counted as skipped. Running the job
  * twice over the same candidate set therefore changes exactly one row once.
+ *
+ * The round's offers that nobody decided on end with it: SUBMITTED, VIEWED and
+ * SHORTLISTED become EXPIRED in the same transaction. Only the status moves.
+ * The credit stays with the unviewed-offer rule, which reads `viewedAt` and
+ * the offer's own refund moment and never the status, so an offer that expired
+ * unread is still paid back once, by the one worker that pays it.
  *
  * # The two phases, and why they are two
  *
@@ -144,6 +151,17 @@ export class RequestExpiryService {
           // The round expires with it, same expiredAt, conditional on OPEN
           // with no winner; a disagreement throws and rolls both back.
           await transitionRoundToExpired(tx, { roundId: candidate.id, expiredAt });
+
+          // Conditional on still being undecided: a withdrawal that committed
+          // first keeps its own outcome.
+          await tx.offer.updateMany({
+            where: {
+              requestId: candidate.requestId,
+              matchRoundId: candidate.id,
+              status: { in: [...CUSTOMER_ACTIONABLE_OFFER_STATUSES] },
+            },
+            data: { status: OfferStatus.EXPIRED },
+          });
 
           return { expired: true, enqueued: await this.outbox.enqueue(tx, candidate.requestId) };
         });

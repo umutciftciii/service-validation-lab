@@ -383,6 +383,48 @@ test.describe('session lifecycle', () => {
     }
   });
 
+  // U-07: this button used to leave the screen with the session still alive.
+  for (const app of ['web', 'admin'] as const) {
+    test(`"çıkış yap" in the warning ends the session on the server (${app})`, async ({ browser }) => {
+      const actor = await Actor.open(browser, app, primaryRuntime);
+
+      try {
+        if (app === 'web') {
+          const account = await createCustomer();
+          await actor.loginToWeb(account.email, account.password);
+          await actor.gotoWeb('/requests/my');
+        } else {
+          const account = await createAdmin();
+          await actor.loginToAdmin(account.email, account.password);
+          await actor.gotoAdmin('/requests');
+        }
+        const sessionId = await sessionIdOf(actor.page);
+        const cookies = await actor.page.context().cookies();
+
+        await idleFor(sessionId, 30 * 60 - 90);
+        const signOut = actor.page.getByTestId('session-warning-logout');
+        await expect(signOut).toBeVisible({ timeout: 45_000 });
+        await signOut.click();
+        // Signed out on purpose, so not the "your session expired" screen.
+        await expect(actor.page).toHaveURL(/\/login$/);
+
+        const stored = await prisma().session.findUniqueOrThrow({ where: { id: sessionId } });
+        expect(stored.revokedAt).not.toBeNull();
+
+        // A copy of the old cookie opens nothing.
+        await actor.page.context().addCookies(cookies);
+        if (app === 'web') {
+          await actor.gotoWeb('/requests/my');
+        } else {
+          await actor.gotoAdmin('/requests');
+        }
+        await expect(actor.page).toHaveURL(/\/login/);
+      } finally {
+        await actor.close();
+      }
+    });
+  }
+
   test('moving the browser clock changes nothing about the session', async ({ browser }) => {
     const account = await createCustomer();
     const actor = await Actor.open(browser, 'customer', primaryRuntime);

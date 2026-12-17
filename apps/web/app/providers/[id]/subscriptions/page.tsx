@@ -5,6 +5,7 @@ import {
   ProviderEntitlement,
   ProviderEntitlements,
   PurchasableOfferPackage,
+  PaymentMode,
   PurchaseTerms,
   apiFetch,
   fetchOrNotFound,
@@ -14,6 +15,7 @@ import {
 } from '../../../../lib/api';
 import { ProviderShell } from '../../provider-shell';
 import { createPackagePurchaseAction } from '../package-purchases/actions';
+import { SALES_CLOSED_TEXT, SalesClosedNotice } from '../package-purchases/sales-closed';
 import { PurchaseTermsConsent } from '../package-purchases/purchase-terms-consent';
 import {
   CREDIT_BALANCE_LIMIT_MESSAGE,
@@ -70,15 +72,16 @@ export default async function ProviderSubscriptionsPage({ params, searchParams }
   // credits and offers screens do: ProviderAccessGuard answers 403 for another
   // provider's id and for one that names nothing, and that is the shared 404
   // rather than an error boundary.
-  const [entitlements, catalogue, purchaseTerms] = await Promise.all([
+  const [entitlements, catalogue, purchaseTerms, paymentMode] = await Promise.all([
     fetchOrNotFound(() => apiFetch<ProviderEntitlements>(`/providers/${id}/entitlements`)),
     fetchOrNotFound(() => apiFetch<OfferPackageCatalogue>(`/providers/${id}/offer-packages`)),
     // CMP-006 PR-A. `required: false` while the API's gate is closed.
     apiFetch<PurchaseTerms>('/payments/purchase-terms'),
+    apiFetch<PaymentMode>('/payments/mode'),
   ]);
   const termsError = kosullar ? (PURCHASE_TERMS_ERROR_MESSAGES[kosullar] ?? null) : null;
   const balanceLimitError = purchaseRefusal === 'bakiye-siniri' ? CREDIT_BALANCE_LIMIT_MESSAGE : null;
-  const anyPurchasable = catalogue.packages.some((item) => item.purchasable);
+  const anyPurchasable = paymentMode.checkoutAvailable && catalogue.packages.some((item) => item.purchasable);
 
   const active = entitlements.entitlements.filter((item) => item.usable || item.queued);
   const past = entitlements.entitlements.filter((item) => !item.usable && !item.queued);
@@ -160,6 +163,7 @@ export default async function ProviderSubscriptionsPage({ params, searchParams }
             <span>{termsError}</span>
           </p>
         ) : null}
+        {paymentMode.checkoutAvailable ? null : <SalesClosedNotice />}
         {purchaseTerms.required && anyPurchasable ? (
           <PurchaseTermsDocuments terms={purchaseTerms} />
         ) : null}
@@ -167,6 +171,7 @@ export default async function ProviderSubscriptionsPage({ params, searchParams }
         <PackageGroup
           providerId={id}
           termsVersion={purchaseTerms.required ? purchaseTerms.version : null}
+          salesOpen={paymentMode.checkoutAvailable}
           title="Aylık kota paketleri"
           note={`Belirli sayıda teklif kredisi, satın alma anından itibaren ${catalogue.periodDays} gün geçerli. Kullanılmayan kota devretmez.`}
           packages={quota}
@@ -174,6 +179,7 @@ export default async function ProviderSubscriptionsPage({ params, searchParams }
         <PackageGroup
           providerId={id}
           termsVersion={purchaseTerms.required ? purchaseTerms.version : null}
+          salesOpen={paymentMode.checkoutAvailable}
           title="Kategori limitsiz paketler"
           note={`Yalnızca aşağıda yazan kategorilerde geçerlidir ve ${catalogue.periodDays} gün sürer. Diğer kategorilerdeki teklifleriniz kredi bakiyenizden düşmeye devam eder.`}
           packages={unlimited}
@@ -181,6 +187,7 @@ export default async function ProviderSubscriptionsPage({ params, searchParams }
         <PackageGroup
           providerId={id}
           termsVersion={purchaseTerms.required ? purchaseTerms.version : null}
+          salesOpen={paymentMode.checkoutAvailable}
           title="Tek seferlik kredi paketleri"
           note="Süresi dolmaz, kredi bakiyenize eklenir."
           packages={oneTime}
@@ -314,6 +321,7 @@ function EntitlementCard({
 function PackageGroup({
   providerId,
   termsVersion,
+  salesOpen,
   title,
   note,
   packages,
@@ -321,6 +329,7 @@ function PackageGroup({
   providerId: string;
   /** The purchase-terms version to accept, or null while the gate is closed. */
   termsVersion: string | null;
+  salesOpen: boolean;
   title: string;
   note: string;
   packages: PurchasableOfferPackage[];
@@ -392,7 +401,9 @@ function PackageGroup({
             </div>
 
             <div className="pkg-foot">
-              {pkg.purchasable ? (
+              {!salesOpen ? (
+                <span className="pkg-note">{SALES_CLOSED_TEXT}</span>
+              ) : pkg.purchasable ? (
                 <form action={createPackagePurchaseAction} className="pdash-form">
                   <input type="hidden" name="providerId" value={providerId} />
                   <input type="hidden" name="packageId" value={pkg.id} />
