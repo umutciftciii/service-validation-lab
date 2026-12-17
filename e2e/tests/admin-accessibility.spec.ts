@@ -37,6 +37,7 @@ const LIST_SCREENS = [
   '/providers',
   '/customers',
   '/support',
+  '/support/contact',
   '/finance',
   '/finance/credit-ledger',
   '/finance/manual-adjustments',

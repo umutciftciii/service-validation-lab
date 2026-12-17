@@ -35,7 +35,7 @@ const HOME_ROW = 'Genel görünüm';
 const FULL_MENU: Array<[group: string, rows: string[]]> = [
   ['Talepler', ['Tüm talepler', 'Şikayet edilen talepler', 'Teklifsiz talepler', 'Hizmet aksaklıkları']],
   ['Teklifler', ['Tüm teklifler']],
-  ['Kişiler', ['Hizmet verenler', 'Güvenilirlik', 'Hizmet alanlar', 'Destek talepleri']],
+  ['Kişiler', ['Hizmet verenler', 'Güvenilirlik', 'Hizmet alanlar', 'Destek talepleri', 'İletişim mesajları']],
   [
     'Finans',
     [

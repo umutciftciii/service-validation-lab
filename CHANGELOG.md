@@ -22,6 +22,15 @@ are in [docs/release.md](docs/release.md).
 
 ### Added
 
+- U-09: `/iletisim`, a contact page that needs no account, linked from the
+  login and password-reset screens and the footer. Messages are protected by
+  Turnstile and a limit of five per address in ten minutes, are kept in the
+  database, and wait under "İletişim mesajları" in the panel, where staff with
+  `SUPPORT_WRITE` mark them answered (who and when is recorded). The support
+  mailbox is told the topic only; nothing is mailed to the unproven address.
+  Migration `20261217230000_contact_messages`: two new tables.
+- U-14: `/yardim`, with one help page for customers and one for providers. The
+  refund window and the publishing rule on them follow the operations settings.
 - M-06, H-05: "Hizmet tamamlandı" asks for a confirmation first, and a second
   attempt is told the job is already marked done. The provider who won it is
   mailed once and sees the completion date on the offer and in the offer list.

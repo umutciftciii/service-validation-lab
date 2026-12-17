@@ -57,7 +57,7 @@ function HeaderNav({ user, providerId }: SiteHeaderProps) {
         <Link href="/categories">Kategoriler</Link>
         <Link href="/#nasil-calisir">Nasıl çalışır</Link>
         <Link href="/providers/register">Hizmet veren ol</Link>
-        <Link href="/#lp-sss">Yardım</Link>
+        <Link href="/yardim">Yardım</Link>
       </nav>
     );
   }
@@ -67,7 +67,7 @@ function HeaderNav({ user, providerId }: SiteHeaderProps) {
       <nav className="lp-nav" aria-label="Site navigation">
         <Link href="/categories">Kategoriler</Link>
         <Link href="/requests/my">Taleplerim</Link>
-        <Link href="/#lp-sss">Yardım</Link>
+        <Link href="/yardim">Yardım</Link>
       </nav>
     );
   }

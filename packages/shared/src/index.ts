@@ -11,6 +11,15 @@ export {
 } from './support-tickets';
 
 export {
+  CONTACT_MESSAGE_BODY_MAX_LENGTH,
+  CONTACT_MESSAGE_BODY_MIN_LENGTH,
+  CONTACT_MESSAGE_NAME_MAX_LENGTH,
+  CONTACT_MESSAGE_TOPICS,
+  CONTACT_MESSAGE_TOPIC_LABELS,
+} from './contact-messages';
+export type { ContactMessageTopic } from './contact-messages';
+
+export {
   DEFAULT_SAFE_REDIRECT,
   safeRedirectPath,
   safeRedirectPathOrNull,
