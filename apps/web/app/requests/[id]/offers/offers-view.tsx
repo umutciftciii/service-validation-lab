@@ -202,7 +202,7 @@ function OfferRow({
         */}
         {closed ? (
           <p className="cdash-offer-sub" data-testid="offer-closed-note">
-            {CLOSED_OFFER_TEXT}
+            {closedOfferText(offer)}
           </p>
         ) : (
           <div className="cdash-offer-actions">
@@ -334,7 +334,7 @@ function CompareTable({
                       karar, sonuçlarının yazılı olduğu ekranda onaylanır.
                     */}
                     {offerIsClosed(offer) ? (
-                      <span className="cdash-offer-sub">{CLOSED_OFFER_TEXT}</span>
+                      <span className="cdash-offer-sub">{closedOfferText(offer)}</span>
                     ) : (
                       <Link
                         className={
@@ -393,7 +393,11 @@ const OFFER_STATUS_LABELS: Record<OfferStatus, string> = {
 const CLOSED_OFFER_TEXT = 'Talep kapandığı için kapatıldı';
 
 function offerIsClosed(offer: RequestOfferPreview): boolean {
-  return offer.status === 'CANCELLED';
+  return offer.status === 'CANCELLED' || offer.status === 'EXPIRED';
+}
+
+function closedOfferText(offer: RequestOfferPreview): string {
+  return offer.status === 'EXPIRED' ? 'Talebin süresi dolduğu için kapandı' : CLOSED_OFFER_TEXT;
 }
 
 function offerStatusLabel(status: OfferStatus): string {

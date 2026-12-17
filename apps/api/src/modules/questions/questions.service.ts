@@ -18,6 +18,7 @@ import {
   questionWithRulesInclude,
   serializeQuestion,
 } from '../categories/category-serialization';
+import { isAnswerableQuestionType } from './answerable-question-types';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { ReplaceQuestionConditionsDto } from './dto/replace-question-conditions.dto';
 import { ReplaceRouterRulesDto } from './dto/replace-router-rules.dto';
@@ -58,6 +59,7 @@ export class QuestionsService {
     const systemField = dto.systemField ?? null;
     const isRouter = dto.isRouter ?? false;
 
+    assertTypeSelectable(dto.type);
     assertSystemFieldTypeMatches(systemField, dto.type);
     assertRouterShape({ category, isRouter, systemField, type: dto.type });
 
@@ -96,6 +98,10 @@ export class QuestionsService {
       dto.systemField !== undefined ? dto.systemField : existing.systemField;
     const nextIsRouter = dto.isRouter !== undefined ? dto.isRouter : existing.isRouter;
 
+    // A question that already has the type stays editable; it is off the form either way.
+    if (nextType !== existing.type) {
+      assertTypeSelectable(nextType);
+    }
     assertSystemFieldTypeMatches(nextSystemField, nextType);
     assertRouterShape({
       category,
@@ -449,6 +455,14 @@ function assertRouterShape(input: {
 
   if (input.systemField !== null) {
     throw new BadRequestException('Yönlendirme sorusu bir sistem alanına bağlanamaz');
+  }
+}
+
+function assertTypeSelectable(type: ServiceRequestQuestionType) {
+  if (!isAnswerableQuestionType(type)) {
+    throw new BadRequestException(
+      'Fotoğraf sorusu henüz kullanılamıyor: talep formunda dosya yükleme yok.',
+    );
   }
 }
 

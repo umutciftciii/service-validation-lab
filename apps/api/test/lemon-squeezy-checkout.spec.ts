@@ -540,6 +540,7 @@ describe('what the screens are allowed to read about the configuration', () => {
       provider: 'lemon-squeezy-test',
       mode: 'test',
       liveEnabled: false,
+      checkoutAvailable: true,
     });
     expect(JSON.stringify(response.body)).not.toContain(PLACEHOLDER_API_KEY);
     expect(JSON.stringify(response.body)).not.toContain(PLACEHOLDER_WEBHOOK_SECRET);

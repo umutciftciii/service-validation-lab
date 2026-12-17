@@ -55,8 +55,16 @@ const questionTypes: QuestionType[] = [
   'NUMBER',
   'BOOLEAN',
   'DATE',
-  'IMAGE',
 ];
+
+/**
+ * IMAGE is missing from the list on purpose (M-01): the form has no upload
+ * yet, so the API refuses a new one and no form shows an old one. A question
+ * that already has the type keeps it, so it can still be edited.
+ */
+function selectableTypes(current: QuestionType | undefined): QuestionType[] {
+  return current === 'IMAGE' ? [...questionTypes, 'IMAGE'] : questionTypes;
+}
 
 /**
  * The request field each binding stands in for, and the question type it has to
@@ -729,7 +737,7 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   NUMBER: 'Sayı',
   BOOLEAN: 'Evet / Hayır',
   DATE: 'Tarih',
-  IMAGE: 'Fotoğraf',
+  IMAGE: 'Fotoğraf (formda gösterilmez)',
 };
 
 function optionCountNote(question: Question): string | null {
@@ -956,7 +964,7 @@ function QuestionFields({ question, allowRouter }: { question?: Question; allowR
         <label className="field field-4">
           <span>Tip</span>
           <select name="type" defaultValue={question?.type ?? 'TEXT'}>
-            {questionTypes.map((type) => (
+            {selectableTypes(question?.type).map((type) => (
               <option key={type} value={type}>
                 {type}
               </option>

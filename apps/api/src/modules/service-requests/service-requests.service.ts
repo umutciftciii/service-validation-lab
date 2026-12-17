@@ -48,6 +48,7 @@ import {
   enqueueRequestCancellationNotices,
   RequestCancellationOutbox,
 } from '../notifications/request-cancellation-outbox.service';
+import { answerableQuestionWhere } from '../questions/answerable-question-types';
 import { resolveVisibleQuestionIds } from '../questions/question-visibility';
 import { ShowcaseLeadLifecycleService } from '../showcase/showcase-lead-lifecycle.service';
 import { RequestDraftsService } from '../request-drafts/request-drafts.service';
@@ -452,7 +453,9 @@ export class ServiceRequestsService {
       where: { id: routing.category.id },
       include: {
         questions: {
-          where: { isActive: true },
+          // The questions the form shows — a type nobody can answer is neither
+          // asked for nor owed (M-01).
+          where: { isActive: true, ...answerableQuestionWhere },
           orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }],
           include: {
             conditions: {
