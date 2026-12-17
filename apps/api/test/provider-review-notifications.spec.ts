@@ -16,6 +16,7 @@ import {
   type TestContext,
 } from './harness';
 import { alignRoundWithRequest } from './match-round-fixtures';
+import { withoutRecordIds } from './opaque-ids';
 
 let ctx: TestContext;
 
@@ -94,11 +95,14 @@ function ids(job: Job) {
 /** Everything a mail must never carry: the comment, the customer's name, phones and addresses. */
 const LEAKS = /Harika|Ayşe|0555|example\.test|Müşteri|gizli not/;
 
+/** A review id that spells a phone prefix, as a random one does now and then (#185). */
+const REVIEW_ID = 'cmvgnkp8c00555abcd1500wxy';
+
 describe('provider review notifications', () => {
   it('review-received goes to the provider once, without the comment or the customer', async () => {
     const job = await completedJob();
     const review = await ctx.prisma.providerReview.create({
-      data: { ...ids(job), rating: 5, comment: 'Harika iş, teşekkürler Ayşe' },
+      data: { id: REVIEW_ID, ...ids(job), rating: 5, comment: 'Harika iş, teşekkürler Ayşe' },
     });
     const mail = ctx.app.get(TransactionalMailService);
 
@@ -108,7 +112,7 @@ describe('provider review notifications', () => {
     const sent = ctx.notifications.ofTemplate('review-received');
     expect(sent).toHaveLength(1);
     expect(sent[0]!.to).toBe(job.owner.email);
-    expect(JSON.stringify(sent[0]!.data)).not.toMatch(LEAKS);
+    expect(withoutRecordIds(sent[0]!.data)).not.toMatch(LEAKS);
     expect(sent[0]!.data?.rating).toBe('5');
     expect(sent[0]!.data?.fullName).toBe(job.provider.contactName);
     expect(sent[0]!.data?.requestNumber).toBe(job.request.requestNumber);
@@ -127,7 +131,7 @@ describe('provider review notifications', () => {
   it('review-received is not sent for a removed review', async () => {
     const job = await completedJob();
     const review = await ctx.prisma.providerReview.create({
-      data: { ...ids(job), rating: 3, removedAt: new Date() },
+      data: { id: REVIEW_ID, ...ids(job), rating: 3, removedAt: new Date() },
     });
     await ctx.app.get(TransactionalMailService).sendReviewReceived(review.id);
     expect(ctx.notifications.ofTemplate('review-received')).toHaveLength(0);
@@ -167,7 +171,7 @@ describe('provider review notifications', () => {
     expect(sent[0]!.data?.reasonLabel).toBe('İletişim bilgisi içeriyor');
     expect(sent[0]!.data?.requestNumber).toBe(job.request.requestNumber);
     expect(sent[0]!.data?.supportUrl).toContain('/destek');
-    expect(JSON.stringify(sent[0]!.data)).not.toMatch(/Harika|0555|gizli not|example\.test/);
+    expect(withoutRecordIds(sent[0]!.data)).not.toMatch(/Harika|0555|gizli not|example\.test/);
 
     const key = `review-removed:${review.id}:${removedAt.toISOString()}`;
     const logs = await ctx.prisma.notificationLog.findMany({
@@ -220,7 +224,7 @@ describe('provider review notifications', () => {
       userId: reporter.id,
     });
     const review = await ctx.prisma.providerReview.create({
-      data: { ...ids(job), rating: 1, comment: 'Harika değil' },
+      data: { id: REVIEW_ID, ...ids(job), rating: 1, comment: 'Harika değil' },
     });
     const report = await ctx.prisma.providerReviewReport.create({
       data: {
@@ -244,7 +248,7 @@ describe('provider review notifications', () => {
     expect(sent[0]!.data?.requestNumber).toBe(job.request.requestNumber);
     expect(sent[0]!.data?.adminReviewUrl).toContain(`/provider-reviews/${review.id}`);
     expect(sent[0]!.data?.accountUrl).toBeNull();
-    expect(JSON.stringify(sent[0]!.data)).not.toMatch(LEAKS);
+    expect(withoutRecordIds(sent[0]!.data)).not.toMatch(LEAKS);
 
     const logs = await ctx.prisma.notificationLog.findMany({
       where: { template: 'review-report-new-for-support' },
@@ -274,7 +278,7 @@ describe('provider review notifications', () => {
     expect(invitation?.data?.accountUrl).toContain('/account');
     // The review link carries the request id, a random string that may spell
     // "0555" by chance; it is taken out before the phone check.
-    expect(JSON.stringify(invitation?.data).split(job.request.id).join('')).not.toMatch(/0555|example\.test/);
+    expect(withoutRecordIds(invitation?.data)).not.toMatch(/0555|example\.test/);
 
     await setReviewsEnabled(false);
     expect(await mail.composeRetryMessage('review-invitation', invitationKey)).toBeNull();
@@ -292,7 +296,7 @@ describe('provider review notifications', () => {
     expect(await mail.composeRetryMessage('review-invitation', invitationKey)).not.toBeNull();
 
     const review = await ctx.prisma.providerReview.create({
-      data: { ...ids(job), rating: 4, comment: 'Harika' },
+      data: { id: REVIEW_ID, ...ids(job), rating: 4, comment: 'Harika' },
     });
     expect(await mail.composeRetryMessage('review-invitation', invitationKey)).toBeNull();
 
@@ -301,7 +305,7 @@ describe('provider review notifications', () => {
     const received = await mail.composeRetryMessage('review-received', receivedKey);
     expect(received?.to).toBe(job.owner.email);
     expect(received?.data?.rating).toBe('4');
-    expect(JSON.stringify(received?.data)).not.toMatch(LEAKS);
+    expect(withoutRecordIds(received?.data)).not.toMatch(LEAKS);
 
     // review-report-new-for-support: from the report row; null for an unknown id.
     const report = await ctx.prisma.providerReviewReport.create({
@@ -318,7 +322,7 @@ describe('provider review notifications', () => {
     );
     expect(forSupport?.to).toBe(DEFAULT_SUPPORT_INBOX_EMAIL);
     expect(forSupport?.data?.reasonLabel).toBe('Diğer');
-    expect(JSON.stringify(forSupport?.data)).not.toMatch(LEAKS);
+    expect(withoutRecordIds(forSupport?.data)).not.toMatch(LEAKS);
     expect(
       await mail.composeRetryMessage('review-report-new-for-support', 'review-report-new:nope'),
     ).toBeNull();

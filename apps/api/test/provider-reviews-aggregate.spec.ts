@@ -19,6 +19,7 @@ import {
   type TestContext,
 } from './harness';
 import { alignRoundWithRequest } from './match-round-fixtures';
+import { withoutRecordIds } from './opaque-ids';
 
 let ctx: TestContext;
 
@@ -97,6 +98,7 @@ async function completedJob(fixture: ProviderFixture) {
 async function review(
   fixture: ProviderFixture,
   data: {
+    id?: string;
     rating: number;
     comment?: string | null;
     createdAt?: Date;
@@ -111,6 +113,7 @@ async function review(
       offerId: job.offer.id,
       providerId: fixture.provider.id,
       customerUserId: job.customer.id,
+      ...(data.id ? { id: data.id } : {}),
       rating: data.rating,
       comment: data.comment ?? null,
       ...(data.createdAt ? { createdAt: data.createdAt } : {}),
@@ -126,6 +129,9 @@ const publicUrl = (providerId: string) => `/providers/${providerId}/reviews/publ
 
 /** The strings every fixture plants that must never reach a public body. */
 const PII_PATTERN = /Müşteri |0555|@example\.test|TR-TEST|User /;
+
+/** A review id that spells a phone prefix — the one that failed CI in #185. */
+const PHONE_LIKE_ID = 'cmvgnkp8c00555abcd1500wxy';
 
 describe('provider review aggregate', () => {
   it('averages live rows only, to two decimals, with a distribution', async () => {
@@ -271,7 +277,7 @@ describe('provider review aggregate', () => {
   it('public items carry only rating, comment, month and category — never a name, phone, e-mail or request number', async () => {
     await setReviewsEnabled(true);
     const fixture = await providerFixture();
-    await review(fixture, { rating: 5, comment: 'Zamanında geldi.' });
+    await review(fixture, { id: PHONE_LIKE_ID, rating: 5, comment: 'Zamanında geldi.' });
     await review(fixture, { rating: 4, comment: 'Temiz çalıştı.' });
     await review(fixture, { rating: 3 });
 
@@ -288,10 +294,11 @@ describe('provider review aggregate', () => {
     ]);
     expect(body.items[0].month).toMatch(/^\d{4}-\d{2}$/);
     expect(body.items[0].categoryName).toMatch(/^Klima /);
-    // Ids and the cursor are blanked first, as below: a cuid may spell "0555"
-    // by chance, and in CI it did, at the same counter, run after run.
-    const text = JSON.stringify(body).replace(/"(id|[a-zA-Z]+Id|nextCursor)":"[^"]*"/g, '"$1":""');
-    expect(text).not.toMatch(PII_PATTERN);
+    // Ids are taken out first, as below: a cuid may spell "0555" by chance,
+    // and in CI it did, at the same counter, run after run.
+    expect(body.items.map((item: { id: string }) => item.id)).toContain(PHONE_LIKE_ID);
+    expect(body.nextCursor).toBeNull();
+    expect(withoutRecordIds(body)).not.toMatch(PII_PATTERN);
   });
 
   it('labels a public item with its Istanbul calendar month, not the UTC one (TIMEZONE-001)', async () => {
@@ -427,9 +434,8 @@ describe('provider review aggregate', () => {
       resolution: null,
     });
 
-    // Ids are blanked first: a random cuid may spell "0555" by chance.
-    const text = JSON.stringify(body).replace(/"(id|[a-zA-Z]+Id)":"[^"]*"/g, '"$1":""');
-    expect(text).not.toMatch(/Müşteri |0555|@example\.test|User |Gizli not|customer/i);
+    // Ids are taken out first: a random cuid may spell "0555" by chance.
+    expect(withoutRecordIds(body)).not.toMatch(/Müşteri |0555|@example\.test|User |Gizli not|customer/i);
 
     // The owner alone (or a SUPER_ADMIN) may look at the panel.
     await request(ctx.server)
