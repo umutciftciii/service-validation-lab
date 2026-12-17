@@ -12,6 +12,8 @@ import {
   resetDatabase,
   serviceRequestPayload,
   type TestContext,
+  loginAs,
+  storedRequest,
 } from './harness';
 
 /**
@@ -207,7 +209,13 @@ describe('POST /service-requests preferred date range', () => {
     });
     expect(stored.preferredDate?.toISOString()).toBe(`${today}T00:00:00.000Z`);
     expect(stored.preferredDateEnd?.toISOString()).toBe(`${end}T00:00:00.000Z`);
-    expect(response.body.preferredDateEnd).toBe(`${end}T00:00:00.000Z`);
+
+    const { customerId } = await storedRequest(ctx.prisma, response);
+    const read = await request(ctx.server)
+      .get(`/service-requests/my/${response.body.id}`)
+      .set('Cookie', await loginAs(ctx.prisma, customerId!))
+      .expect(200);
+    expect(read.body.preferredDateEnd).toBe(`${end}T00:00:00.000Z`);
   });
 
   it('accepts "Bugün" with both ends today, and refuses it otherwise', async () => {
@@ -312,8 +320,9 @@ describe('POST /service-requests preferred date range', () => {
         .post('/service-requests')
         .send(serviceRequestPayload(category.slug, urgency ? { urgency } : {}))
         .expect(201);
-      expect(response.body.preferredDate).toBeNull();
-      expect(response.body.preferredDateEnd).toBeNull();
+      const row = await storedRequest(ctx.prisma, response);
+      expect(row.preferredDate).toBeNull();
+      expect(row.preferredDateEnd).toBeNull();
     }
   });
 });

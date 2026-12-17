@@ -13,6 +13,7 @@ import {
 // re-export does not put the name in this module's own scope.
 import type { SupportTicketStatus } from './formatters';
 
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { readMarketplacePublishPolicy } from './request-next-steps';
@@ -1288,10 +1289,58 @@ export async function fetchOrNotFound<T>(loader: () => Promise<T>): Promise<T> {
   }
 }
 
-export async function getCurrentUser() {
+/** Gaps a restart or a proxy produces; worth one more try. */
+const TRANSIENT_STATUSES = new Set([502, 503, 504]);
+const CURRENT_USER_RETRY_DELAY_MS = 300;
+
+/**
+ * One lookup per render: the layout and the page below it get the same answer,
+ * rather than a header that says "signed out" above a signed-in page.
+ */
+const loadCurrentUser = cache(async (): Promise<AuthUser | null> => {
   try {
     return await apiFetch<AuthUser>('/auth/me');
-  } catch {
+  } catch (error) {
+    if (isNoSession(error)) return null;
+    // `fetch` itself rejecting means the API could not be reached.
+    if (error instanceof ApiError && !TRANSIENT_STATUSES.has(error.status)) throw error;
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, CURRENT_USER_RETRY_DELAY_MS));
+  try {
+    return await apiFetch<AuthUser>('/auth/me');
+  } catch (error) {
+    if (isNoSession(error)) return null;
+    throw error;
+  }
+});
+
+function isNoSession(error: unknown) {
+  return error instanceof ApiError && (error.status === 401 || error.status === 403);
+}
+
+/**
+ * Who is signed in, or null when the API says nobody is.
+ *
+ * Throws when the API cannot answer. "I could not find out" must never read as
+ * "nobody": every panel page turns null into a redirect to the login screen,
+ * so a one-second gap used to sign people out in front of their own data. The
+ * route's error boundary offers to try again instead.
+ */
+export async function getCurrentUser(): Promise<AuthUser | null> {
+  return loadCurrentUser();
+}
+
+/**
+ * The same answer for a page that only words itself by it (a header, a
+ * marketing page, a receipt) and must stay up while the API is away. Never use
+ * it to decide a redirect or whose details a form carries.
+ */
+export async function getCurrentUserForDisplay(): Promise<AuthUser | null> {
+  try {
+    return await loadCurrentUser();
+  } catch (error) {
+    console.error('Could not read the current session', error instanceof ApiError ? error.status : 'unreachable');
     return null;
   }
 }

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 // its place in the cascade.
 import { archivo } from './fonts';
 import './globals.css';
-import { apiFetch, getCurrentUser, type ProviderDashboard } from '../lib/api';
+import { apiFetch, getCurrentUserForDisplay, type ProviderDashboard } from '../lib/api';
 import { rootMetadata } from '../lib/seo-metadata';
 import { EarlyInput } from './early-input';
 import { PublicChrome } from './public-chrome';
@@ -30,7 +30,7 @@ type RootLayoutProps = {
 };
 
 export default async function RootLayout({ children }: RootLayoutProps) {
-  const user = await getCurrentUser();
+  const user = await getCurrentUserForDisplay();
 
   let providerId: string | null = null;
   if (user?.role === 'PROVIDER') {

@@ -1658,3 +1658,11 @@ export async function makePromotionEligible(prisma: PrismaClient, providerId: st
   }
   await declareBusinessRegistration(prisma, providerId);
 }
+
+/**
+ * The stored row of a request the public endpoint has just created. Its answer
+ * names the request and no more, so what was written is asserted here.
+ */
+export function storedRequest(prisma: PrismaClient, response: { body: { id: string } }) {
+  return prisma.serviceRequest.findUniqueOrThrow({ where: { id: response.body.id } });
+}
