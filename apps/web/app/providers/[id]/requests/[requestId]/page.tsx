@@ -162,8 +162,10 @@ export default async function ProviderRequestDetailPage({
             <p style={{ whiteSpace: 'pre-wrap', margin: 0, fontSize: 14 }}>
               {request.description ?? 'Müşteri ek açıklama yazmadı.'}
             </p>
-            {request.addressNote ? (
-              <p className="pdash-card-sub">Adres notu: {request.addressNote}</p>
+            {request.hasAddressNote ? (
+              <p className="pdash-card-sub" data-testid="address-note-withheld">
+                Müşteri bir adres notu bıraktı. Not, teklifiniz kabul edilirse açılır.
+              </p>
             ) : null}
           </section>
 

@@ -727,6 +727,89 @@ describe('contact sharing — who may read the details', () => {
     expect(JSON.stringify(response.body)).not.toContain('passwordHash');
   });
 
+  /**
+   * U-01. The note can say exactly where the customer lives, so it has one
+   * reader: the provider whose offer was accepted. Eligible providers see the
+   * neighbourhood (they cannot price without it) and that a note exists.
+   */
+  it('opens the address note to the accepted offer only, never before it', async () => {
+    const NOTE = 'Moda Cad. No 12 D 4, arka blok';
+    const fixture = await matchingFixture();
+    await ctx.prisma.serviceRequest.update({
+      where: { id: fixture.serviceRequest.id },
+      data: { neighborhood: 'Caferağa Mah', addressNote: NOTE },
+    });
+    const winner = await addOffer(fixture.category.id, fixture.serviceRequest.id);
+    const loser = await addOffer(fixture.category.id, fixture.serviceRequest.id);
+
+    for (const reader of [winner, loser]) {
+      const detail = await request(ctx.server)
+        .get(`/providers/${reader.provider.id}/requests/${fixture.serviceRequest.id}`)
+        .set('Cookie', reader.cookie)
+        .expect(200);
+      expect(detail.body.neighborhood).toBe('Caferağa Mah');
+      expect(detail.body.hasAddressNote).toBe(true);
+      expect(detail.body).not.toHaveProperty('addressNote');
+    }
+    await expectNoContactLeak(
+      [winner, loser].flatMap((reader): Array<[string, string]> => [
+        [`/providers/${reader.provider.id}/requests`, reader.cookie],
+        [`/providers/${reader.provider.id}/requests/${fixture.serviceRequest.id}`, reader.cookie],
+        [`/providers/${reader.provider.id}/offers`, reader.cookie],
+        [`/providers/${reader.provider.id}/offers/${reader.offerId}`, reader.cookie],
+      ]),
+      [NOTE],
+    );
+
+    await acceptDisclosure(fixture.serviceRequest.id);
+    enableContactSharing();
+    await request(ctx.server)
+      .post(acceptUrl(fixture.serviceRequest.id, winner.offerId))
+      .set('Cookie', fixture.customerCookie)
+      .send({ action: 'ACCEPT' })
+      .expect(201);
+
+    const opened = await request(ctx.server)
+      .get(providerContactUrl(winner.provider.id, winner.offerId))
+      .set('Cookie', winner.cookie)
+      .expect(200);
+    expect(opened.body.location).toEqual({
+      city: fixture.serviceRequest.city,
+      district: fixture.serviceRequest.district,
+      neighborhood: 'Caferağa Mah',
+      addressNote: NOTE,
+    });
+
+    const refused = await request(ctx.server)
+      .get(providerContactUrl(loser.provider.id, loser.offerId))
+      .set('Cookie', loser.cookie)
+      .expect(404);
+    expect(JSON.stringify(refused.body)).not.toContain(NOTE);
+    await expectNoContactLeak(
+      [[`/providers/${loser.provider.id}/offers/${loser.offerId}`, loser.cookie]],
+      [NOTE],
+    );
+  });
+
+  it('keeps the note closed for a match made under the wording that promised so', async () => {
+    const { serviceRequest, winner } = await matchedFixture();
+    await ctx.prisma.serviceRequest.update({
+      where: { id: serviceRequest.id },
+      data: { addressNote: 'Zemin kat' },
+    });
+    await ctx.prisma.contactRevealEvent.updateMany({
+      where: { requestId: serviceRequest.id },
+      data: { disclosureVersion: 'taktic-2026-08-v1' },
+    });
+
+    const response = await request(ctx.server)
+      .get(providerContactUrl(winner.provider.id, winner.offerId))
+      .set('Cookie', winner.cookie)
+      .expect(200);
+    expect(response.body.customer.customerPhone).toBeTruthy();
+    expect(response.body.location.addressNote).toBeNull();
+  });
+
   it('refuses the losing provider, other parties and anonymous callers', async () => {
     const { serviceRequest, winner, loser, category } = await matchedFixture();
 

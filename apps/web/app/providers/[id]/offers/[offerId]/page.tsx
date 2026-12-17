@@ -248,6 +248,30 @@ export default async function ProviderOfferDetailPage({
                     )}
                   </dd>
                 </div>
+                {matchedContact.contact.location ? (
+                  <>
+                    <div className="pdash-info-row">
+                      <dt>Konum</dt>
+                      <dd data-testid="matched-contact-location">
+                        {[
+                          matchedContact.contact.location.city,
+                          matchedContact.contact.location.district,
+                          matchedContact.contact.location.neighborhood,
+                        ]
+                          .filter(Boolean)
+                          .join(' / ')}
+                      </dd>
+                    </div>
+                    {matchedContact.contact.location.addressNote ? (
+                      <div className="pdash-info-row">
+                        <dt>Adres notu</dt>
+                        <dd style={{ whiteSpace: 'pre-wrap' }} data-testid="matched-contact-address-note">
+                          {matchedContact.contact.location.addressNote}
+                        </dd>
+                      </div>
+                    ) : null}
+                  </>
+                ) : null}
                 <div className="pdash-info-row">
                   <dt>Paylaşım</dt>
                   <dd>{formatDateTime(matchedContact.contact.revealedAt)}</dd>

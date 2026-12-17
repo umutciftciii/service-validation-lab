@@ -911,8 +911,13 @@ export function RequestForm({
                   name="addressNote"
                   placeholder="Ek bilgi / yol tarifi"
                   defaultValue={initialDraft?.addressNote}
+                  aria-describedby="address-note-help"
                   aria-invalid={fieldError('addressNote') ? true : undefined}
                 />
+                <span className="help-text" id="address-note-help">
+                  Yalnız teklifini kabul ettiğiniz hizmet veren görür. Açık adresinizi açıklamaya değil,
+                  buraya yazın.
+                </span>
                 {fieldError('addressNote') ? (
                   <span className="field-error" role="alert" data-testid="contact-details-error">
                     {fieldError('addressNote')}
