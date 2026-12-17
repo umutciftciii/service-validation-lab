@@ -27,12 +27,22 @@ import { turnstileHeaders } from '../../../../lib/turnstile';
 export async function completeRequestAction(formData: FormData) {
   const requestId = readFormString(formData, 'requestId');
 
-  await apiFetch<CustomerServiceRequest>(`/service-requests/${requestId}/complete`, {
-    method: 'POST',
-  });
+  // M-06: a second tab, a double click or an operator may have moved the
+  // request first. The API writes nothing then, and the page says which it was.
+  let refused: 'already' | 'closed' | null = null;
+
+  try {
+    await apiFetch<CustomerServiceRequest>(`/service-requests/${requestId}/complete`, {
+      method: 'POST',
+    });
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 409) throw error;
+    refused = readErrorCode(error.body) === 'REQUEST_ALREADY_COMPLETED' ? 'already' : 'closed';
+  }
 
   revalidatePath('/requests/my');
   revalidatePath(`/requests/${requestId}/offers`);
+  if (refused) redirect(`/requests/${requestId}/offers?complete=${refused}`);
   redirect(await completionDestination(requestId));
 }
 

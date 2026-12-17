@@ -3,10 +3,10 @@ import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getCurrentUser } from '../../../lib/api';
-import { BUSINESS_REGISTRATION_ERROR_MESSAGES } from '../../../lib/business-registration';
 import type { ProvinceWithDistricts } from '../../../lib/locations';
 import { isProviderClaimEnabled } from '../../../lib/provider-claim';
 import { IconArrowRight } from '../../landing-icons';
+import { ApplicationForm, ApplicationSubmit } from '../../providers/application-form';
 import { ProviderApplicationFields } from '../../providers/provider-application-fields';
 import { submitInvitedApplicationAction } from './actions';
 
@@ -30,7 +30,6 @@ export const metadata: Metadata = {
 
 type ProviderInvitePageProps = {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ error?: string }>;
 };
 
 type InviteDescription = {
@@ -38,17 +37,6 @@ type InviteDescription = {
   /** The one fact this page may show about an unreleased service. */
   categoryName: string;
   expiresAt: string;
-};
-
-/** What the applicant is told when their submission came back refused. */
-const SUBMIT_ERRORS: Record<string, string> = {
-  used:
-    'Bu davet bağlantısı başka bir başvuruda kullanıldı. Başvurunuz kaydedilmedi; bağlantıyı ileten kişiden yeni bir davet isteyin.',
-  email: 'Geçerli bir e-posta adresi girin; başvurunuzu bu adrese bağlayacağız.',
-  account:
-    'Bu hesapla hizmet veren başvurusu gönderilemiyor. Çıkış yapıp tekrar deneyin ya da mevcut hizmet veren panelinizi kullanın.',
-  invalid: 'Başvuru gönderilemedi. Alanları kontrol edip tekrar deneyin.',
-  ...BUSINESS_REGISTRATION_ERROR_MESSAGES,
 };
 
 /**
@@ -75,11 +63,8 @@ async function describeInvite(token: string): Promise<InviteDescription | null> 
   }
 }
 
-export default async function ProviderInvitePage({
-  params,
-  searchParams,
-}: ProviderInvitePageProps) {
-  const [{ token }, { error }] = await Promise.all([params, searchParams]);
+export default async function ProviderInvitePage({ params }: ProviderInvitePageProps) {
+  const { token } = await params;
   const invite = await describeInvite(token);
 
   if (!invite) {
@@ -94,7 +79,6 @@ export default async function ProviderInvitePage({
   ]);
 
   const emailRequired = isProviderClaimEnabled() && user?.role !== 'PROVIDER';
-  const submitError = error ? SUBMIT_ERRORS[error] : undefined;
 
   return (
     <div className="provider-apply-shell">
@@ -120,13 +104,6 @@ export default async function ProviderInvitePage({
       </section>
 
       <div className="provider-apply-container">
-        {submitError ? (
-          <div className="provider-apply-notice is-warning" role="alert" data-testid="invite-error">
-            <span className="provider-apply-notice-icon" aria-hidden="true">!</span>
-            <span>{submitError}</span>
-          </div>
-        ) : null}
-
         <div className="provider-apply-notice" role="status">
           <span className="provider-apply-notice-icon" aria-hidden="true">i</span>
           <span>
@@ -143,7 +120,7 @@ export default async function ProviderInvitePage({
         ) : null}
 
         <div className="provider-apply-body">
-          <form action={submitInvitedApplicationAction} className="provider-apply-form">
+          <ApplicationForm action={submitInvitedApplicationAction} className="provider-apply-form">
             {/*
               The token rides in the body, which is the whole reason it is a
               hidden field rather than something the action reads back out of
@@ -178,16 +155,16 @@ export default async function ProviderInvitePage({
             />
 
             <div className="provider-apply-actions">
-              <button className="provider-apply-submit" type="submit">
+              <ApplicationSubmit className="provider-apply-submit">
                 Başvuruyu Gönder
                 <IconArrowRight />
-              </button>
+              </ApplicationSubmit>
               <Link className="provider-apply-cancel" href="/">
                 Vazgeç
               </Link>
               <span className="provider-apply-required-note">* zorunlu alanlar</span>
             </div>
-          </form>
+          </ApplicationForm>
 
           <aside className="provider-apply-rail" aria-label="Davet bilgilendirmesi">
             <div className="rail-panel">

@@ -1,4 +1,5 @@
 import { ServiceRequestReportReason } from '@prisma/client';
+import catalog from '@taktic/shared/rejection-reasons.json';
 
 /**
  * The wording around a request report, in two dictionaries that must never be
@@ -32,16 +33,13 @@ export function isRemovalReasonKey(value: string): value is RemovalReasonKey {
   return (REMOVAL_REASON_KEYS as readonly string[]).includes(value);
 }
 
-/** What the customer is told. Never the reporter, never the operator's note. */
-export const REMOVAL_REASON_CUSTOMER_LABELS: Record<RemovalReasonKey, string> = {
-  SPAM: 'Talep içeriği platform kurallarına uygun bulunmadı',
-  FAKE_OR_TEST: 'Talep gerçek bir hizmet ihtiyacı olarak değerlendirilemedi',
-  CONTAINS_CONTACT_INFO: 'Talep metninde iletişim bilgisi paylaşımı',
-  WRONG_CATEGORY: 'Talep seçilen hizmet kategorisine uygun değil',
-  INAPPROPRIATE_CONTENT: 'Talep içeriği uygunsuz bulundu',
-  DUPLICATE: 'Aynı hizmet için birden fazla talep açılmış',
-  OTHER: 'Talep platform kurallarına uygun bulunmadı',
-};
+/**
+ * What the customer is told. Never the reporter, never the operator's note.
+ * The same labels a refusal from the moderation screen uses (D3).
+ */
+export const REMOVAL_REASON_CUSTOMER_LABELS = Object.fromEntries(
+  REMOVAL_REASON_KEYS.map((key) => [key, catalog.request[key].label]),
+) as Record<RemovalReasonKey, string>;
 
 /**
  * The prefix `resolve` writes in front of the customer label when it stores

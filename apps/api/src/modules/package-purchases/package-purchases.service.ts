@@ -738,53 +738,71 @@ export class PackagePurchasesService implements OnModuleInit {
     viewer: AuthUser | null = null,
   ) {
     const status = normalizeManualStatus(dto.status);
-    const purchase = await this.prisma.packagePurchase.findUnique({
-      where: { id },
-      select: { id: true, status: true },
-    });
-
-    if (!purchase) {
-      throw new NotFoundException('Package purchase not found');
-    }
-
-    if (purchase.status !== PackagePurchaseStatus.PENDING) {
-      throw new ConflictException('Only pending package purchases can be manually cancelled or expired');
-    }
-
-    // API-HARDENING-001: an open credit hold is money the provider already
-    // paid. Cancelling or expiring the purchase would hide it; the hold closes
-    // by a settlement or by a reported refund, never by this button.
-    const hold = await this.prisma.packagePurchaseCreditHold.findUnique({
-      where: { purchaseId: id },
-      select: { status: true },
-    });
-    if (hold?.status === PackagePurchaseCreditHoldStatus.OPEN) {
-      throw new ConflictException({
-        statusCode: 409,
-        error: 'Conflict',
-        code: PURCHASE_CREDIT_HOLD_OPEN,
-        message: 'This purchase was paid and its credit is held; it cannot be cancelled or expired',
-      });
-    }
-
     const now = new Date();
-    // Booked with the write. Only a vitrin purchase an operator cancelled owes a
-    // message: the provider's checkout is not going to complete. An expiry
-    // simply lapsed. The admin note never travels.
-    const { updated, notices } = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.packagePurchase.update({
-        where: { id },
-        data: {
-          status,
-          adminNote: normalizeNullableString(dto.adminNote),
-          ...(status === PackagePurchaseStatus.CANCELLED ? { cancelledAt: now } : {}),
-          ...(status === PackagePurchaseStatus.EXPIRED ? { expiredAt: now } : {}),
-        },
-        include: adminPurchaseInclude,
-        omit: packagePurchaseOmit,
-      });
-      return { updated, notices: await enqueuePurchaseNotice(tx, id) };
-    });
+    let notices: string[] = [];
+
+    // A-03: the checks and the write are one transaction, at the isolation
+    // level the settlements run at. A payment landing at the same moment is
+    // either seen here — and this is a 409 — or sees the purchase closed.
+    const updated = await runSerializable(
+      this.prisma,
+      async (tx) => {
+        notices = [];
+        const purchase = await tx.packagePurchase.findUnique({
+          where: { id },
+          select: { id: true, status: true },
+        });
+
+        if (!purchase) {
+          throw new NotFoundException('Package purchase not found');
+        }
+
+        if (purchase.status !== PackagePurchaseStatus.PENDING) {
+          throw purchaseNotPendingException();
+        }
+
+        // API-HARDENING-001: an open credit hold is money the provider already
+        // paid. Cancelling or expiring the purchase would hide it; the hold closes
+        // by a settlement or by a reported refund, never by this button.
+        const hold = await tx.packagePurchaseCreditHold.findUnique({
+          where: { purchaseId: id },
+          select: { status: true },
+        });
+        if (hold?.status === PackagePurchaseCreditHoldStatus.OPEN) {
+          throw new ConflictException({
+            statusCode: 409,
+            error: 'Conflict',
+            code: PURCHASE_CREDIT_HOLD_OPEN,
+            message: 'This purchase was paid and its credit is held; it cannot be cancelled or expired',
+          });
+        }
+
+        const { count } = await tx.packagePurchase.updateMany({
+          where: { id, status: PackagePurchaseStatus.PENDING },
+          data: {
+            status,
+            adminNote: normalizeNullableString(dto.adminNote),
+            ...(status === PackagePurchaseStatus.CANCELLED ? { cancelledAt: now } : {}),
+            ...(status === PackagePurchaseStatus.EXPIRED ? { expiredAt: now } : {}),
+          },
+        });
+        if (count !== 1) {
+          throw purchaseNotPendingException();
+        }
+
+        // Booked with the write. Only a vitrin purchase an operator cancelled
+        // owes a message: the provider's checkout is not going to complete. An
+        // expiry simply lapsed. The admin note never travels.
+        notices = await enqueuePurchaseNotice(tx, id);
+
+        return tx.packagePurchase.findUniqueOrThrow({
+          where: { id },
+          include: adminPurchaseInclude,
+          omit: packagePurchaseOmit,
+        });
+      },
+      { label: 'packagePurchases.adminStatus' },
+    );
 
     await this.criticalMail.deliverNow(notices);
 
@@ -1008,6 +1026,10 @@ function normalizeCardNumber(value: unknown) {
   }
 
   return cardNumber;
+}
+
+function purchaseNotPendingException(): ConflictException {
+  return new ConflictException('Only pending package purchases can be manually cancelled or expired');
 }
 
 function normalizeManualStatus(status: PackagePurchaseStatus) {

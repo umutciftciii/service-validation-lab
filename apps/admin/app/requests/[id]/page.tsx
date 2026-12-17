@@ -37,6 +37,7 @@ import {
   statusLabel,
   urgencyLabel,
 } from '../../../lib/api';
+import { RejectionReasonField } from '../../../components/rejection-reason-field';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { CancelRequestForm, type CancelOfferCounts } from './cancel-request-form';
 import { requestDeliveryItems } from './request-delivery';
@@ -1080,16 +1081,12 @@ function StatusCard({
           <form action={updateRequestStatusAction} className="status-reject-form">
             <input type="hidden" name="id" value={request.id} />
             <input type="hidden" name="status" value="REJECTED" />
-            <label className="status-reject-field">
-              <span>Ret gerekçesi (zorunlu)</span>
-              <textarea
-                name="rejectionReason"
-                required
-                defaultValue={request.rejectionReason ?? ''}
-                placeholder="Müşteriye gösterilecek gerekçe"
-                disabled={!canRemove}
-              />
-            </label>
+            <RejectionReasonField
+              subject="request"
+              id="request-rejection-reason"
+              className="status-reject-field"
+              disabled={!canRemove}
+            />
             <label className="status-reject-field">
               <span>Moderasyon notu (opsiyonel)</span>
               <textarea
@@ -1113,8 +1110,8 @@ function StatusCard({
                       iade edilir. Vitrinden geldiyse işletmeyle açılan kayıt da kapanır.
                     </p>
                     <p>
-                      Ret gerekçesi talebin kaydına yazılır. Bu işlem e-posta göndermez. Kapatılan teklifler ve
-                      yapılan iadeler geri alınmaz.
+                      Müşteriye seçtiğiniz gerekçeyi ve sonraki adımı anlatan bir e-posta gider; moderasyon notu
+                      gösterilmez. Kapatılan teklifler ve yapılan iadeler geri alınmaz.
                     </p>
                   </>
                 }

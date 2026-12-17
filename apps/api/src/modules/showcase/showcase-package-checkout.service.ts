@@ -266,8 +266,10 @@ export class ShowcasePackageCheckoutService {
       // vitrin purchase for this package would make the reusable-checkout
       // lookup hand the same dead link back every time the provider pressed
       // the button.
-      await this.prisma.packagePurchase.update({
-        where: { id: purchase.id },
+      // Only while it is still PENDING (A-03): a timed-out call may have opened
+      // the checkout after all, and a payment it took is never written over.
+      await this.prisma.packagePurchase.updateMany({
+        where: { id: purchase.id, status: PackagePurchaseStatus.PENDING },
         data: {
           status: PackagePurchaseStatus.FAILED,
           failedAt: new Date(),

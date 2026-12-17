@@ -6,7 +6,8 @@ import { ProviderStatusNotice } from '../app/providers/provider-status-notice';
 
 /**
  * PROVIDER-STATUS-001: the provider's panel says what their account can do now
- * and where to ask — never why it was rejected or suspended.
+ * and where to ask. A rejection names its standard reason; nothing an operator
+ * wrote is ever shown, and a suspension says no reason at all.
  */
 
 const html = (status: Parameters<typeof ProviderStatusNotice>[0]['status']) =>
@@ -15,7 +16,21 @@ const html = (status: Parameters<typeof ProviderStatusNotice>[0]['status']) =>
 const read = (path: string) => readFileSync(resolve(__dirname, '..', path), 'utf8');
 
 describe('ProviderStatusNotice', () => {
-  it('REJECTED: neutral, with the support route, and no reason', () => {
+  it('REJECTED: neutral, with the standard reason, the next step, the way back and the support route (D3, H-04)', () => {
+    const said = renderToStaticMarkup(
+      <ProviderStatusNotice
+        status="REJECTED"
+        rejection={{ label: 'İşletme kaydı doğrulanamadı', nextStep: 'Numarayı kontrol edin.' }}
+        correctHref="/providers/p1/edit"
+      />,
+    );
+    expect(said).toContain('Başvurunuz şu aşamada onaylanmadı');
+    expect(said).toContain('İşletme kaydı doğrulanamadı. Numarayı kontrol edin.');
+    expect(said).toContain('href="/providers/p1/edit"');
+    expect(said).toContain('href="/destek"');
+  });
+
+  it('REJECTED before the standard reasons existed: names none', () => {
     const said = html('REJECTED');
     expect(said).toContain('Başvurunuz şu aşamada onaylanmadı');
     expect(said).toContain('href="/destek"');

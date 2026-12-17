@@ -1,0 +1,66 @@
+{
+  "provider": {
+    "INCOMPLETE_INFORMATION": {
+      "label": "İşletme bilgileri eksik ya da hatalı",
+      "nextStep": "İşletme adı, yetkili kişi ve adres bilgilerini kontrol edip eksikleri tamamlayın."
+    },
+    "REGISTRATION_UNVERIFIED": {
+      "label": "İşletme kaydı doğrulanamadı",
+      "nextStep": "İşletme kaydı türünü ve numarasını kontrol edip yeniden girin."
+    },
+    "CONTACT_UNREACHABLE": {
+      "label": "Verilen iletişim bilgileriyle ulaşılamadı",
+      "nextStep": "Telefon numaranızı ve e-posta adresinizi kontrol edin."
+    },
+    "SERVICE_SCOPE_UNCLEAR": {
+      "label": "Seçilen hizmetler işletmeyle uyuşmuyor",
+      "nextStep": "Yalnız gerçekten verdiğiniz hizmetleri ve çalıştığınız bölgeleri seçin."
+    },
+    "DUPLICATE_APPLICATION": {
+      "label": "Aynı işletme için başka bir kayıt var",
+      "nextStep": "Mevcut hesabınızla devam edin; hesabınıza erişemiyorsanız destek ekibimize yazın."
+    },
+    "CONTENT_NOT_ALLOWED": {
+      "label": "Profil metni platform kurallarına uygun değil",
+      "nextStep": "Açıklama metnini iletişim bilgisi ve uygunsuz ifade içermeyecek şekilde düzenleyin."
+    },
+    "OTHER": {
+      "label": "Başvuru, hizmet veren ölçütlerimizi şu aşamada karşılamıyor",
+      "nextStep": "Bilgilerinizi gözden geçirin; ayrıntı için destek ekibimize yazabilirsiniz."
+    }
+  },
+  "request": {
+    "INSUFFICIENT_DETAIL": {
+      "label": "Talep, teklif hazırlanabilmesi için yeterli bilgi içermiyor",
+      "nextStep": "İhtiyacınızı daha ayrıntılı anlatarak yeni bir talep oluşturabilirsiniz."
+    },
+    "WRONG_CATEGORY": {
+      "label": "Talep seçilen hizmet kategorisine uygun değil",
+      "nextStep": "Doğru hizmeti seçerek yeni bir talep oluşturabilirsiniz."
+    },
+    "CONTAINS_CONTACT_INFO": {
+      "label": "Talep metninde iletişim bilgisi paylaşımı",
+      "nextStep": "Metinde telefon, e-posta ya da bağlantı paylaşmadan yeni bir talep oluşturabilirsiniz."
+    },
+    "DUPLICATE": {
+      "label": "Aynı hizmet için birden fazla talep açılmış",
+      "nextStep": "Açık olan diğer talebinizle devam edebilirsiniz."
+    },
+    "FAKE_OR_TEST": {
+      "label": "Talep gerçek bir hizmet ihtiyacı olarak değerlendirilemedi",
+      "nextStep": "İhtiyacınız sürüyorsa ayrıntılarıyla yeni bir talep oluşturabilirsiniz."
+    },
+    "INAPPROPRIATE_CONTENT": {
+      "label": "Talep içeriği uygunsuz bulundu",
+      "nextStep": "Platform kurallarına uygun yeni bir talep oluşturabilirsiniz."
+    },
+    "SPAM": {
+      "label": "Talep içeriği platform kurallarına uygun bulunmadı",
+      "nextStep": "Platform kurallarına uygun yeni bir talep oluşturabilirsiniz."
+    },
+    "OTHER": {
+      "label": "Talep platform kurallarına uygun bulunmadı",
+      "nextStep": "Bilgileri düzelterek yeni bir talep oluşturabilir ya da destek ekibimize yazabilirsiniz."
+    }
+  }
+}

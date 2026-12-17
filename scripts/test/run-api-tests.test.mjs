@@ -199,7 +199,8 @@ describe('a clean run', () => {
     await run();
     const text = readFileSync(join(dir, 'calls.log'), 'utf8');
     assert.ok(!text.includes('taktic-postgres'));
-    assert.ok(!text.includes('5433'));
+    // The port, not the digits: a run id or a process id may contain them.
+    assert.doesNotMatch(text, /:5433\b/);
     const removed = calls().filter((c) => c[0] === 'rm').flatMap((c) => c.slice(2));
     assert.deepEqual([...new Set(removed)], ['own0000']);
   });
