@@ -1,10 +1,14 @@
-import { NotificationChannel, NotificationStatus } from '@prisma/client';
+import { NotificationChannel, NotificationDeliveryStatus, NotificationStatus } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import { IsEnum, IsIn, IsInt, IsISO8601, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { NOTIFICATION_ERROR_CODES, type DeliveryCertainty, type NotificationErrorCode } from '../../notifications/notification-errors';
 
 /** G11-A. The delivery-certainty filter's values. */
 export const DELIVERY_CERTAINTY_FILTERS = ['NOT_SENT', 'UNCERTAIN', 'PROBABLY_DELIVERED'] as const satisfies readonly DeliveryCertainty[];
+
+/** F4. The delivery filter: one reported status, or every one that says the person did not get it. */
+export const DELIVERY_FILTERS = [...Object.values(NotificationDeliveryStatus), 'UNDELIVERED'] as const;
+export type DeliveryFilter = (typeof DELIVERY_FILTERS)[number];
 
 function toInt(value: unknown): number | undefined {
   if (value === undefined || value === null || value === '') return undefined;
@@ -81,6 +85,11 @@ export class ListNotificationLogsDto {
   @Transform(({ value }) => trimOrUndefined(value))
   @IsIn(DELIVERY_CERTAINTY_FILTERS)
   certainty?: DeliveryCertainty;
+
+  @IsOptional()
+  @Transform(({ value }) => trimOrUndefined(value))
+  @IsIn(DELIVERY_FILTERS)
+  delivery?: DeliveryFilter;
 
   @IsOptional()
   @Transform(({ value }) => trimOrUndefined(value))

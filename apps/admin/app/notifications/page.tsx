@@ -6,6 +6,7 @@ import {
   deliveryCertaintyLabel,
   formatDateTime,
   NOTIFICATION_CHANNELS,
+  NOTIFICATION_DELIVERY_FILTERS,
   NOTIFICATION_ERROR_CODES,
   type NotificationErrorCode,
   NOTIFICATION_STATUSES,
@@ -14,7 +15,11 @@ import {
   NotificationLogEntry,
   NotificationLogResponse,
   NotificationStatus,
+  notificationAudienceLabel,
   notificationChannelLabel,
+  type NotificationDeliveryFilter,
+  notificationDeliveryBadgeClass,
+  notificationDeliveryLabel,
   notificationStatusBadgeClass,
   notificationStatusLabel,
   notificationTemplateLabel,
@@ -85,6 +90,8 @@ type RawSearchParams = {
   errorCode?: string;
   /** G11-A: FAILED rows of one delivery-certainty class. */
   certainty?: string;
+  /** F4: what the e-mail provider reported. */
+  delivery?: string;
   page?: string;
   /** Set by the retry action's redirect; see app/notifications/actions.ts. */
   retry?: string;
@@ -119,6 +126,13 @@ function normalizeErrorCode(value: string | undefined): NotificationErrorCode | 
 function normalizeCertainty(value: string | undefined): DeliveryCertainty | '' {
   const trimmed = (value ?? '').trim().toUpperCase();
   return (DELIVERY_CERTAINTIES as readonly string[]).includes(trimmed) ? (trimmed as DeliveryCertainty) : '';
+}
+
+function normalizeDelivery(value: string | undefined): NotificationDeliveryFilter | '' {
+  const trimmed = (value ?? '').trim().toUpperCase();
+  return (NOTIFICATION_DELIVERY_FILTERS as readonly string[]).includes(trimmed)
+    ? (trimmed as NotificationDeliveryFilter)
+    : '';
 }
 
 function normalizeDate(value: string | undefined): string {
@@ -158,6 +172,7 @@ export default async function AdminNotificationsPage({
   const to = normalizeDate(params.to);
   const errorCode = normalizeErrorCode(params.errorCode);
   const certainty = normalizeCertainty(params.certainty);
+  const delivery = normalizeDelivery(params.delivery);
   const page = parsePage(params.page);
 
   const apiQuery = new URLSearchParams();
@@ -171,6 +186,7 @@ export default async function AdminNotificationsPage({
   if (providerId) apiQuery.set('providerId', providerId);
   if (errorCode) apiQuery.set('errorCode', errorCode);
   if (certainty) apiQuery.set('certainty', certainty);
+  if (delivery) apiQuery.set('delivery', delivery);
   const fromIso = formatRangeDateForApi(from, false);
   const toIso = formatRangeDateForApi(to, true);
   if (fromIso) apiQuery.set('from', fromIso);
@@ -181,7 +197,7 @@ export default async function AdminNotificationsPage({
   );
 
   const hasFilters = Boolean(
-    status || channel || template || requestId || userId || providerId || from || to || errorCode || certainty,
+    status || channel || template || requestId || userId || providerId || from || to || errorCode || certainty || delivery,
   );
   const filterParams: QueryParams = {
     status,
@@ -194,6 +210,7 @@ export default async function AdminNotificationsPage({
     to,
     errorCode,
     certainty,
+    delivery,
   };
   // Where a retry sends the operator back to: this exact view, page included.
   const currentHref = buildHref(PATH, filterParams, { page: page > 1 ? page : undefined });
@@ -291,7 +308,17 @@ export default async function AdminNotificationsPage({
           </select>
         </FilterField>
         {/* G11-A: what a failure says about delivery, and the class itself. */}
-        <FilterField label="Teslim durumu" htmlFor="notification-certainty">
+        <FilterField label="Teslim bildirimi" htmlFor="notification-delivery">
+          <select id="notification-delivery" name="delivery" defaultValue={delivery}>
+            <option value="">Tümü</option>
+            {NOTIFICATION_DELIVERY_FILTERS.map((value) => (
+              <option key={value} value={value}>
+                {notificationDeliveryLabel(value)}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+        <FilterField label="Başarısızlığın anlamı" htmlFor="notification-certainty">
           <select id="notification-certainty" name="certainty" defaultValue={certainty}>
             <option value="">Tümü</option>
             {DELIVERY_CERTAINTIES.map((value) => (
@@ -423,7 +450,12 @@ function NotificationRow({
       <td>
         <span className="badge badge-muted">{notificationChannelLabel(entry.channel)}</span>
       </td>
-      <td>{notificationTemplateLabel(entry.template)}</td>
+      <td>
+        {notificationTemplateLabel(entry.template)}
+        {notificationAudienceLabel(entry.template) ? (
+          <div className="cell-muted">{notificationAudienceLabel(entry.template)}</div>
+        ) : null}
+      </td>
       <td>
         <code className="notification-recipient">
           <MaskedRecipient value={entry.maskedRecipient} />
@@ -434,6 +466,13 @@ function NotificationRow({
         <span className={notificationStatusBadgeClass(entry.status)}>
           {notificationStatusLabel(entry.status)}
         </span>
+        {entry.deliveryStatus ? (
+          <div>
+            <span className={notificationDeliveryBadgeClass(entry.deliveryStatus)} data-testid="notification-delivery-status">
+              {notificationDeliveryLabel(entry.deliveryStatus)}
+            </span>
+          </div>
+        ) : null}
       </td>
       <td>
         {/*

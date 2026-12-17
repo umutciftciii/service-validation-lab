@@ -60,7 +60,7 @@ test.describe('e-mail verification', () => {
       expect((await prisma().user.findUniqueOrThrow({ where: { email } })).emailVerifiedAt).toBeNull();
       // Signed in from registration, so the sign-in / sign-up tabs are not
       // offered (STAGING-UAT-001 D0/G2).
-      await expect(customer.page.getByRole('tab', { name: 'Giriş yap' })).toHaveCount(0);
+      await expect(customer.page.getByRole('navigation', { name: 'Hesap' }).getByRole('link', { name: 'Giriş yap' })).toHaveCount(0);
 
       await customer.page.getByRole('button', { name: 'E-postamı doğrula' }).click();
       await expect(customer.page.getByRole('heading', { name: 'E-postanız doğrulandı' })).toBeVisible();
@@ -110,7 +110,7 @@ test.describe('e-mail verification', () => {
       // inbox — the tabs are offered there — and presses the button.
       await reader.page.goto(verifyUrl, { waitUntil: 'domcontentloaded' });
       await expect(reader.page.getByRole('heading', { name: 'E-postanızı doğrulayın' })).toBeVisible();
-      await expect(reader.page.getByRole('tab', { name: 'Giriş yap' })).toBeVisible();
+      await expect(reader.page.getByRole('navigation', { name: 'Hesap' }).getByRole('link', { name: 'Giriş yap' })).toBeVisible();
       await reader.page.getByRole('button', { name: 'E-postamı doğrula' }).click();
       await expect(reader.page.getByRole('heading', { name: 'E-postanız doğrulandı' })).toBeVisible();
       await assertNoErrorScreen(reader.page);

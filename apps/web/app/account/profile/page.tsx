@@ -7,6 +7,9 @@ import { CustomerShell } from '../../requests/customer-shell';
 import { readTurnstileWebConfig } from '../../../lib/turnstile';
 import { updateAccountProfileAction } from '../actions';
 import { EmailVerificationResend } from './email-verification-resend';
+import { privatePageMetadata } from '../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Profil ve ayarlar');
 
 const ROLE_LABELS: Record<string, string> = {
   CUSTOMER: 'Müşteri',

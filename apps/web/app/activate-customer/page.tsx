@@ -3,6 +3,9 @@ import Link from 'next/link';
 import { PASSWORD_MIN_LENGTH } from '../../lib/password-policy';
 import { PasswordFields } from '../password-criteria';
 import { ActivationLinkRefusal, ActivationLinkUnchecked } from './link-refusal';
+import { privatePageMetadata } from '../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Hesabı etkinleştir');
 
 const apiUrl =
   process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
@@ -82,7 +85,7 @@ export default async function ActivateCustomerPage({ searchParams }: ActivateCus
 
   if (success === '1') {
     return (
-      <main className="auth-screen">
+      <main id="icerik" className="auth-screen">
         <div className="auth-screen-card auth-screen-card-compact">
           <img className="auth-brand-logo" src="/brand/logo.png" alt="TakTick" />
           <h1 className="auth-screen-title">Şifreniz oluşturuldu</h1>
@@ -126,7 +129,7 @@ export default async function ActivateCustomerPage({ searchParams }: ActivateCus
           : null;
 
   return (
-    <main className="auth-screen">
+    <main id="icerik" className="auth-screen">
       <form
         className="auth-screen-card auth-screen-card-compact"
         action="/activate-customer/submit"

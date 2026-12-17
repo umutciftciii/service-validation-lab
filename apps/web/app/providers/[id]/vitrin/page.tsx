@@ -16,6 +16,9 @@ import { SHOWCASE_ERROR_MESSAGES } from './showcase-errors';
 import { showcaseStage } from './showcase-stage';
 import { shownVersion } from './showcase-ui';
 import { StageAction } from './stage-action';
+import { privatePageMetadata } from '../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Vitrin kartlarım');
 
 type ShowcaseListPageProps = {
   params: Promise<{ id: string }>;

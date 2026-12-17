@@ -21,6 +21,7 @@ import {
 } from '../../../lib/api';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { DetailHeader } from '../../../components/detail-header';
+import { NotificationHistoryLink } from '../../../components/notification-history-link';
 import { KeyValueList } from '../../../components/key-value-list';
 import { SectionCard } from '../../../components/section-card';
 import type { SummaryItem } from '../../../components/summary-strip';
@@ -152,11 +153,14 @@ export default async function AdminSupportTicketPage({
         title={ticket.subject}
         subtitle={[ticket.requester.name ?? 'İsimsiz hesap', ticket.requester.email].filter(Boolean).join(' · ')}
         actions={
-          accountHref ? (
-            <Link className="btn btn-secondary btn-sm" href={accountHref} data-testid="support-account-link">
-              Hizmet alanı aç
-            </Link>
-          ) : null
+          <>
+            {accountHref ? (
+              <Link className="btn btn-secondary btn-sm" href={accountHref} data-testid="support-account-link">
+                Hizmet alanı aç
+              </Link>
+            ) : null}
+            {can('NOTIFICATION_LOGS_READ') ? <NotificationHistoryLink subject={{ userId: ticket.requester.id }} /> : null}
+          </>
         }
         facts={facts}
         factsLabel="Destek talebi özeti"

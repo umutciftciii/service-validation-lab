@@ -12,7 +12,11 @@ import {
 import { SERVICE_ISSUE_REASON_LABELS } from '../../../../../lib/service-issue';
 import { ProviderShell } from '../../../provider-shell';
 import { readCreditBalance } from '../../../provider-data';
+import { incidentSupportHref } from '../../../../../lib/support-subject';
 import { IncidentResponseForm } from './response-form';
+import { privatePageMetadata } from '../../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Aksaklık kaydı');
 
 type ProviderIncidentDetailPageProps = {
   params: Promise<{ id: string; incidentId: string }>;
@@ -207,6 +211,13 @@ export default async function ProviderIncidentDetailPage({ params, searchParams 
                   Bu karar ekibimiz tarafından sonradan düzeltildi.
                 </p>
               ) : null}
+              <p className="pdash-card-sub" style={{ marginTop: 8, marginBottom: 0 }}>
+                Karar hakkında bir sorunuz varsa{' '}
+                <Link href={incidentSupportHref(incident.incidentNumber)} data-testid="incident-support-link">
+                  destek ekibimize yazın
+                </Link>
+                .
+              </p>
             </section>
           ) : null}
         </aside>

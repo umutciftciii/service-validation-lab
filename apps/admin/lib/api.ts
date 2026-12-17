@@ -1781,36 +1781,101 @@ export const NOTIFICATION_ERROR_CODES = [
 ] as const;
 export type NotificationErrorCode = (typeof NOTIFICATION_ERROR_CODES)[number];
 
-/** The templates this build sends; the filter still accepts any stored value. */
-export const NOTIFICATION_TEMPLATES = [
-  'customer-activation',
-  'request-expiring',
-  'phone-verification-code',
-  'provider-claim',
-  'password-reset',
-  'staff-authenticator-setup',
-  'email-verification',
-  'provider-application-received',
-  'provider-application-approved',
-  'provider-application-rejected',
-  'provider-account-suspended',
-  'provider-account-reactivated',
-  'request-received',
-  'request-published',
-  'offer-received',
-  'match-customer',
-  'request-available',
-  'offer-accepted',
-  'offer-not-selected',
-  'job-completed-provider',
-  'request-rejected',
-  'credit-refunded',
-  'support-ticket-created',
-  'support-ticket-new-for-support',
-  'support-ticket-customer-reply',
-  'support-ticket-admin-reply',
-  'support-ticket-status-changed',
-] as const;
+/**
+ * Every template this build sends: the Turkish name an operator reads and who
+ * receives it. The filter lists the names in this order and still accepts any
+ * stored value.
+ */
+const NOTIFICATION_TEMPLATE_INFO: Record<string, { label: string; audience: NotificationAudience }> = {
+  'customer-activation': { label: 'Hesap etkinleştirme', audience: 'CUSTOMER' },
+  'request-expiring': { label: 'Talep süresi uyarısı', audience: 'CUSTOMER' },
+  'phone-verification-code': { label: 'Telefon doğrulama kodu', audience: 'CUSTOMER' },
+  'provider-claim': { label: 'Başvuru sahiplenme daveti', audience: 'PROVIDER' },
+  'password-reset': { label: 'Şifre sıfırlama', audience: 'ANY' },
+  'staff-authenticator-setup': { label: 'Yönetici kurulum kodu', audience: 'STAFF' },
+  'email-verification': { label: 'E-posta doğrulama', audience: 'ANY' },
+  'provider-application-received': { label: 'Başvuru alındı', audience: 'PROVIDER' },
+  'provider-application-approved': { label: 'Başvuru onaylandı', audience: 'PROVIDER' },
+  'provider-application-rejected': { label: 'Başvuru onaylanmadı', audience: 'PROVIDER' },
+  'provider-account-suspended': { label: 'Hesap yeni işe kapatıldı', audience: 'PROVIDER' },
+  'provider-account-reactivated': { label: 'Hesap yeniden aktif', audience: 'PROVIDER' },
+  'request-received': { label: 'Talep alındı', audience: 'CUSTOMER' },
+  'request-published': { label: 'Talep yayında', audience: 'CUSTOMER' },
+  'offer-received': { label: 'Yeni teklif', audience: 'CUSTOMER' },
+  'match-customer': { label: 'Eşleşme (müşteri)', audience: 'CUSTOMER' },
+  'request-available': { label: 'Bölgede yeni talep', audience: 'PROVIDER' },
+  'offer-accepted': { label: 'Teklif kabul edildi', audience: 'PROVIDER' },
+  'offer-not-selected': { label: 'Teklif seçilmedi', audience: 'PROVIDER' },
+  'job-completed-provider': { label: 'İş tamamlandı (hizmet veren)', audience: 'PROVIDER' },
+  'request-rejected': { label: 'Talep onaylanmadı (müşteri)', audience: 'CUSTOMER' },
+  'credit-refunded': { label: 'Kredi iadesi', audience: 'PROVIDER' },
+  'support-ticket-created': { label: 'Destek talebi alındı', audience: 'CUSTOMER' },
+  'support-ticket-new-for-support': { label: 'Destek: yeni talep', audience: 'SUPPORT' },
+  'support-ticket-customer-reply': { label: 'Destek: müşteri yanıtı', audience: 'SUPPORT' },
+  'support-ticket-admin-reply': { label: 'Destek talebine yanıt', audience: 'CUSTOMER' },
+  'support-ticket-status-changed': { label: 'Destek talebi durumu', audience: 'CUSTOMER' },
+  'support-ticket-provider-created': { label: 'Destek talebi alındı (hizmet veren)', audience: 'PROVIDER' },
+  'support-ticket-provider-new-for-support': { label: 'Destek: yeni talep (hizmet veren)', audience: 'SUPPORT' },
+  'support-ticket-provider-reply': { label: 'Destek: hizmet veren yanıtı', audience: 'SUPPORT' },
+  'support-ticket-provider-admin-reply': { label: 'Destek talebine yanıt (hizmet veren)', audience: 'PROVIDER' },
+  'support-ticket-provider-status-changed': { label: 'Destek talebi durumu (hizmet veren)', audience: 'PROVIDER' },
+  'package-purchase-confirmation': { label: 'Kredi paketi makbuzu', audience: 'PROVIDER' },
+  'request-expired-customer': { label: 'Talep süresi doldu (müşteri)', audience: 'CUSTOMER' },
+  'request-expired-provider': { label: 'Talep süresi doldu (hizmet veren)', audience: 'PROVIDER' },
+  'request-cancelled-customer': { label: 'Talep iptal edildi (müşteri)', audience: 'CUSTOMER' },
+  'request-cancelled-winner': { label: 'Talep iptal edildi (kabul edilen teklif)', audience: 'PROVIDER' },
+  'request-cancelled-offer': { label: 'Talep iptal edildi (diğer teklifler)', audience: 'PROVIDER' },
+  'showcase-placement-activated': { label: 'Vitrin: kart yayında', audience: 'PROVIDER' },
+  'showcase-lead-received': { label: 'Vitrin: yeni talep', audience: 'PROVIDER' },
+  'showcase-lead-breached-customer': { label: 'Vitrin: yanıt süresi doldu (müşteri)', audience: 'CUSTOMER' },
+  'showcase-lead-breached-provider': { label: 'Vitrin: yanıt süresi doldu (hizmet veren)', audience: 'PROVIDER' },
+  'showcase-package-payment-succeeded': { label: 'Vitrin: paket ödemesi alındı', audience: 'PROVIDER' },
+  'showcase-package-payment-failed': { label: 'Vitrin: paket ödemesi tamamlanmadı', audience: 'PROVIDER' },
+  'showcase-card-approved-live': { label: 'Vitrin: kart onaylandı ve yayında', audience: 'PROVIDER' },
+  'showcase-card-approved': { label: 'Vitrin: kart onaylandı', audience: 'PROVIDER' },
+  'showcase-placement-ending-7d': { label: 'Vitrin: yayına 7 gün kaldı', audience: 'PROVIDER' },
+  'showcase-placement-ending-3d': { label: 'Vitrin: yayına 3 gün kaldı', audience: 'PROVIDER' },
+  'showcase-placement-expired': { label: 'Vitrin: yayın sona erdi', audience: 'PROVIDER' },
+  'showcase-allowance-voided': { label: 'Vitrin: ücretsiz teklif hakkı iptal edildi', audience: 'PROVIDER' },
+  'review-invitation': { label: 'Değerlendirme daveti', audience: 'CUSTOMER' },
+  'review-received': { label: 'Yeni değerlendirme', audience: 'PROVIDER' },
+  'review-report-new-for-support': { label: 'Değerlendirme bildirimi (destek)', audience: 'SUPPORT' },
+  'review-removed': { label: 'Değerlendirme kaldırıldı', audience: 'CUSTOMER' },
+  'package-refund-status': { label: 'Paket iade talebi durumu', audience: 'PROVIDER' },
+  'provider-email-verification': { label: 'E-posta doğrulama (hizmet veren)', audience: 'PROVIDER' },
+  'showcase-card-revision-rejected': { label: 'Vitrin: kart düzenlemesi reddedildi', audience: 'PROVIDER' },
+  'request-removed': { label: 'Talep yayından kaldırıldı', audience: 'CUSTOMER' },
+  'request-report-new-for-support': { label: 'Destek: yeni talep şikayeti', audience: 'SUPPORT' },
+  'contact-message-new-for-support': { label: 'Destek: yeni iletişim mesajı', audience: 'SUPPORT' },
+  'message-unread': { label: 'Okunmamış mesaj', audience: 'ANY' },
+  'service-issue-recorded': { label: 'Hizmet sorunu kaydedildi', audience: 'CUSTOMER' },
+  'request-reopened': { label: 'Talep yeniden teklife açıldı', audience: 'CUSTOMER' },
+  'request-match-review': { label: 'Talep ekip incelemesinde', audience: 'CUSTOMER' },
+  'provider-incident-opened': { label: 'Hizmet aksaklığı bildirildi', audience: 'PROVIDER' },
+  'provider-incident-new': { label: 'Destek: yeni hizmet aksaklığı', audience: 'SUPPORT' },
+  'service-incident-confirmed': { label: 'Aksaklık bildirimi doğrulandı', audience: 'PROVIDER' },
+  'service-incident-dismissed': { label: 'Aksaklık bildirimi reddedildi', audience: 'PROVIDER' },
+  'service-incident-provider-responded': { label: 'Destek: hizmet veren yanıtı (aksaklık)', audience: 'SUPPORT' },
+  'provider-reliability-review-opened': { label: 'Destek: güvenilirlik incelemesi', audience: 'SUPPORT' },
+  'request-manually-reopened': { label: 'Talep ekip tarafından yeniden açıldı', audience: 'CUSTOMER' },
+};
+
+export type NotificationAudience = 'CUSTOMER' | 'PROVIDER' | 'SUPPORT' | 'STAFF' | 'ANY';
+
+export const NOTIFICATION_TEMPLATES: readonly string[] = Object.keys(NOTIFICATION_TEMPLATE_INFO);
+
+/** Who a template writes to; null for a name this build does not know. */
+export function notificationAudienceLabel(template: string): string | null {
+  const labels: Record<NotificationAudience, string> = {
+    CUSTOMER: 'Hizmet alan',
+    PROVIDER: 'Hizmet veren',
+    SUPPORT: 'Destek ekibi',
+    STAFF: 'Yönetici',
+    ANY: 'Hizmet alan veya hizmet veren',
+  };
+  const info = NOTIFICATION_TEMPLATE_INFO[template];
+  return info ? labels[info.audience] : null;
+}
 
 /**
  * The whole notification payload an operator may see.
@@ -1857,15 +1922,64 @@ export type NotificationLogEntry = {
   deliveryCertainty: DeliveryCertainty | null;
   /** G11-A. When an uncertain row's safe retry window closes. */
   retryWindowEndsAt: string | null;
+  /** F4. What the e-mail provider last reported; null until it reports. */
+  deliveryStatus: NotificationDeliveryStatus | null;
+  deliveryStatusAt: string | null;
+  /** F4. Every report, oldest first. The detail read only. */
+  deliveryEvents?: { status: NotificationDeliveryStatus; bounceType: string | null; occurredAt: string }[];
 };
+
+export const NOTIFICATION_DELIVERY_STATUSES = [
+  'DELIVERED',
+  'DELAYED',
+  'BOUNCED',
+  'COMPLAINED',
+  'SUPPRESSED',
+  'FAILED',
+] as const;
+export type NotificationDeliveryStatus = (typeof NOTIFICATION_DELIVERY_STATUSES)[number];
+
+/** F4. The filter's values: one report, or every one that means the person did not get it. */
+export const NOTIFICATION_DELIVERY_FILTERS = ['UNDELIVERED', ...NOTIFICATION_DELIVERY_STATUSES] as const;
+export type NotificationDeliveryFilter = (typeof NOTIFICATION_DELIVERY_FILTERS)[number];
+
+export function notificationDeliveryLabel(value: NotificationDeliveryFilter): string {
+  return {
+    UNDELIVERED: 'Ulaşmayanların tümü',
+    DELIVERED: 'Teslim edildi',
+    DELAYED: 'Teslim gecikiyor',
+    BOUNCED: 'Geri döndü',
+    COMPLAINED: 'İstenmeyen posta şikayeti',
+    SUPPRESSED: 'Gönderilmedi: adres engel listesinde',
+    FAILED: 'Sağlayıcı gönderemedi',
+  }[value];
+}
+
+/** What an operator does about it, in one sentence; null where nothing is needed. */
+export function notificationDeliveryAdvice(status: NotificationDeliveryStatus): string | null {
+  switch (status) {
+    case 'DELIVERED':
+      return null;
+    case 'DELAYED':
+      return 'Alıcının sunucusu şimdilik kabul etmedi; sağlayıcı denemeyi sürdürüyor.';
+    case 'FAILED':
+      return 'Sağlayıcı mesajı gönderemedi. Adresin doğruluğunu kontrol edin.';
+    default:
+      return 'Bu adrese gönderilen sonraki e-postalar da ulaşmayabilir. Kişiyle telefonla iletişime geçip adresi doğrulayın.';
+  }
+}
+
+export function notificationDeliveryBadgeClass(status: NotificationDeliveryStatus): string {
+  return status === 'DELIVERED' ? 'badge badge-good' : status === 'DELAYED' ? 'badge badge-warn' : 'badge badge-bad';
+}
 
 /** G11-A. Mirrors the API's DeliveryCertainty. */
 export const DELIVERY_CERTAINTIES = ['NOT_SENT', 'UNCERTAIN', 'PROBABLY_DELIVERED'] as const;
 export type DeliveryCertainty = (typeof DELIVERY_CERTAINTIES)[number];
 
 /**
- * G11-A. What each class tells an operator. None of them says "delivered":
- * this platform stores no delivery callback (see notificationStatusLabel).
+ * G11-A. What each class tells an operator about a failed attempt. None of them
+ * says "delivered": only the provider's own report does (deliveryStatus, F4).
  */
 export function deliveryCertaintyLabel(certainty: DeliveryCertainty | string): string {
   const labels: Record<string, string> = {
@@ -1932,7 +2046,7 @@ export function notificationStatusLabel(status: NotificationStatus | string): st
 export function notificationStatusMeaning(status: NotificationStatus | string): string | null {
   switch (status) {
     case 'SENT':
-      return 'Sağlayıcı gönderim isteğini kabul etti. Bu, alıcının kutusuna ulaştığı anlamına gelmez; teslim, sıçrama (bounce) ve şikâyet bilgisi bu kayıtta tutulmaz.';
+      return 'Sağlayıcı gönderim isteğini kabul etti. Bu, alıcının kutusuna ulaştığı anlamına gelmez; sağlayıcının teslim bildirimi geldiğinde aşağıda görünür.';
     case 'PENDING':
       return 'Gönderim başlatıldı ve sonucu henüz kaydedilmedi.';
     case 'FAILED':
@@ -1961,70 +2075,7 @@ export function notificationStatusBadgeClass(status: NotificationStatus | string
  * readable instead of blank.
  */
 export function notificationTemplateLabel(template: string): string {
-  const labels: Record<string, string> = {
-    'customer-activation': 'Hesap etkinleştirme',
-    'request-expiring': 'Talep süresi uyarısı',
-    'phone-verification-code': 'Telefon doğrulama kodu',
-    'provider-claim': 'Başvuru sahiplenme daveti',
-    'password-reset': 'Şifre sıfırlama',
-    'staff-authenticator-setup': 'Yönetici kurulum kodu',
-    'email-verification': 'E-posta doğrulama',
-    'provider-application-received': 'Başvuru alındı',
-    'provider-application-approved': 'Başvuru onaylandı',
-    'provider-application-rejected': 'Başvuru onaylanmadı',
-    'provider-account-suspended': 'Hesap yeni işe kapatıldı',
-    'provider-account-reactivated': 'Hesap yeniden aktif',
-    'request-received': 'Talep alındı',
-    'request-published': 'Talep yayında',
-    'offer-received': 'Yeni teklif',
-    'match-customer': 'Eşleşme (müşteri)',
-    'request-available': 'Bölgede yeni talep',
-    'offer-accepted': 'Teklif kabul edildi',
-    'offer-not-selected': 'Teklif seçilmedi',
-    'job-completed-provider': 'İş tamamlandı (hizmet veren)',
-    'request-rejected': 'Talep onaylanmadı (müşteri)',
-    'credit-refunded': 'Kredi iadesi',
-    // The two that go to the support mailbox are named for the mailbox, so a
-    // row addressed to the company is not read as one addressed to a customer.
-    'support-ticket-created': 'Destek talebi alındı',
-    'support-ticket-new-for-support': 'Destek: yeni talep',
-    'support-ticket-customer-reply': 'Destek: müşteri yanıtı',
-    'support-ticket-admin-reply': 'Destek talebine yanıt',
-    'support-ticket-status-changed': 'Destek talebi durumu',
-    'support-ticket-provider-created': 'Destek talebi alındı (hizmet veren)',
-    'support-ticket-provider-new-for-support': 'Destek: yeni talep (hizmet veren)',
-    'support-ticket-provider-reply': 'Destek: hizmet veren yanıtı',
-    'support-ticket-provider-admin-reply': 'Destek talebine yanıt (hizmet veren)',
-    'support-ticket-provider-status-changed': 'Destek talebi durumu (hizmet veren)',
-    'package-purchase-confirmation': 'Kredi paketi makbuzu',
-    'request-expired-customer': 'Talep süresi doldu (müşteri)',
-    'request-expired-provider': 'Talep süresi doldu (hizmet veren)',
-    'request-cancelled-customer': 'Talep iptal edildi (müşteri)',
-    'request-cancelled-winner': 'Talep iptal edildi (kabul edilen teklif)',
-    'request-cancelled-offer': 'Talep iptal edildi (diğer teklifler)',
-    // Vitrin: the run's life, from the money to the end of the clock.
-    'showcase-placement-activated': 'Vitrin: kart yayında',
-    'showcase-lead-received': 'Vitrin: yeni talep',
-    'showcase-lead-breached-customer': 'Vitrin: yanıt süresi doldu (müşteri)',
-    'showcase-lead-breached-provider': 'Vitrin: yanıt süresi doldu (hizmet veren)',
-    'showcase-package-payment-succeeded': 'Vitrin: paket ödemesi alındı',
-    'showcase-package-payment-failed': 'Vitrin: paket ödemesi tamamlanmadı',
-    'showcase-card-approved-live': 'Vitrin: kart onaylandı ve yayında',
-    'showcase-card-approved': 'Vitrin: kart onaylandı',
-    'showcase-placement-ending-7d': 'Vitrin: yayına 7 gün kaldı',
-    'showcase-placement-ending-3d': 'Vitrin: yayına 3 gün kaldı',
-    'showcase-placement-expired': 'Vitrin: yayın sona erdi',
-    'showcase-allowance-voided': 'Vitrin: ücretsiz teklif hakkı iptal edildi',
-    // Provider reviews: the invitation, the provider's copy, the support
-    // notice for a report, and the customer's removal notice.
-    'review-invitation': 'Değerlendirme daveti',
-    'review-received': 'Yeni değerlendirme',
-    'review-report-new-for-support': 'Değerlendirme bildirimi (destek)',
-    'review-removed': 'Değerlendirme kaldırıldı',
-    'package-refund-status': 'Paket iade talebi durumu',
-  };
-
-  return labels[template] ?? template;
+  return NOTIFICATION_TEMPLATE_INFO[template]?.label ?? template;
 }
 
 export const PROVIDER_FINANCE_SORT_FIELDS = [

@@ -13,6 +13,9 @@ import {
 import { ProviderShell } from '../../../provider-shell';
 import { readCreditBalance } from '../../../provider-data';
 import { leadDeadlineLabel, showcaseLeadBadgeClass } from '../showcase-lead-ui';
+import { privatePageMetadata } from '../../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Vitrin talepleri');
 
 type LeadInboxPageProps = { params: Promise<{ id: string }> };
 
@@ -90,7 +93,7 @@ export default async function ShowcaseLeadInboxPage({ params }: LeadInboxPagePro
           widen the page itself on a 320px phone. Same pattern as the card list.
         */
         <div className="pdash-table-card">
-          <div className="pdash-table-scroll">
+          <div className="pdash-table-scroll" role="region" aria-label="Vitrin talepleri tablosu" tabIndex={0}>
             <table className="pdash-table">
               <thead>
                 <tr>

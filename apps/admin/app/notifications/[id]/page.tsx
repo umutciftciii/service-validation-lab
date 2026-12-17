@@ -6,7 +6,11 @@ import {
   fetchOrNotFound,
   formatDateTime,
   NotificationLogEntry,
+  notificationAudienceLabel,
   notificationChannelLabel,
+  notificationDeliveryAdvice,
+  notificationDeliveryBadgeClass,
+  notificationDeliveryLabel,
   notificationStatusBadgeClass,
   notificationStatusLabel,
   notificationStatusMeaning,
@@ -209,9 +213,37 @@ export default async function NotificationDetailPage({
                   ) : null,
                 },
                 {
-                  // G11-A: what a failure says about delivery. Never "delivered" —
-                  // nothing on this platform knows that.
-                  label: 'Teslim durumu',
+                  // F4: the provider's own report. Until one comes, nobody
+                  // knows whether the message arrived, and the screen says so.
+                  label: 'Teslim bildirimi',
+                  value:
+                    entry.deliveryEvents && entry.deliveryEvents.length > 0 ? (
+                      <div data-testid="notification-delivery-reports">
+                        {entry.deliveryStatus && notificationDeliveryAdvice(entry.deliveryStatus) ? (
+                          <p className="detail-muted-note">{notificationDeliveryAdvice(entry.deliveryStatus)}</p>
+                        ) : null}
+                        <ul className="plain-list">
+                          {entry.deliveryEvents.map((event, index) => (
+                            <li key={index}>
+                              <span className={notificationDeliveryBadgeClass(event.status)}>
+                                {notificationDeliveryLabel(event.status)}
+                              </span>{' '}
+                              <span className="cell-muted">
+                                {formatDateTime(event.occurredAt)}
+                                {event.bounceType === 'Permanent' ? ' · kalıcı' : event.bounceType === 'Transient' ? ' · geçici' : ''}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : entry.status === 'SENT' && entry.channel === 'EMAIL' ? (
+                      <span className="cell-muted">Sağlayıcıdan teslim bildirimi gelmedi</span>
+                    ) : null,
+                },
+                { label: 'Kime', value: notificationAudienceLabel(entry.template) },
+                {
+                  // G11-A: what a failure says about delivery; never "delivered".
+                  label: 'Başarısızlığın anlamı',
                   value: entry.deliveryCertainty ? (
                     <span data-testid="notification-delivery-certainty">
                       {deliveryCertaintyLabel(entry.deliveryCertainty)}

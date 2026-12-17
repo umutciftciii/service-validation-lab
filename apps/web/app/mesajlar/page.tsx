@@ -11,6 +11,9 @@ import {
 import { IconArrowRight } from '../landing-icons';
 import { MessagingFrame } from './panel-frame';
 import { ThreadListSkeleton } from './skeletons';
+import { privatePageMetadata } from '../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Mesajlar');
 
 /**
  * The conversations this account is a party to.

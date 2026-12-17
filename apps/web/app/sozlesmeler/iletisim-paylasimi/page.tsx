@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 
 export default function ContactSharingDisclosurePage() {
   return (
-    <main className="lp-container" style={{ maxWidth: 760, padding: '48px 20px 72px' }}>
+    <main id="icerik" className="lp-container" style={{ maxWidth: 760, padding: '48px 20px 72px' }}>
       <p className="kicker">Aydınlatma metni</p>
       <h1 style={{ marginTop: 8 }}>İletişim bilgisi paylaşımı</h1>
       <p className="muted" data-testid="disclosure-version">

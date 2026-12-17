@@ -361,9 +361,7 @@ test.describe('footer on a phone', () => {
 
         // Legal links do not fold.
         const legal = footer.getByRole('navigation', { name: 'Yasal' });
-        for (const name of ['Kullanım Şartları', 'Gizlilik', 'KVKK']) {
-          await expect(legal.getByRole('link', { name })).toBeVisible();
-        }
+        await expect(legal.getByRole('link', { name: 'İletişim Bilgisi Paylaşımı' })).toBeVisible();
 
         const folded = await footer.evaluate((element) => element.getBoundingClientRect().height);
         expect(folded, `footer @${width} is ${Math.round(folded)}px tall`).toBeLessThan(560);

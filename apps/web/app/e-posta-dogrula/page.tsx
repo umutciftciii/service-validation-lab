@@ -7,6 +7,9 @@ import {
   type VerificationState,
   type VerifiedAccountKind,
 } from './verify';
+import { privatePageMetadata } from '../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('E-posta doğrulama');
 
 type VerifyEmailPageProps = {
   searchParams: Promise<{ token?: string; sonuc?: string; hesap?: string }>;

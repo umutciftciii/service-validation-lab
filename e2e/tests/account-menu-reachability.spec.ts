@@ -43,17 +43,11 @@ const MENU_LABEL = 'Kullanıcı menüsü';
 const LOGOUT_NAME = /Çıkış/i;
 
 /**
- * The logout control, addressed by what it says rather than by its role.
- *
- * The two headers disagree about the role: the public one marks its submit
- * button `role="menuitem"`, the panels leave it a plain button. That disagreement
- * is not this file's subject — what matters is that exactly one control offers
- * to sign the person out, and that it is reachable — so the locator here is
- * role-agnostic and the assertions below use visibility, which is the browser's
- * own answer about whether something is rendered and focusable at all.
+ * The logout control, addressed by what it says: what matters here is that
+ * exactly one control offers to sign the person out and that it is reachable.
  */
 function logoutControl(page: Page) {
-  return page.locator('[role="menu"] button').filter({ hasText: LOGOUT_NAME });
+  return page.locator('[data-account-menu] button').filter({ hasText: LOGOUT_NAME });
 }
 
 async function expectNoHorizontalOverflow(page: Page, label: string) {
@@ -140,10 +134,10 @@ async function expectPointerOpensLogout(page: Page, menuSelector: string, label:
     logoutControl(page),
     `${label}: the logout did not appear after a pointer click`,
   ).toBeVisible();
-  await expectHittable(page, `${menuSelector} [role="menu"] button`, `${label} logout`);
+  await expectHittable(page, `${menuSelector} [data-account-menu] button`, `${label} logout`);
 
   // The open menu is a panel of its own; it must not hang off the screen.
-  await expectHittable(page, `${menuSelector} [role="menu"]`, `${label} open menu`);
+  await expectHittable(page, `${menuSelector} [data-account-menu]`, `${label} open menu`);
   await expectNoHorizontalOverflow(page, `${label} with the account menu open`);
 }
 

@@ -6,8 +6,7 @@ import {
   OfferStatus,
   ProviderReliabilityReviewStatus,
   ServiceRequestStatus,
-  UserRole,
-} from '@prisma/client';
+  UserRole, type ServiceIssueReason } from '@prisma/client';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addIsoDays, isoDayToStoredDate, todayIsoDay } from '../src/common/date-only';
@@ -110,7 +109,12 @@ async function adminCookie(permissions: AdminPermission[]) {
  * default), reported by `owner` (a fresh customer by default) through the real
  * Faz 3 endpoint: offer, accept, promised start two days ago, NO_SHOW.
  */
-async function incidentAgainst(party?: Party, owner?: { id: string; cookie: string }, note?: string) {
+async function incidentAgainst(
+  party?: Party,
+  owner?: { id: string; cookie: string },
+  note?: string,
+  reason: ServiceIssueReason = note ? 'OTHER' : 'PROVIDER_NO_SHOW',
+) {
   const provider = party ?? (await addProvider());
   const person = owner ?? (await customer());
   const req = await createApprovedRequest(ctx.prisma, {
@@ -138,7 +142,8 @@ async function incidentAgainst(party?: Party, owner?: { id: string; cookie: stri
     where: { id: offerId },
     data: {
       estimatedStartDate: isoDayToStoredDate(addIsoDays(today, -2)),
-      estimatedCompletionDate: isoDayToStoredDate(addIsoDays(today, 5)),
+      // "Not completed" and "left halfway" open once the promised end day has passed.
+      estimatedCompletionDate: isoDayToStoredDate(addIsoDays(today, reason === 'WORK_NOT_COMPLETED' || reason === 'PROVIDER_STOPPED_WORK' ? -1 : 5)),
     },
   });
   const { currentRoundId } = await ctx.prisma.serviceRequest.findUniqueOrThrow({
@@ -150,7 +155,7 @@ async function incidentAgainst(party?: Party, owner?: { id: string; cookie: stri
     .set('Cookie', person.cookie)
     .send({
       roundId: currentRoundId,
-      reason: note ? 'OTHER' : 'PROVIDER_NO_SHOW',
+      reason,
       ...(note ? { note } : {}),
       idempotencyKey: randomUUID(),
     })
@@ -809,6 +814,46 @@ describe('notices (outbox)', () => {
       where: { dedupeKey: `service-incident-confirmed:${initial.adjudicationId}` },
     });
     expect(stale.status).not.toBe('SENT');
+  });
+});
+
+// ── N-02: every reason, from the report to the decision ───────────────────────
+
+describe('the whole flow, for each of the six reasons', () => {
+  const REASONS = [
+    'PROVIDER_NO_SHOW',
+    'WORK_NOT_STARTED',
+    'WORK_NOT_COMPLETED',
+    'PROVIDER_STOPPED_WORK',
+    'PROVIDER_CANCELLED_BEFORE_START',
+    'OTHER',
+  ] as const;
+
+  it.each(REASONS)('%s: report, notices, answer, decision', async (reason) => {
+    ctx.notifications.clear();
+    const note = reason === 'OTHER' || reason === 'PROVIDER_CANCELLED_BEFORE_START' ? 'Telefonda işe gelemeyeceğini söyledi.' : undefined;
+    const s = await incidentAgainst(undefined, undefined, note, reason);
+    const outbox = ctx.app.get(ServiceIssueOutbox);
+    await outbox.whenIdle();
+    await outbox.deliverPending();
+
+    for (const template of ['service-issue-recorded', 'request-reopened', 'provider-incident-opened', 'provider-incident-new'] as const) {
+      expect(ctx.notifications.ofTemplate(template), template).toHaveLength(1);
+    }
+    // The business reads the customer's account (masked), never who they are.
+    expect(JSON.stringify(ctx.notifications.ofTemplate('provider-incident-opened'))).not.toMatch(/customerName|customerPhone|customerEmail/);
+
+    await respond(s.party, s.incidentId, 'Müşteriyle yeni bir gün konuşmuştuk.').expect((res) => expect(res.status).toBeLessThan(300));
+    const decision = reason === 'OTHER' ? 'DISMISSED' : 'CONFIRMED';
+    await adjudicate(await superAdminCookie(), s.incidentId, decision).expect(201);
+    await outbox.whenIdle();
+    await outbox.deliverPending();
+
+    expect(ctx.notifications.ofTemplate('service-incident-provider-responded')).toHaveLength(1);
+    expect(ctx.notifications.ofTemplate(decision === 'CONFIRMED' ? 'service-incident-confirmed' : 'service-incident-dismissed')).toHaveLength(1);
+    expect(await ctx.prisma.notificationLog.count({ where: { requestId: s.requestId, status: { not: 'SENT' } } })).toBe(0);
+    const row = await ctx.prisma.serviceRequest.findUniqueOrThrow({ where: { id: s.requestId } });
+    expect(row).toMatchObject({ status: 'APPROVED', matchedOfferId: null });
   });
 });
 
