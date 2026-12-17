@@ -3,7 +3,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DISPLAY_TIME_ZONE } from '../src/modules/notifications/templates/format';
 import { RequestPublishOutbox } from '../src/modules/notifications/request-publish-outbox.service';
 import { TransactionalMailService } from '../src/modules/notifications/transactional-mail.service';
+import { enqueueCreditRefunded, enqueueMatchNotices, enqueueOfferNotSelected } from '../src/modules/notifications/critical-mail-outbox.service';
 import {
+  bookAndDeliver,
   createApprovedRequest,
   createCategory,
   createDiscoverableProvider,
@@ -134,7 +136,7 @@ describe('provider-targeted mail — which address it reaches', () => {
     });
     ctx.notifications.clear();
 
-    await mail.sendMatchNotifications(offer.id);
+    await bookAndDeliver(ctx, (tx) => enqueueMatchNotices(tx, offer.id));
 
     expect(recipientsOf('offer-accepted')).toEqual([account.email]);
     expect(recipientsOf('offer-accepted')).not.toContain(formEmail);
@@ -148,7 +150,7 @@ describe('provider-targeted mail — which address it reaches', () => {
     const offer = await addOffer(provider.id, serviceRequest.id, OfferStatus.REJECTED);
     ctx.notifications.clear();
 
-    await mail.sendOfferNotSelected([offer.id]);
+    await bookAndDeliver(ctx, (tx) => enqueueOfferNotSelected(tx, [offer.id]));
 
     expect(recipientsOf('offer-not-selected')).toEqual([account.email]);
     expect(recipientsOf('offer-not-selected')).not.toContain(formEmail);
@@ -169,7 +171,7 @@ describe('provider-targeted mail — which address it reaches', () => {
     });
     ctx.notifications.clear();
 
-    await mail.sendCreditRefunded(refund.id);
+    await bookAndDeliver(ctx, (tx) => enqueueCreditRefunded(tx, refund.id, null));
 
     expect(recipientsOf('credit-refunded')).toEqual([account.email]);
     expect(recipientsOf('credit-refunded')).not.toContain(formEmail);

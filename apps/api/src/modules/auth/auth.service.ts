@@ -5,7 +5,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { AdminPermission, CustomerOrigin, UserRole } from '@prisma/client';
+import { AdminPermission, CustomerOrigin, Prisma, UserRole } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import {
   conflictsWithAccountKind,
@@ -142,12 +142,15 @@ export class AuthService {
   }
 
   /** Marks one session revoked. Idempotent, and safe to call with null. */
-  async revokeSession(sessionId: string | null) {
+  async revokeSession(
+    sessionId: string | null,
+    client: Pick<Prisma.TransactionClient, 'session'> = this.prisma,
+  ) {
     if (!sessionId) {
       return;
     }
 
-    await this.prisma.session.updateMany({
+    await client.session.updateMany({
       where: { id: sessionId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
@@ -367,32 +370,40 @@ export class AuthService {
     }
 
     try {
-      const user = await this.prisma.user.create({
-        data: {
-          name,
-          email,
-          phone,
-          role,
-          isActive: true,
-          passwordHash,
-          customerOrigin: role === UserRole.CUSTOMER ? CustomerOrigin.REGISTERED : null,
-        },
-        select: {
-          id: true,
-          email: true,
-          phone: true,
-          name: true,
-          role: true,
-          isActive: true,
-        },
+      // The account, the end of the browser's previous session and the new
+      // session are one fact. Written apart, a failure in the middle left an
+      // account behind while the visitor read an error, and their retry was
+      // told the address is taken.
+      const { user, session } = await this.prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            name,
+            email,
+            phone,
+            role,
+            isActive: true,
+            passwordHash,
+            customerOrigin: role === UserRole.CUSTOMER ? CustomerOrigin.REGISTERED : null,
+          },
+          select: {
+            id: true,
+            email: true,
+            phone: true,
+            name: true,
+            role: true,
+            isActive: true,
+          },
+        });
+
+        await this.revokeSession(meta.currentSessionId ?? null, tx);
+
+        // Registration never asks to be remembered: the checkbox lives on the
+        // sign-in screens, and somebody creating an account has not been
+        // offered the choice. They get an ordinary session.
+        const session = await createSessionForUser(tx, user.id, meta);
+
+        return { user, session };
       });
-
-      await this.revokeSession(meta.currentSessionId ?? null);
-
-      // Registration never asks to be remembered: the checkbox lives on the
-      // sign-in screens, and somebody creating an account has not been offered
-      // the choice. They get an ordinary session.
-      const session = await createSessionForUser(this.prisma, user.id, meta);
 
       return {
         sessionId: session.sessionId,

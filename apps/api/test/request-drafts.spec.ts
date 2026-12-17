@@ -2,7 +2,7 @@ import { TEST_ACCOUNT_PASSWORD } from './fixture-password';
 import { UserRole } from '@prisma/client';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createCategory, createTestApp, createUser, loginAs, resetAuthThrottle, resetDatabase, type TestContext } from './harness';
+import { createCategory, createTestApp, createUser, loginAs, resetAuthThrottle, resetDatabase, type TestContext, storedRequest } from './harness';
 import { RequestDraftsService } from '../src/modules/request-drafts/request-drafts.service';
 
 /**
@@ -560,7 +560,7 @@ describe('consumption', () => {
     expect(response.status).toBe(201);
     const row = await ctx.prisma.requestDraft.findFirstOrThrow();
     expect(row.consumedAt).not.toBeNull();
-    expect(row.userId).toBe(response.body.customerId);
+    expect(row.userId).toBe((await storedRequest(ctx.prisma, response)).customerId);
     expect((await get({ formType: 'MARKETPLACE', categorySlug: category.slug }, created.body.token)).status).toBe(204);
   });
 

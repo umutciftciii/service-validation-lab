@@ -11,7 +11,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { NotificationMessage } from '../src/modules/notifications/notification.port';
 import { RequestPublishOutbox } from '../src/modules/notifications/request-publish-outbox.service';
 import { TransactionalMailService } from '../src/modules/notifications/transactional-mail.service';
+import { enqueueCreditRefunded, enqueueOfferNotSelected } from '../src/modules/notifications/critical-mail-outbox.service';
 import {
+  bookAndDeliver,
   backdateOfferSubmission,
   createApprovedRequest,
   createCategory,
@@ -632,9 +634,8 @@ describe('audit and idempotency', () => {
       },
     });
 
-    const mail = ctx.app.get(TransactionalMailService);
-    await mail.sendCreditRefunded(refund.id);
-    await mail.sendCreditRefunded(refund.id);
+    await bookAndDeliver(ctx, (tx) => enqueueCreditRefunded(tx, refund.id, null));
+    await bookAndDeliver(ctx, (tx) => enqueueCreditRefunded(tx, refund.id, null));
 
     const messages = ctx.notifications.ofTemplate('credit-refunded');
     expect(messages).toHaveLength(1);
@@ -646,7 +647,7 @@ describe('audit and idempotency', () => {
     const provider = await createProviderProfile(ctx.prisma, { status: ProviderStatus.APPROVED });
     const grant = await grantCredits(ctx.prisma, provider.id, 5);
 
-    await ctx.app.get(TransactionalMailService).sendCreditRefunded(grant.id);
+    await bookAndDeliver(ctx, (tx) => enqueueCreditRefunded(tx, grant.id, null));
 
     expect(ctx.notifications.ofTemplate('credit-refunded')).toHaveLength(0);
   });
@@ -669,15 +670,14 @@ describe('audit and idempotency', () => {
 
     ctx.notifications.clear();
 
-    const mail = ctx.app.get(TransactionalMailService);
-    await mail.sendOfferNotSelected([offer.body.id]);
+    await bookAndDeliver(ctx, (tx) => enqueueOfferNotSelected(tx, [offer.body.id]));
     expect(ctx.notifications.ofTemplate('offer-not-selected')).toHaveLength(0);
 
     await ctx.prisma.offer.update({
       where: { id: offer.body.id },
       data: { status: OfferStatus.WITHDRAWN, withdrawnAt: new Date() },
     });
-    await mail.sendOfferNotSelected([offer.body.id]);
+    await bookAndDeliver(ctx, (tx) => enqueueOfferNotSelected(tx, [offer.body.id]));
     expect(ctx.notifications.ofTemplate('offer-not-selected')).toHaveLength(0);
   });
 });

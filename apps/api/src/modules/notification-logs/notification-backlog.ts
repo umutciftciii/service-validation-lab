@@ -1,5 +1,5 @@
 import { NotificationStatus, Prisma } from '@prisma/client';
-import { readSchedulerCron } from '../../common/scheduler-cron';
+import { readRecordedJobCron } from '../../common/scheduler-cron';
 import { INTENT_CLAIM_LEASE_MS } from '../notifications/notification-intents';
 import { OUTBOX_FAMILIES, OUTBOX_TEMPLATES, type OutboxFamily } from '../notifications/outbox-families';
 import { countMissedTicks, lastDueTick } from '../system-health/system-health.rules';
@@ -44,7 +44,7 @@ export async function readOverdueIntents(prisma: Reader, now: Date): Promise<Fam
   const result: FamilyBacklog[] = [];
 
   for (const family of OUTBOX_FAMILIES) {
-    const cron = readSchedulerCron(family.job);
+    const cron = readRecordedJobCron(family.job);
     const due = lastDueTick(cron, now);
     if (!due) continue;
 
