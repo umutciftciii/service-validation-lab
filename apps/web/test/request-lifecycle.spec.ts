@@ -163,7 +163,16 @@ describe('the summary sentence of a live request (G-10)', () => {
     expect(requestSummaryBody(expired, false)).not.toContain('daha önce gelen teklifleri');
     expect(requestSummaryBody({ ...expired, offersCount: 1 }, false)).toContain('daha önce gelen teklifleri');
     expect(requestSummaryBody({ ...base, status: 'CANCELLED' }, false)).toContain('iptal edildi');
-    expect(requestSummaryBody({ ...base, status: 'REJECTED' }, false)).toContain('yayına alınmadı');
+    // D3: the standard reason and the next step when there is one, and no
+    // invented reason when there is none.
+    expect(requestSummaryBody({ ...base, status: 'REJECTED' }, false)).toContain('onaylanmadı');
+    expect(requestSummaryBody({ ...base, status: 'REJECTED' }, false)).not.toContain('Gerekçe');
+    expect(
+      requestSummaryBody(
+        { ...base, status: 'REJECTED', rejection: { label: 'Yanlış hizmet', nextStep: 'Doğrusunu seçin.' } },
+        false,
+      ),
+    ).toBe('Talebiniz onaylanmadı ve teklif almıyor. Gerekçe: Yanlış hizmet. Doğrusunu seçin.');
   });
 });
 
@@ -293,7 +302,7 @@ describe('the empty offers box', () => {
     expect(noOffersYetText({ ...base, status: 'EXPIRED' })).toContain('süresi doldu');
     expect(noOffersYetText({ ...base, status: 'MATCH_REVIEW' })).toContain('yeni teklif alınmıyor');
     expect(noOffersYetText({ ...base, status: 'CANCELLED' })).toContain('iptal edildi');
-    expect(noOffersYetText({ ...base, status: 'REJECTED' })).toContain('yayına alınmadı');
+    expect(noOffersYetText({ ...base, status: 'REJECTED' })).toContain('onaylanmadı');
     for (const status of ['EXPIRED', 'MATCH_REVIEW', 'CANCELLED', 'REJECTED']) {
       expect(noOffersYetText({ ...base, status })).not.toContain('ulaştı');
       expect(noOffersYetText({ ...base, status })).not.toContain('geldikçe');

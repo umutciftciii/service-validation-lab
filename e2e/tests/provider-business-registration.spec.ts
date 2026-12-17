@@ -71,28 +71,21 @@ test.describe('business registration', () => {
       await type.selectOption('SOLE_PROPRIETOR_TR_ID');
       await expect(number).toBeVisible();
 
-      // A number whose check digits fail: refused with a sentence, and not echoed in the URL.
+      // A number whose check digits fail: refused under its own field, and not
+      // echoed in the URL. Everything else is still there (H-03).
       await number.fill('10000000147');
       await form.getByRole('button', { name: 'Başvuruyu Gönder' }).click();
-      await expect(applicant.page).toHaveURL(/error=registration-number-invalid/);
-      expect(applicant.page.url()).not.toContain('10000000147');
-      await expect(applicant.page.getByRole('alert').filter({ hasText: 'türle uyumlu değil' })).toBeVisible();
+      await expect(form.locator('[data-field-error="businessRegistrationNumber"]')).toContainText('türle uyumlu değil');
+      await expect(number).toHaveAttribute('aria-invalid', 'true');
+      await expect(number).toBeFocused();
+      await expect(applicant.page).toHaveURL(/\/providers\/register$/);
       expect(await prisma().providerProfile.count({ where: { businessName } })).toBe(0);
 
-      // The form is fresh after the redirect: fill it again, correctly.
-      const again = applicant.page.locator('form.provider-apply-form');
-      await again.locator('input[name="businessName"]').fill(businessName);
-      await again.locator('input[name="contactName"]').fill('E2E Yetkili');
-      await again.locator('input[name="phone"]').fill(uniquePhone());
-      await again.locator('select[name="city"]').selectOption(location.city);
-      await again.locator('select[name="district"]').selectOption(location.district);
-      await again.locator(`input[name="categoryIds"][value="${category.id}"]`).check();
-      await again.getByTestId('service-area-city').selectOption(location.city);
-      await again.getByTestId('service-area-district').selectOption(location.district);
-      await again.getByTestId('service-area-add').click();
-      await again.locator('select[name="businessRegistrationType"]').selectOption('SOLE_PROPRIETOR_TR_ID');
-      await again.locator('input[name="businessRegistrationNumber"]').fill(`${TCKN.slice(0, 3)} ${TCKN.slice(3)}`);
-      await again.getByRole('button', { name: 'Başvuruyu Gönder' }).click();
+      await expect(form.locator('input[name="businessName"]')).toHaveValue(businessName);
+      await expect(type).toHaveValue('SOLE_PROPRIETOR_TR_ID');
+      await expect(form.locator(`input[name="categoryIds"][value="${category.id}"]`)).toBeChecked();
+      await number.fill(`${TCKN.slice(0, 3)} ${TCKN.slice(3)}`);
+      await form.getByRole('button', { name: 'Başvuruyu Gönder' }).click();
       await expect(applicant.page).toHaveURL(/\/providers\/success$/);
       await assertNoErrorScreen(applicant.page);
 

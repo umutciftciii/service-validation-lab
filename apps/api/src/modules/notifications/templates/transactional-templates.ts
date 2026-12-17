@@ -94,6 +94,9 @@ export const TRANSACTIONAL_EMAIL_TEMPLATES = [
   'request-available',
   'offer-accepted',
   'offer-not-selected',
+  // H-05: the customer (or a super admin) marked the won job as done. To the
+  // provider whose offer was accepted, once; nothing about the customer.
+  'job-completed-provider',
   'credit-refunded',
   'customer-activation',
   'provider-claim',
@@ -193,6 +196,8 @@ export const TRANSACTIONAL_EMAIL_TEMPLATES = [
   // body does. A template that served both would be one edit away from
   // mailing a reporter's words to the person they reported.
   'request-removed',
+  // M-02: refused on the moderation screen, before or after it went live.
+  'request-rejected',
   'request-report-new-for-support',
   // Reviews: four messages, each to exactly one audience; the comment text is
   // in none of them.
@@ -336,6 +341,8 @@ export function transactionalSubject(
       );
     case 'offer-accepted':
       return withSuffix('Teklifiniz kabul edildi', text(data.requestNumber));
+    case 'job-completed-provider':
+      return withSuffix('İşiniz tamamlandı olarak işaretlendi', text(data.requestNumber));
     case 'offer-not-selected':
       return withSuffix('Teklifiniz bu kez seçilmedi', text(data.requestNumber));
     case 'credit-refunded': {
@@ -420,6 +427,8 @@ export function transactionalSubject(
       return opsAlertSubject(data);
     case 'request-removed':
       return 'Talebiniz yayından kaldırıldı';
+    case 'request-rejected':
+      return withSuffix('Talebiniz onaylanmadı', text(data.requestNumber));
     case 'request-report-new-for-support':
       return withSuffix('Yeni talep bildirimi', text(data.requestNumber));
     case 'review-invitation':
@@ -577,6 +586,8 @@ export function buildDocument(
       return requestAvailable(subject, fullName, data);
     case 'offer-accepted':
       return offerAccepted(subject, fullName, data);
+    case 'job-completed-provider':
+      return jobCompletedProvider(subject, fullName, data);
     case 'offer-not-selected':
       return offerNotSelected(subject, fullName, data);
     case 'credit-refunded':
@@ -623,6 +634,8 @@ export function buildDocument(
       return opsAlert(subject, fullName, data);
     case 'request-removed':
       return requestRemoved(subject, fullName, data);
+    case 'request-rejected':
+      return requestRejected(subject, fullName, data);
     case 'request-report-new-for-support':
       return requestReportNewForSupport(subject, fullName, data);
     case 'review-invitation':
@@ -871,6 +884,9 @@ function providerApplicationApproved(subject: string, fullName: string, data: Da
 
 function providerApplicationRejected(subject: string, fullName: string, data: Data): EmailDocument {
   const businessName = text(data.businessName);
+  const reasonLabel = text(data.reasonLabel);
+  const nextStep = text(data.nextStep);
+  const correctUrl = text(data.correctUrl);
 
   return {
     subject,
@@ -887,11 +903,26 @@ function providerApplicationRejected(subject: string, fullName: string, data: Da
           ? `${businessName} adına yaptığınız hizmet veren başvurusu incelendi ve şu aşamada onaylanmadı.`
           : 'Hizmet veren başvurunuz incelendi ve şu aşamada onaylanmadı.',
       ),
-      paragraph("Değerlendirme, TakTick'in hizmet veren başvurularına uyguladığı genel ölçütler çerçevesinde yapılmıştır."),
-      spacer(4),
-      paragraph('Sorularınız veya yeniden değerlendirme talebiniz için destek sayfamız üzerinden bize yazabilirsiniz.'),
+      ...(reasonLabel
+        ? [spacer(4), dataTable([row('Gerekçe', reasonLabel)]), spacer(16)]
+        : [
+            paragraph(
+              "Değerlendirme, TakTick'in hizmet veren başvurularına uyguladığı genel ölçütler çerçevesinde yapılmıştır.",
+            ),
+            spacer(4),
+          ]),
+      nextStep ? paragraph(nextStep) : null,
+      paragraph(
+        correctUrl
+          ? 'Bilgilerinizi düzeltip başvurunuzu aynı sayfadan yeniden gönderebilirsiniz.'
+          : 'Bilgilerinizi düzelterek yeniden başvurabilirsiniz.',
+      ),
+      spacer(20),
+      correctUrl
+        ? cta('Başvuruyu düzelt', correctUrl, 'primary')
+        : cta('Yeniden başvur', text(data.reapplyUrl), 'primary'),
       spacer(12),
-      cta('Destek ile iletişime geçin', text(data.supportUrl), 'primary'),
+      cta('Destek ile iletişime geçin', text(data.supportUrl), 'ghost'),
     ]),
   };
 }
@@ -1293,6 +1324,37 @@ function offerAccepted(subject: string, fullName: string, data: Data): EmailDocu
 }
 
 // ─────────────────── 11 · offer.rejected → unselected provider ───────────────
+
+function jobCompletedProvider(subject: string, fullName: string, data: Data): EmailDocument {
+  const requestNumber = text(data.requestNumber);
+  const completedAt = text(data.completedAt);
+
+  return {
+    subject,
+    preheader: 'Kazandığınız iş tamamlandı olarak işaretlendi.',
+    audience: 'HİZMET VEREN',
+    kicker: 'Tamamlandı',
+    heading: 'İşiniz tamamlandı olarak işaretlendi',
+    fullName,
+    accountUrl: text(data.accountUrl),
+    blocks: compact([
+      paragraph(
+        `${requestNumber ? `${requestNumber} numaralı talep` : 'Teklifinizin kabul edildiği talep'} tamamlandı olarak ` +
+          'işaretlendi. Sizden beklenen bir işlem yok.',
+      ),
+      spacer(4),
+      dataTable([
+        row('Talep', joinNonEmpty([requestNumber, text(data.categoryName)], ' · ')),
+        row('Teklif tutarınız', formatMoneyMinor(int(data.offerAmountMinor))),
+        row('Tamamlanma tarihi', completedAt ? formatDateTime(completedAt) : null),
+      ]),
+      spacer(24),
+      cta('Teklif detayını aç', text(data.offerUrl), 'primary'),
+      spacer(20),
+      note('İş henüz bitmediyse ya da bir yanlışlık olduğunu düşünüyorsanız destek sayfamızdan bize yazabilirsiniz.'),
+    ]),
+  };
+}
 
 function offerNotSelected(subject: string, fullName: string, data: Data): EmailDocument {
   const refundWindowHours = int(data.refundWindowHours);
@@ -2073,6 +2135,43 @@ function requestRemoved(subject: string, fullName: string, data: Data): EmailDoc
       paragraph(
         'Bilgileri düzelterek yeni bir talep açabilir ya da itiraz için destek ekibine ' +
           'yazabilirsiniz.',
+      ),
+      spacer(24),
+      cta('Yeni talep oluştur', text(data.newRequestUrl), 'primary'),
+      spacer(12),
+      cta('Destek ekibine yaz', text(data.supportUrl), 'ghost'),
+    ]),
+  };
+}
+
+// ───────────────── 16b′ · request.rejected → the customer (M-02) ─────────────
+
+function requestRejected(subject: string, fullName: string, data: Data): EmailDocument {
+  const requestNumber = text(data.requestNumber);
+  const categoryName = text(data.categoryName);
+
+  return {
+    subject,
+    preheader: 'Talebiniz incelendi ve onaylanmadı. Gerekçeyi ve yapabileceklerinizi yazdık.',
+    audience: 'HİZMET ALAN',
+    kicker: 'Talep sonucu',
+    heading: 'Talebiniz onaylanmadı',
+    fullName,
+    accountUrl: text(data.accountUrl),
+    blocks: compact([
+      paragraph(`${removedRequestSubject(requestNumber, categoryName)} incelendi ve onaylanmadı.`),
+      spacer(4),
+      dataTable([
+        row('Talep', requestNumber),
+        row('Kategori', categoryName),
+        row('Gerekçe', text(data.reasonLabel)),
+      ]),
+      spacer(16),
+      paragraph('Talep hizmet verenlere gösterilmiyor ve yeni teklif almıyor.'),
+      spacer(8),
+      paragraph(
+        text(data.nextStep) ??
+          'Bilgileri düzelterek yeni bir talep oluşturabilir ya da destek ekibimize yazabilirsiniz.',
       ),
       spacer(24),
       cta('Yeni talep oluştur', text(data.newRequestUrl), 'primary'),

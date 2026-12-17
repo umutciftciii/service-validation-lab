@@ -479,7 +479,7 @@ describe('closures driven from the request', () => {
     const response = await request(ctx.server)
       .patch(`/service-requests/${lead.requestId}/status`)
       .set('Cookie', adminCookie)
-      .send({ status: 'REJECTED', rejectionReason: 'Yetersiz bilgi' });
+      .send({ status: 'REJECTED', rejectionCode: 'OTHER', rejectionReason: 'Yetersiz bilgi' });
 
     expect(response.status).toBe(200);
 

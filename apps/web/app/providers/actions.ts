@@ -3,12 +3,26 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ApiError, apiFetch, ProviderProfile } from '../../lib/api';
-import { businessRegistrationErrorKey, readBusinessRegistration } from '../../lib/business-registration';
+import { applicationFormState, type ApplicationFormState } from '../../lib/application-errors';
+import { readBusinessRegistration } from '../../lib/business-registration';
 import { APPLY_HINT_COOKIE, isProviderClaimEnabled, maskEmail } from '../../lib/provider-claim';
 import { readServiceAreas } from '../../lib/service-area-payload';
 import { appCookieOptions } from '../session-cookie';
 
-export async function createProviderAction(formData: FormData) {
+/**
+ * A refusal is answered with the form's state, never a redirect: the page stays
+ * as it is, with everything the person entered (H-03). Only the API's answer is
+ * read; what was typed is in neither the state nor a URL.
+ */
+function refusal(error: unknown): ApplicationFormState {
+  if (error instanceof ApiError) return applicationFormState(error.status, error.body);
+  throw error;
+}
+
+export async function createProviderAction(
+  _previous: ApplicationFormState,
+  formData: FormData,
+): Promise<ApplicationFormState> {
   const registration = readBusinessRegistration(formData);
   const payload = {
     ...providerPayload(formData),
@@ -23,30 +37,7 @@ export async function createProviderAction(formData: FormData) {
       body: JSON.stringify(payload),
     });
   } catch (error) {
-    // CMP-006 PR-C: a refused registration comes back as a closed code; the
-    // number itself is never put in the URL.
-    const registrationError = error instanceof ApiError && error.status === 400 ? businessRegistrationErrorKey(error.body) : null;
-    if (registrationError) {
-      redirect(`/providers/register?error=${registrationError}`);
-    }
-
-    if (error instanceof ApiError && error.status === 400 && error.body.includes('EMAIL')) {
-      redirect('/providers/register?error=email');
-    }
-
-    // The address on a guest application is where the claim link is mailed and
-    // where the provider account would be opened, so the API refuses one filed
-    // against a customer's address. Nothing was written and nothing was sent;
-    // the applicant needs a different address, not a retry.
-    if (
-      error instanceof ApiError &&
-      error.status === 409 &&
-      error.body.includes('EMAIL_ROLE_CONFLICT')
-    ) {
-      redirect('/providers/register?error=role-conflict');
-    }
-
-    throw error;
+    return refusal(error);
   }
 
   // The confirmation screen used to carry the new application's id in its URL.
@@ -70,13 +61,33 @@ export async function createProviderAction(formData: FormData) {
   redirect('/providers/success');
 }
 
-export async function updateProviderAction(formData: FormData) {
+export async function updateProviderAction(
+  _previous: ApplicationFormState,
+  formData: FormData,
+): Promise<ApplicationFormState> {
   const id = readFormString(formData, 'id');
 
-  await apiFetch<ProviderProfile>(`/providers/${id}`, {
-    method: 'PATCH',
-    body: JSON.stringify(providerPayload(formData)),
-  });
+  try {
+    await apiFetch<ProviderProfile>(`/providers/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(providerPayload(formData)),
+    });
+  } catch (error) {
+    return refusal(error);
+  }
+
+  // H-04: the refused application, corrected above, goes back for review. The
+  // form carries the field only while the application stands refused.
+  if (formData.get('resubmit') === '1') {
+    try {
+      await apiFetch<ProviderProfile>('/providers/me/application/resubmit', { method: 'POST' });
+    } catch (error) {
+      // Already back in review — a second tab, or an operator. The panel says
+      // where it stands.
+      if (!(error instanceof ApiError && error.status === 409)) return refusal(error);
+    }
+    redirect('/providers/me?application=resubmitted');
+  }
 
   redirect(`/providers/${id}`);
 }
@@ -108,10 +119,12 @@ function readOptionalFormString(formData: FormData, key: string) {
 
 /**
  * The provider replacing their own business registration (CMP-006 PR-C). Its
- * own route and its own form: the profile save does not carry it. A refusal
- * comes back as a closed code in the query string — never the number.
+ * own route and its own form: the profile save does not carry it.
  */
-export async function updateBusinessRegistrationAction(formData: FormData) {
+export async function updateBusinessRegistrationAction(
+  _previous: ApplicationFormState,
+  formData: FormData,
+): Promise<ApplicationFormState> {
   const id = readFormString(formData, 'id');
   const registration = readBusinessRegistration(formData);
 
@@ -121,11 +134,7 @@ export async function updateBusinessRegistrationAction(formData: FormData) {
       body: JSON.stringify(registration),
     });
   } catch (error) {
-    const key = error instanceof ApiError && error.status === 400 ? businessRegistrationErrorKey(error.body) : null;
-    if (key) {
-      redirect(`/providers/${id}/edit?registrationError=${key}#isletme-kaydi`);
-    }
-    throw error;
+    return refusal(error);
   }
 
   redirect(`/providers/${id}?registration=saved`);

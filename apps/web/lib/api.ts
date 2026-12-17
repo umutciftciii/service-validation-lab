@@ -233,6 +233,8 @@ export type CustomerServiceRequest = {
   approvedAt?: string | null;
   /** When an operator last moderated it; null on a request nobody moderated. */
   moderatedAt?: string | null;
+  /** Only while REJECTED; null on a request refused before the standard reasons. */
+  rejection?: Rejection | null;
   /** Set by the expiry scheduler when the request's 14-day window ran out. */
   expiredAt: string | null;
   /** Set when the customer marked the job done; the review window runs from here. */
@@ -367,6 +369,9 @@ export type CustomerRequestShowcaseLead = {
 
 export type ProviderStatus = 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
 
+/** D3: the standard reason of a refusal — all its recipient is told about why. */
+export type Rejection = { label: string; nextStep: string };
+
 /**
  * A service as the application form offers it.
  *
@@ -425,6 +430,8 @@ export type ProviderProfile = {
   phone?: string;
   email?: string | null;
   suspendedAt?: string | null;
+  /** Only on the owner's own reads, and only while REJECTED; null on an older refusal. */
+  rejection?: Rejection | null;
   city: string;
   district: string;
   addressNote?: string | null;
@@ -685,6 +692,8 @@ export type ProviderOffer = {
    * ACCEPTED and paid, the request is closed to this business.
    */
   matchOutcome?: 'ACTIVE' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | null;
+  /** H-05: when the job this offer won was marked done; null for every other offer. */
+  jobCompletedAt: string | null;
   matchFailure?: { failedAt: string; incidentNumber: string; reason: ServiceIssueReason } | null;
 };
 

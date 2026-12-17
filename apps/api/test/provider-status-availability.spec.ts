@@ -58,7 +58,7 @@ const SUSPENSION_REASON = 'GIZLI-ASKI-GEREKCESI şikâyet incelemesi';
 const REJECTION_REASON = 'GIZLI-RET-GEREKCESI belge eksik';
 const MODERATION_NOTE = 'GIZLI-IC-NOT telefonla arandı';
 const SECRETS = [SUSPENSION_REASON, REJECTION_REASON, MODERATION_NOTE];
-const MODERATION_KEYS = ['moderationNote', 'rejectionReason', 'suspensionReason'];
+const MODERATION_KEYS = ['moderationNote', 'rejectionCode', 'rejectionReason', 'suspensionReason'];
 
 async function rootCookie() {
   const root = await createUser(ctx.prisma, { role: UserRole.SUPER_ADMIN });
@@ -276,6 +276,7 @@ const OWNER_PROVIDER_KEYS = [
   'id',
   'phone',
   'rejectedAt',
+  'rejection',
   'serviceAreas',
   'serviceCategories',
   'status',
@@ -298,7 +299,7 @@ describe('the reasons and the note never reach the provider or the customer', ()
 
     const moves: Record<string, unknown>[] = [
       { status: ProviderStatus.SUSPENDED, suspensionReason: SUSPENSION_REASON, moderationNote: MODERATION_NOTE },
-      { status: ProviderStatus.REJECTED, rejectionReason: REJECTION_REASON, moderationNote: MODERATION_NOTE },
+      { status: ProviderStatus.REJECTED, rejectionCode: 'OTHER', rejectionReason: REJECTION_REASON, moderationNote: MODERATION_NOTE },
     ];
 
     for (const move of moves) {
@@ -527,7 +528,7 @@ describe('re-activation', () => {
   it('every non-approved status hides alike (REJECTED, PENDING_REVIEW, DRAFT)', async () => {
     const { customerCookie, requestId, hidden, root } = await fixture();
     for (const move of [
-      { status: ProviderStatus.REJECTED, rejectionReason: REJECTION_REASON },
+      { status: ProviderStatus.REJECTED, rejectionCode: 'OTHER', rejectionReason: REJECTION_REASON },
       { status: ProviderStatus.PENDING_REVIEW },
       { status: ProviderStatus.DRAFT },
     ]) {

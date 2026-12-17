@@ -153,7 +153,7 @@ const activeCampaign = (options: Parameters<typeof createCampaignFixture>[1] = {
 const approve = (adminCookie: string, providerId: string, status: ProviderStatus = ProviderStatus.APPROVED) =>
   request(ctx.server).patch(`/providers/${providerId}/status`).set('Cookie', adminCookie).send({
     status,
-    ...(status === ProviderStatus.REJECTED ? { rejectionReason: 'test' } : {}),
+    ...(status === ProviderStatus.REJECTED ? { rejectionCode: 'OTHER', rejectionReason: 'test' } : {}),
     ...(status === ProviderStatus.SUSPENDED ? { suspensionReason: 'test' } : {}),
   });
 

@@ -110,6 +110,7 @@ const FAMILIES: Record<string, TransactionalEmailTemplate[]> = {
     'match-customer',
     'offer-accepted',
     'offer-not-selected',
+    'job-completed-provider',
     'request-expiring',
     'request-expired-customer',
     'request-cancelled-customer',
@@ -132,6 +133,7 @@ const FAMILIES: Record<string, TransactionalEmailTemplate[]> = {
     'review-removed',
     'review-report-new-for-support',
     'request-removed',
+    'request-rejected',
   ],
   'ödeme/vitrin': [
     'package-purchase-confirmation',

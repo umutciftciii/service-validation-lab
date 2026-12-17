@@ -2,7 +2,8 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { businessRegistrationErrorKey, readBusinessRegistration } from '../../../lib/business-registration';
+import { applicationFormState, type ApplicationFormState } from '../../../lib/application-errors';
+import { readBusinessRegistration } from '../../../lib/business-registration';
 import { APPLY_HINT_COOKIE, isProviderClaimEnabled, maskEmail } from '../../../lib/provider-claim';
 import { readServiceAreas } from '../../../lib/service-area-payload';
 import { appCookieOptions } from '../../session-cookie';
@@ -23,7 +24,10 @@ const apiUrl =
  * application is for is the invitation's to say; the API's DTO has no field for
  * it, and a body that invents one is refused outright.
  */
-export async function submitInvitedApplicationAction(formData: FormData) {
+export async function submitInvitedApplicationAction(
+  _previous: ApplicationFormState,
+  formData: FormData,
+): Promise<ApplicationFormState> {
   const token = readFormString(formData, 'token').trim();
 
   if (!token) {
@@ -64,11 +68,9 @@ export async function submitInvitedApplicationAction(formData: FormData) {
   });
 
   if (!response.ok) {
-    // Back to the same screen with a short code, never with the API's own text.
-    // The screen re-validates the link on the way in, so a link that died while
-    // the form was open renders as the ordinary 404 rather than as a form with
-    // an error above it.
-    redirect(inviteUrl(token, failureCode(response.status, await safeReadBody(response))));
+    // Answered with the form's state: the page, the token's only home, stays as
+    // it is and so does everything the applicant entered (H-03).
+    return applicationFormState(response.status, await safeReadBody(response));
   }
 
   // Same as the open application form: the confirmation screen needs to say
@@ -83,46 +85,6 @@ export async function submitInvitedApplicationAction(formData: FormData) {
   }
 
   redirect('/providers/success');
-}
-
-/** The invitation screen's own URL, which is the only place the token lives. */
-function inviteUrl(token: string, error: string): string {
-  return `/provider-invite/${encodeURIComponent(token)}?error=${error}`;
-}
-
-/**
- * Maps a refusal onto a short, stable code the screen explains in its own
- * words.
- *
- * `used` is the one refusal that is not a validation problem: it means somebody
- * else applied through this link between the form being opened and being sent.
- * It has to be a distinct sentence, because "try again" is exactly what the
- * applicant must not do.
- */
-function failureCode(status: number, body: string): string {
-  if (status === 409 && body.includes('PROVIDER_INVITE_ALREADY_USED')) {
-    return 'used';
-  }
-
-  // CMP-006 PR-C: a refused business registration, by its closed code.
-  const registrationError = status === 400 ? businessRegistrationErrorKey(body) : null;
-  if (registrationError) {
-    return registrationError;
-  }
-
-  if (body.includes('PROVIDER_EMAIL_REQUIRED')) {
-    return 'email';
-  }
-
-  if (status === 403) {
-    return 'account';
-  }
-
-  if (status === 409) {
-    return 'account';
-  }
-
-  return 'invalid';
 }
 
 async function safeReadBody(response: Response): Promise<string> {

@@ -1489,6 +1489,9 @@ model ServiceRequest {
   moderatedAt                 DateTime?
   moderationNote              String?
   rejectionReason             String?
+  /// D3: the standard reason (packages/shared/rejection-reasons.json). The only
+  /// part of a rejection its recipient sees; NULL on older rejections.
+  rejectionCode               String?
   /// When this request's customerPhone stood proven: the instant the customer
   /// entered a one-time code on this request (a consumed PhoneVerification row
   /// bound to it says so), or — for a request on the account's own already
@@ -2376,6 +2379,9 @@ model ProviderProfile {
   status                   ProviderStatus @default(PENDING_REVIEW)
   moderationNote           String?
   rejectionReason          String?
+  /// D3: the standard reason (packages/shared/rejection-reasons.json). The only
+  /// part of a rejection its recipient sees; NULL on older rejections.
+  rejectionCode            String?
   /// PROVIDER-STATUS-001: why an operator suspended this provider, written with
   /// every move into SUSPENDED and cleared by any other move. Operator-only:
   /// no provider- or customer-facing projection carries it. NULL on a profile
@@ -6872,6 +6878,9 @@ model ProviderStatusChange {
   toStatus         ProviderStatus
   moderationNote   String?
   rejectionReason  String?
+  /// D3: the standard reason (packages/shared/rejection-reasons.json). The only
+  /// part of a rejection its recipient sees; NULL on older rejections.
+  rejectionCode    String?
   /// PROVIDER-STATUS-001: required on every move into SUSPENDED recorded after
   /// the column existed (CHECK, NOT VALID for the older rows). Operator-only.
   suspensionReason String?

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { rejectionReasonOptions } from '../lib/rejection-reasons';
 import { CustomerActivateConsequence } from '../app/customers/[id]/customer-activate-consequence';
 import {
   PROVIDER_STATUSES,
@@ -205,16 +206,21 @@ describe('provider: the screens draw the dialog with the key', () => {
       <ProviderStatusForm providerId="p-1" status="APPROVED" initialSelection="SUSPENDED" action={noop} />,
     );
     expect(markup).toMatch(/<textarea id="provider-suspension-reason" name="suspensionReason" required=""/);
-    expect(markup).not.toContain('name="rejectionReason"');
+    expect(markup).not.toContain('name="rejectionCode"');
     expect(markup).toContain('hizmet verene e-postada veya panelde gösterilmez');
     expect(markup).toMatch(/aria-haspopup="dialog"[^>]*data-testid="provider-status-save"/);
   });
 
-  it('opened with REJECTED: only the rejection reason, required', () => {
+  it('opened with REJECTED: the standard reasons, required, none preselected, and who reads them', () => {
     const markup = html(
       <ProviderStatusForm providerId="p-1" status="PENDING_REVIEW" initialSelection="REJECTED" action={noop} />,
     );
-    expect(markup).toMatch(/<textarea id="provider-rejection-reason" name="rejectionReason" required=""/);
+    expect(markup).toMatch(/<select id="provider-rejection-reason" name="rejectionCode" required=""/);
+    expect(markup).toContain('<option value="" selected="">Gerekçe seçin</option>');
+    for (const { code, label } of rejectionReasonOptions('provider')) {
+      expect(markup).toContain(`<option value="${code}">${label}</option>`);
+    }
+    expect(markup).toContain('Hizmet veren seçtiğiniz gerekçeyi e-postada ve panelinde görür.');
     expect(markup).not.toContain('name="suspensionReason"');
   });
 
