@@ -24,6 +24,14 @@ export const IN_REVIEW_REQUESTS_HREF = '/requests?status=IN_REVIEW';
 /** REL-002 Faz 5: requests whose three automatic rounds failed (the MATCH_REVIEW queue). */
 export const MATCH_REVIEW_REQUESTS_HREF = '/requests?status=MATCH_REVIEW';
 
+/** A-06: the remaining decision queues; each opens on exactly the rows its count counts. */
+export const SERVICE_INCIDENTS_HREF = '/service-incidents';
+export const WAITING_PACKAGE_REFUNDS_HREF = '/package-refunds?status=WAITING';
+export const OPEN_CREDIT_HOLDS_HREF = '/package-purchases?creditHold=OPEN';
+export const ELIGIBILITY_HOLDS_HREF = '/promotion-eligibility';
+export const REVIEW_REPORTS_HREF = '/provider-reviews/reports';
+export const NEW_CONTACT_MESSAGES_HREF = '/support/contact';
+
 /**
  * The dashboard's metric cards, decided in one place.
  *
@@ -156,6 +164,54 @@ const ADMIN_DASHBOARD_METRICS: readonly AdminMetricDefinition[] = [
     label: 'İnceleme bekleyen eşleşmeler',
     href: MATCH_REVIEW_REQUESTS_HREF,
     read: (s) => s.matchReviewRequests,
+    actionTone: 'warning',
+    permissioned: true,
+  },
+  {
+    key: 'openServiceIncidents',
+    label: 'Karar bekleyen hizmet aksaklığı',
+    href: SERVICE_INCIDENTS_HREF,
+    read: (s) => s.openServiceIncidents,
+    actionTone: 'warning',
+    permissioned: true,
+  },
+  {
+    key: 'waitingPackageRefunds',
+    label: 'Karar bekleyen paket iadesi',
+    href: WAITING_PACKAGE_REFUNDS_HREF,
+    read: (s) => s.waitingPackageRefunds,
+    actionTone: 'warning',
+    permissioned: true,
+  },
+  {
+    key: 'openCreditHolds',
+    label: 'Kredisi bekletilen satın alma',
+    href: OPEN_CREDIT_HOLDS_HREF,
+    read: (s) => s.openCreditHolds,
+    actionTone: 'warning',
+    permissioned: true,
+  },
+  {
+    key: 'openEligibilityHolds',
+    label: 'Bekleyen promosyon incelemesi',
+    href: ELIGIBILITY_HOLDS_HREF,
+    read: (s) => s.openEligibilityHolds,
+    actionTone: 'warning',
+    permissioned: true,
+  },
+  {
+    key: 'openReviewReports',
+    label: 'Şikayet edilen değerlendirme',
+    href: REVIEW_REPORTS_HREF,
+    read: (s) => s.openReviewReports,
+    actionTone: 'warning',
+    permissioned: true,
+  },
+  {
+    key: 'newContactMessages',
+    label: 'Yeni iletişim mesajı',
+    href: NEW_CONTACT_MESSAGES_HREF,
+    read: (s) => s.newContactMessages,
     actionTone: 'warning',
     permissioned: true,
   },

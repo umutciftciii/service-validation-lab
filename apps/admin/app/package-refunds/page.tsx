@@ -24,6 +24,9 @@ type PageProps = { searchParams: Promise<{ status?: string; page?: string }> };
 
 const PATH = '/package-refunds';
 const PAGE_SIZE = 25;
+/** The view of the requests nobody has decided yet. */
+const WAITING_VIEW = 'WAITING';
+const WAITING_STATUSES: PackageRefundRequestStatus[] = ['SUBMITTED', 'UNDER_REVIEW'];
 
 /** What this queue is, and the one thing it never does. */
 const SCREEN_INFO =
@@ -57,21 +60,26 @@ const COLUMNS: DataColumn[] = [
 export default async function PackageRefundsPage({ searchParams }: PageProps) {
   await requireAdmin('PACKAGE_REFUND_READ');
   const params = await searchParams;
+  // "Karar bekleyen" is two statuses in one view: the dashboard's count (A-06).
+  const waiting = params.status === WAITING_VIEW;
   const status = PACKAGE_REFUND_STATUSES.includes(params.status as PackageRefundRequestStatus)
     ? (params.status as PackageRefundRequestStatus)
     : null;
   const page = parsePage(params.page);
 
   const query = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
-  if (status) query.set('status', status);
+  if (waiting) query.set('status', WAITING_STATUSES.join(','));
+  else if (status) query.set('status', status);
   const response = await apiFetch<PackageRefundListResponse>(`/admin/package-refund-requests?${query.toString()}`);
 
   const allCount = PACKAGE_REFUND_STATUSES.reduce((total, value) => total + (response.statusCounts[value] ?? 0), 0);
-  const waitingCount = (response.statusCounts.SUBMITTED ?? 0) + (response.statusCounts.UNDER_REVIEW ?? 0);
-  const filterParams: QueryParams = { status: status ?? '' };
+  const waitingCount = WAITING_STATUSES.reduce((total, value) => total + (response.statusCounts[value] ?? 0), 0);
+  const view = waiting ? WAITING_VIEW : (status ?? '');
+  const filterParams: QueryParams = { status: view };
 
   const views: TabItem[] = [
     { key: '', label: 'Tümü', count: allCount, testId: 'package-refund-view-all' },
+    { key: WAITING_VIEW, label: 'Karar bekleyen', count: waitingCount, testId: 'package-refund-view-waiting' },
     ...PACKAGE_REFUND_STATUSES.map((value) => ({
       key: value,
       label: PACKAGE_REFUND_STATUS_LABELS[value],
@@ -94,7 +102,7 @@ export default async function PackageRefundsPage({ searchParams }: PageProps) {
       <SavedViewTabs
         label="İade görünümleri"
         items={views}
-        active={status ?? ''}
+        active={view}
         path={PATH}
         params={filterParams}
         param="status"
@@ -108,7 +116,7 @@ export default async function PackageRefundsPage({ searchParams }: PageProps) {
         {response.items.length === 0 ? (
           <EmptyState
             title={
-              status
+              view
                 ? 'Bu görünümde iade isteği yok'
                 : response.total > 0
                   ? 'Bu sayfada iade isteği yok'
@@ -116,9 +124,9 @@ export default async function PackageRefundsPage({ searchParams }: PageProps) {
             }
             description="Hizmet veren destek formundan paket ve kredi iadesi talebi açtığında burada görünür."
             action={
-              status || response.total > 0 ? (
+              view || response.total > 0 ? (
                 <Link className="btn btn-secondary btn-sm" href={PATH}>
-                  {status ? 'Tüm istekler' : 'İlk sayfaya dön'}
+                  {view ? 'Tüm istekler' : 'İlk sayfaya dön'}
                 </Link>
               ) : null
             }

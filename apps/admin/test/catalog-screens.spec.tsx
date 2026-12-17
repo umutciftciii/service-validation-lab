@@ -20,6 +20,7 @@ import {
   packageTypeLabel,
 } from '../app/credit-packages/credit-package-cells';
 import { WholeListFooter } from '../components/pagination';
+import { REFUSAL_FORM_IDLE } from '../lib/refusal-form-state';
 import type { Category, Question } from '../lib/api';
 
 /**
@@ -32,7 +33,8 @@ import type { Category, Question } from '../lib/api';
 
 const html = (node: React.ReactNode) => renderToStaticMarkup(<>{node}</>);
 const noop = () => undefined;
-const QUESTION_ACTIONS: QuestionActions = { update: noop, replaceConditions: noop, updateStatus: noop, create: noop };
+const refusalNoop = async () => REFUSAL_FORM_IDLE;
+const QUESTION_ACTIONS: QuestionActions = { update: refusalNoop, replaceConditions: refusalNoop, updateStatus: refusalNoop, create: refusalNoop };
 
 function category(overrides: Partial<Category> = {}): Category {
   return {
@@ -189,8 +191,8 @@ describe('router targets', () => {
   const router = question({ isRouter: true, routerRules: [{ optionKey: 'kombi', targetCategorySlug: 'bulasik' }] as Question['routerRules'] });
 
   it('is a form with QUESTIONS_WRITE and a read-only map without it', () => {
-    const write = html(<RouterTargetsSection categorySlug="r" routerQuestion={router} targets={targets} canWriteQuestions replaceRulesAction={noop} />);
-    const read = html(<RouterTargetsSection categorySlug="r" routerQuestion={router} targets={targets} canWriteQuestions={false} replaceRulesAction={noop} />);
+    const write = html(<RouterTargetsSection categorySlug="r" routerQuestion={router} targets={targets} canWriteQuestions replaceRulesAction={refusalNoop} />);
+    const read = html(<RouterTargetsSection categorySlug="r" routerQuestion={router} targets={targets} canWriteQuestions={false} replaceRulesAction={refusalNoop} />);
     expect(write).toContain('Yönlendirmeyi kaydet');
     expect(write).toContain('name="routerTargetSlug"');
     expect(read).not.toContain('<form');
@@ -199,8 +201,8 @@ describe('router targets', () => {
   });
 
   it('without a router question says so, with the hint only for a writer', () => {
-    const write = html(<RouterTargetsSection categorySlug="r" routerQuestion={undefined} targets={[]} canWriteQuestions replaceRulesAction={noop} />);
-    const read = html(<RouterTargetsSection categorySlug="r" routerQuestion={undefined} targets={[]} canWriteQuestions={false} replaceRulesAction={noop} />);
+    const write = html(<RouterTargetsSection categorySlug="r" routerQuestion={undefined} targets={[]} canWriteQuestions replaceRulesAction={refusalNoop} />);
+    const read = html(<RouterTargetsSection categorySlug="r" routerQuestion={undefined} targets={[]} canWriteQuestions={false} replaceRulesAction={refusalNoop} />);
     expect(write).toContain('Yönlendirme sorusu yok.');
     expect(write).toContain('SELECT tipinde');
     expect(read).not.toContain('SELECT tipinde');

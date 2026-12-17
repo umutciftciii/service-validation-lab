@@ -1,3 +1,4 @@
+import { REFUSAL_FORM_IDLE } from '../lib/refusal-form-state';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
@@ -933,6 +934,7 @@ const CASES: Case[] = [
     run: async (proof) => {
       const { replaceRouterRulesAction } = await import('../app/categories/actions');
       return replaceRouterRulesAction(
+          REFUSAL_FORM_IDLE,
         form({ id: 'q-1', categorySlug: 'klima', routerOptionKey: 'a', routerTargetSlug: 'kombi' }, proof),
       );
     },
@@ -943,7 +945,7 @@ const CASES: Case[] = [
     key: 'question.deactivate',
     run: async (proof) => {
       const { updateQuestionStatusAction } = await import('../app/categories/actions');
-      return updateQuestionStatusAction(form({ id: 'q-1', categorySlug: 'klima', isActive: 'false' }, proof));
+      return updateQuestionStatusAction(REFUSAL_FORM_IDLE, form({ id: 'q-1', categorySlug: 'klima', isActive: 'false' }, proof));
     },
     refused: refusedRedirect('/categories/klima?tab=sorular&error=CONFIRMATION_REQUIRED'),
   },
@@ -1196,9 +1198,10 @@ describe('guarded server actions refuse a submission without a good proof, and w
       await outcome(() =>
         categories.providerInviteAction({ kind: 'idle' }, form({ intent: 'issue', categoryId: 'cat-1', categorySlug: 'klima' })),
       );
-      await outcome(() => categories.updateQuestionStatusAction(form({ id: 'q-1', categorySlug: 'klima', isActive: 'true' })));
+      await outcome(() => categories.updateQuestionStatusAction(REFUSAL_FORM_IDLE, form({ id: 'q-1', categorySlug: 'klima', isActive: 'true' })));
       await outcome(() =>
         categories.replaceRouterRulesAction(
+          REFUSAL_FORM_IDLE,
           form({ id: 'q-1', categorySlug: 'klima', routerOptionKey: 'a', routerTargetSlug: 'klima' }),
         ),
       );
@@ -1268,7 +1271,7 @@ describe('guarded server actions refuse a submission without a good proof, and w
       expect(
         (
           await outcome(() =>
-            categories.replaceRouterRulesAction(form({ id: 'q-1', categorySlug: 'klima', routerOptionKey: 'a', routerTargetSlug: 'klima' })),
+            categories.replaceRouterRulesAction(REFUSAL_FORM_IDLE, form({ id: 'q-1', categorySlug: 'klima', routerOptionKey: 'a', routerTargetSlug: 'klima' })),
           )
         ).redirect,
       ).toContain('CONFIRMATION_REQUIRED');
@@ -1285,7 +1288,7 @@ describe('guarded server actions refuse a submission without a good proof, and w
       const { replaceRouterRulesAction } = await import('../app/categories/actions');
       primeReads({ ...STORED_CATEGORY, questions: [] });
       const result = await outcome(() =>
-        replaceRouterRulesAction(form({ id: 'q-1', categorySlug: 'klima', routerOptionKey: 'a', routerTargetSlug: 'klima' })),
+        replaceRouterRulesAction(REFUSAL_FORM_IDLE, form({ id: 'q-1', categorySlug: 'klima', routerOptionKey: 'a', routerTargetSlug: 'klima' })),
       );
       expect(result.redirect).toContain('CONFIRMATION_REQUIRED');
       expect(writes()).toEqual([]);

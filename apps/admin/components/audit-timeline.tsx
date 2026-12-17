@@ -70,6 +70,27 @@ const FIELD_LABELS: Record<string, string> = {
   legalName: 'Yasal unvan',
   supportEmail: 'Destek e-postası',
   postalAddress: 'Posta adresi',
+  // A-02: a category's questions, and a provider's details and services
+  questionLabel: 'Soru metni',
+  questionKey: 'Soru anahtarı',
+  questionType: 'Cevap tipi',
+  questionOptions: 'Seçenekler',
+  questionHelpText: 'Yardım metni',
+  questionRequired: 'Zorunlu',
+  questionSystemField: 'Sistem alanı bağı',
+  questionRouter: 'Yönlendirme sorusu',
+  questionSortOrder: 'Sıra',
+  questionActive: 'Soru durumu',
+  questionConditions: 'Görünme koşulu',
+  questionRoutes: 'Yönlendirme hedefleri',
+  serviceCategory: 'Hizmet kategorisi',
+  businessName: 'İşletme adı',
+  contactName: 'Yetkili kişi',
+  phone: 'Telefon',
+  email: 'E-posta',
+  city: 'İl',
+  district: 'İlçe',
+  addressNote: 'Adres notu',
   // OBS-ALERT-002: alert recipients and the routing switch
   label: 'Etiket',
   maskedAddress: 'Adres (maskeli)',
@@ -92,6 +113,22 @@ const PACKAGE_TYPE: Record<string, string> = {
   ONE_TIME_CREDITS: 'Tek seferlik kredi',
   MONTHLY_QUOTA: 'Aylık kota',
   CATEGORY_UNLIMITED: 'Kategori limitsiz',
+};
+const QUESTION_TYPE: Record<string, string> = {
+  TEXT: 'Kısa metin',
+  TEXTAREA: 'Serbest metin',
+  SELECT: 'Tek seçim',
+  MULTI_SELECT: 'Çoklu seçim',
+  NUMBER: 'Sayı',
+  BOOLEAN: 'Evet / Hayır',
+  DATE: 'Tarih',
+  IMAGE: 'Fotoğraf',
+};
+const QUESTION_SYSTEM_FIELD: Record<string, string> = {
+  ADDRESS: 'Adres',
+  BUDGET: 'Bütçe',
+  DESCRIPTION: 'Açıklama',
+  PREFERRED_DATE: 'Tarih',
 };
 const CARD_KIND: Record<string, string> = { SERVICE: 'Hizmet vitrini', PROMOTION: 'Genel tanıtım' };
 
@@ -122,7 +159,7 @@ export function formatAuditValue(domain: AdminAuditEntry['domain'], field: strin
   }
   if (isRef(value)) return refLabel(value);
   if (typeof value === 'boolean') {
-    if (field === 'isActive') return value ? 'Aktif' : 'Pasif';
+    if (field === 'isActive' || field === 'questionActive') return value ? 'Aktif' : 'Pasif';
     return value ? 'Evet' : 'Hayır';
   }
   if (typeof value === 'number') {
@@ -137,6 +174,8 @@ export function formatAuditValue(domain: AdminAuditEntry['domain'], field: strin
   if (field === 'status') {
     return domain === 'CATEGORY' ? (CATEGORY_STATUS[value] ?? value) : statusLabel(value);
   }
+  if (field === 'questionType') return QUESTION_TYPE[value] ?? value;
+  if (field === 'questionSystemField') return QUESTION_SYSTEM_FIELD[value] ?? value;
   if (field === 'kind') return CATEGORY_KIND[value] ?? value;
   if (field === 'deliveryModel') return isCategoryDeliveryModel(value) ? CATEGORY_DELIVERY_MODEL_LABELS[value] : value;
   if (field === 'type') return PACKAGE_TYPE[value] ?? value;
@@ -213,6 +252,12 @@ const CATALOG_ACTIONS: Record<string, string> = {
   CREATED: 'Oluşturuldu',
   UPDATED: 'Güncellendi',
   STATUS_CHANGED: 'Durumu değişti',
+};
+
+const QUESTION_ACTIONS: Record<string, string> = {
+  CREATED: 'oluşturuldu',
+  UPDATED: 'güncellendi',
+  STATUS_CHANGED: 'durumu değişti',
 };
 
 function permissionNames(value: unknown): string | null {
@@ -325,7 +370,36 @@ export function describeAuditEntry(
         ),
       };
     }
+    case 'SERVICE_REQUEST':
+    case 'PACKAGE_PURCHASE': {
+      const status = entry.changes.find((change) => change.field === 'status');
+      return {
+        title: status
+          ? `Durum: ${formatAuditValue(entry.domain, 'status', status.from)} → ${formatAuditValue(entry.domain, 'status', status.to)}`
+          : 'Durum değişti',
+        note:
+          entry.reason || entry.note ? (
+            <span className="cell-stack">
+              {entry.reason ? <span>Gerekçe: {entry.reason}</span> : null}
+              {entry.note ? <span>Not: {entry.note}</span> : null}
+            </span>
+          ) : null,
+      };
+    }
     case 'PROVIDER': {
+      if (entry.action === 'CATEGORY_ADDED' || entry.action === 'CATEGORY_REMOVED') {
+        const added = entry.action === 'CATEGORY_ADDED';
+        const category = entry.changes.find((change) => change.field === 'serviceCategory');
+        return {
+          title: added ? 'Hizmet eklendi' : 'Hizmet çıkarıldı',
+          note: category
+            ? formatAuditValue('PROVIDER', 'serviceCategory', added ? category.to : category.from)
+            : null,
+        };
+      }
+      if (entry.action === 'DETAILS_UPDATED') {
+        return { title: 'İşletme bilgileri düzeltildi', note: <ChangeList entry={entry} changes={entry.changes} /> };
+      }
       const status = entry.changes.find((change) => change.field === 'status');
       return {
         title: status
@@ -361,8 +435,18 @@ export function describeAuditEntry(
       return { title: 'Şirket bilgileri değişti', note: <ChangeList entry={entry} changes={entry.changes} /> };
     default:
       return {
-        title: CATALOG_ACTIONS[entry.action] ?? entry.action,
-        note: <ChangeList entry={entry} changes={entry.changes} />,
+        // A-02: a category's history also carries its questions, each named.
+        title: entry.question
+          ? `Soru: ${QUESTION_ACTIONS[entry.action] ?? entry.action}`
+          : (CATALOG_ACTIONS[entry.action] ?? entry.action),
+        note: entry.question ? (
+          <span className="cell-stack">
+            <span data-testid="audit-question">“{entry.question.name ?? `#${entry.question.id}`}”</span>
+            <ChangeList entry={entry} changes={entry.changes} />
+          </span>
+        ) : (
+          <ChangeList entry={entry} changes={entry.changes} />
+        ),
       };
   }
 }
@@ -448,6 +532,7 @@ export function AuditTimeline({
                 </td>
                 <td className="cell-break" data-testid="audit-actor">
                   {auditActorLabel(entry.actor)}
+                  {entry.actorKind === 'CUSTOMER' ? <span className="cell-muted"> Müşteri</span> : null}
                 </td>
               </tr>
             );

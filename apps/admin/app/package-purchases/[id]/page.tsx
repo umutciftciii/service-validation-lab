@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import {
+  getPackagePurchaseHistory,
   apiFetch,
   fetchOrNotFound,
   formatDateTime,
@@ -17,6 +18,8 @@ import { CREDIT_AMOUNT_MAX } from '../../../lib/credit-amount';
 import { formatCount } from '../../../lib/pagination';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { DetailHeader } from '../../../components/detail-header';
+import { AUDIT_SINCE_NOTE, AuditTimeline } from '../../../components/audit-timeline';
+import { parsePage } from '../../../lib/list-query';
 import { KeyValueList } from '../../../components/key-value-list';
 import { SectionCard } from '../../../components/section-card';
 import type { SummaryItem } from '../../../components/summary-strip';
@@ -24,7 +27,7 @@ import { PurchaseStatusConsequence } from './purchase-status-consequence';
 
 type AdminPackagePurchaseDetailPageProps = {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ statusError?: string }>;
+  searchParams?: Promise<{ statusError?: string; gecmisSayfa?: string }>;
 };
 
 /**
@@ -57,10 +60,12 @@ export default async function AdminPackagePurchaseDetailPage({ params, searchPar
   const canOpenProvider = can('PROVIDERS_READ_DETAIL');
   const canOpenCredits = can('FINANCE_LEDGER_READ');
   const { id } = await params;
-  const { statusError } = (await searchParams) ?? {};
+  const { statusError, gecmisSayfa } = (await searchParams) ?? {};
   const purchase = await fetchOrNotFound(() =>
     apiFetch<PackagePurchase>(`/package-purchases/${encodeURIComponent(id)}`),
   );
+  // A-02: who closed it by hand (the same PACKAGE_PURCHASES_READ).
+  const history = await getPackagePurchaseHistory(purchase.id, parsePage(gecmisSayfa));
   const purchaseRef = purchase.purchaseNumber ?? `#${purchase.id.slice(-8)}`;
   const hold = purchase.creditHold;
   const holdOpen = hold?.status === 'OPEN';
@@ -430,6 +435,18 @@ export default async function AdminPackagePurchaseDetailPage({ params, searchPar
               Bu talep <strong>{statusLabel(purchase.status)}</strong> durumunda. Manuel düzeltme yapılamaz.
             </div>
           )}
+        </div>
+
+        <div className="is-wide">
+          <AuditTimeline
+            page={history}
+            title="Durumu kim değiştirdi"
+            meta="Elle yapılan iptal ve süre sonu işlemleri"
+            empty="Bu satın alma elle kapatılmadı."
+            footnote={`${AUDIT_SINCE_NOTE} Ödeme sağlayıcısının bildirimleri yukarıdadır.`}
+            testId="purchase-status-history"
+            pager={{ path: `/package-purchases/${purchase.id}`, params: {}, pageParam: 'gecmisSayfa' }}
+          />
         </div>
       </div>
     </main>

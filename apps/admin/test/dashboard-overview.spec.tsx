@@ -78,6 +78,38 @@ describe('Önce bunlara bak: K2', () => {
     expect(cells[1]!.title).toBe('Karar bekleyen şikayetli talep');
   });
 
+  it('draws the remaining decision queues, each behind its own permission (A-06)', () => {
+    const summary = {
+      ...EMPTY,
+      openServiceIncidents: 1,
+      waitingPackageRefunds: 2,
+      openCreditHolds: 3,
+      openEligibilityHolds: 4,
+      openReviewReports: 5,
+      newContactMessages: 6,
+    };
+    const cells = (can: (permission: string) => boolean) =>
+      buildDashboardQueues(buildAdminDashboardMetrics(summary), can).filter((cell) => cell.value > 0);
+    expect(cells(everything).map((cell) => [cell.metricKey, cell.value, cell.href])).toEqual([
+      ['openServiceIncidents', 1, '/service-incidents'],
+      ['waitingPackageRefunds', 2, '/package-refunds?status=WAITING'],
+      ['openCreditHolds', 3, '/package-purchases?creditHold=OPEN'],
+      ['openEligibilityHolds', 4, '/promotion-eligibility'],
+      ['openReviewReports', 5, '/provider-reviews/reports'],
+      ['newContactMessages', 6, '/support/contact'],
+    ]);
+    for (const [permission, key] of [
+      ['SERVICE_INCIDENTS_READ', 'openServiceIncidents'],
+      ['PACKAGE_REFUND_READ', 'waitingPackageRefunds'],
+      ['PACKAGE_PURCHASES_READ', 'openCreditHolds'],
+      ['PROMOTION_ELIGIBILITY_REVIEW', 'openEligibilityHolds'],
+      ['PROVIDER_REVIEWS_READ', 'openReviewReports'],
+      ['SUPPORT_READ', 'newContactMessages'],
+    ] as const) {
+      expect(cells(only(permission)).map((cell) => cell.metricKey)).toEqual([key]);
+    }
+  });
+
   it('draws no cell for a queue count the API left out, whatever the session holds', () => {
     const { reportedRequests: _r, pendingShowcaseReviews: _p, ...withheld } = BUSY;
     const cells = buildDashboardQueues(buildAdminDashboardMetrics(withheld), everything);

@@ -14,6 +14,9 @@ import {
   QuestionSystemField,
   QuestionType,
 } from '../../lib/api';
+import { readRefusal, refusalSentence } from '../../lib/api-refusal';
+import { refusedState, savedState, type RefusalFormState } from '../../lib/refusal-form-state';
+import { parseOptionLines } from './question-options';
 import { rethrowNextControlFlow } from '../../lib/next-control-flow';
 import type { ConfirmationProofKey } from '../../lib/confirmation-proof-keys';
 import { CONFIRMATION_PROOF_REFUSAL_MESSAGE } from '../../lib/confirmation-proof-keys';
@@ -114,7 +117,10 @@ export async function updateCategoryStatusAction(formData: FormData) {
  * wrong questions to customers. The form posts the complete set every time and
  * the API replaces it; an empty set means "always visible".
  */
-export async function replaceQuestionConditionsAction(formData: FormData) {
+export async function replaceQuestionConditionsAction(
+  previous: RefusalFormState,
+  formData: FormData,
+): Promise<RefusalFormState> {
   const id = readFormString(formData, 'id');
   const categorySlug = readFormString(formData, 'categorySlug');
   const sourceQuestionKey = readOptionalFormString(formData, 'sourceQuestionKey');
@@ -149,17 +155,22 @@ export async function replaceQuestionConditionsAction(formData: FormData) {
   const rawMode = readFormString(formData, 'matchMode');
   const matchMode: QuestionConditionMatchMode = rawMode === 'ALL' ? 'ALL' : 'ANY';
 
-  await apiFetch<Question>(`/questions/${id}/conditions`, {
-    method: 'PUT',
-    body: JSON.stringify({
-      conditions:
-        sourceQuestionKey && expectedValues.length > 0
-          ? [{ sourceQuestionKey, expectedValues, matchMode }]
-          : [],
-    }),
-  });
+  try {
+    await apiFetch<Question>(`/questions/${id}/conditions`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        conditions:
+          sourceQuestionKey && expectedValues.length > 0
+            ? [{ sourceQuestionKey, expectedValues, matchMode }]
+            : [],
+      }),
+    });
+  } catch (error) {
+    return questionRefusal(previous, error);
+  }
 
   revalidatePath(`/categories/${categorySlug}`);
+  return savedState(previous);
 }
 
 /**
@@ -169,7 +180,10 @@ export async function replaceQuestionConditionsAction(formData: FormData) {
  * remove rows without JavaScript. An option left without a destination is
  * dropped rather than saved as a route to nowhere.
  */
-export async function replaceRouterRulesAction(formData: FormData) {
+export async function replaceRouterRulesAction(
+  previous: RefusalFormState,
+  formData: FormData,
+): Promise<RefusalFormState> {
   const id = readFormString(formData, 'id');
   const categorySlug = readFormString(formData, 'categorySlug');
   const posted = readRouterRules(formData);
@@ -191,41 +205,69 @@ export async function replaceRouterRulesAction(formData: FormData) {
       : [{ optionKey: entry.optionKey, targetCategorySlug: entry.targetSlug, sortOrder: index * 10 }],
   );
 
-  await apiFetch<Question>(`/questions/${id}/router-rules`, {
-    method: 'PUT',
-    body: JSON.stringify({ rules }),
-  });
+  try {
+    await apiFetch<Question>(`/questions/${id}/router-rules`, {
+      method: 'PUT',
+      body: JSON.stringify({ rules }),
+    });
+  } catch (error) {
+    return questionRefusal(previous, error);
+  }
 
   revalidatePath(`/categories/${categorySlug}`);
+  return savedState(previous);
 }
 
-export async function createQuestionAction(formData: FormData) {
+export async function createQuestionAction(
+  previous: RefusalFormState,
+  formData: FormData,
+): Promise<RefusalFormState> {
   const categoryId = readFormString(formData, 'categoryId');
   const categorySlug = readFormString(formData, 'categorySlug');
-  const payload = questionPayload(formData);
+  const read = questionPayload(formData);
+  if (!read.ok) return refusedState(previous, read.message, 'options');
+  const { payload } = read;
 
-  await apiFetch(`/categories/${categoryId}/questions`, {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
+  try {
+    await apiFetch(`/categories/${categoryId}/questions`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    return questionRefusal(previous, error);
+  }
 
   revalidatePath(`/categories/${categorySlug}`);
+  return savedState(previous);
 }
 
-export async function updateQuestionAction(formData: FormData) {
+export async function updateQuestionAction(
+  previous: RefusalFormState,
+  formData: FormData,
+): Promise<RefusalFormState> {
   const id = readFormString(formData, 'id');
   const categorySlug = readFormString(formData, 'categorySlug');
-  const payload = questionPayload(formData);
+  const read = questionPayload(formData);
+  if (!read.ok) return refusedState(previous, read.message, 'options');
+  const { payload } = read;
 
-  await apiFetch(`/questions/${id}`, {
-    method: 'PATCH',
-    body: JSON.stringify(payload),
-  });
+  try {
+    await apiFetch(`/questions/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    return questionRefusal(previous, error);
+  }
 
   revalidatePath(`/categories/${categorySlug}`);
+  return savedState(previous);
 }
 
-export async function updateQuestionStatusAction(formData: FormData) {
+export async function updateQuestionStatusAction(
+  previous: RefusalFormState,
+  formData: FormData,
+): Promise<RefusalFormState> {
   const id = readFormString(formData, 'id');
   const categorySlug = readFormString(formData, 'categorySlug');
   const isActive = readFormString(formData, 'isActive') === 'true';
@@ -236,12 +278,17 @@ export async function updateQuestionStatusAction(formData: FormData) {
     redirect(`/categories/${categorySlug}?tab=sorular&error=${CONFIRMATION_REQUIRED}`);
   }
 
-  await apiFetch(`/questions/${id}/status`, {
-    method: 'PATCH',
-    body: JSON.stringify({ isActive }),
-  });
+  try {
+    await apiFetch(`/questions/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isActive }),
+    });
+  } catch (error) {
+    return questionRefusal(previous, error);
+  }
 
   revalidatePath(`/categories/${categorySlug}`);
+  return savedState(previous);
 }
 
 /**
@@ -384,11 +431,37 @@ function everyEditProof(payload: CategoryPayload): ConfirmationProofKey[] {
   ];
 }
 
+/**
+ * A refused question write, said where it was sent from (A-04): under its
+ * field when the code names one, otherwise under the form, in the API's own
+ * Turkish sentence. A redirect is followed and a failure that is no API answer
+ * still surfaces.
+ */
+function questionRefusal(previous: RefusalFormState, error: unknown): RefusalFormState {
+  rethrowNextControlFlow(error);
+  const refused = readRefusal(error);
+  if (!refused) throw error;
+  return refusedState(
+    previous,
+    refusalSentence(refused, 'Kaydedilemedi. Alanları kontrol edip yeniden deneyin; soru değişmedi.'),
+    refused.code ? QUESTION_REFUSAL_FIELDS[refused.code] : undefined,
+  );
+}
+
+const QUESTION_REFUSAL_FIELDS: Record<string, string | undefined> = {
+  QUESTION_KEY_TAKEN: 'key',
+  QUESTION_KEY_INVALID: 'key',
+  QUESTION_OPTIONS_INVALID: 'options',
+};
+
 function questionPayload(formData: FormData) {
   const type = readFormString(formData, 'type') as QuestionType;
   const systemField = readOptionalFormString(formData, 'systemField');
+  // Only an option question has options; the field is ignored for the rest.
+  const options = optionQuestionTypes.has(type) ? parseOptionLines(readFormString(formData, 'options')) : null;
+  if (options && !options.ok) return options;
 
-  return {
+  const payload = {
     key: readFormString(formData, 'key'),
     label: readFormString(formData, 'label'),
     helpText: readOptionalFormString(formData, 'helpText'),
@@ -398,22 +471,10 @@ function questionPayload(formData: FormData) {
     systemField: (systemField as QuestionSystemField | null) ?? null,
     isRouter: readFormString(formData, 'isRouter') === 'true',
     sortOrder: readFormNumber(formData, 'sortOrder'),
-    options: optionQuestionTypes.has(type) ? parseOptions(readOptionalFormString(formData, 'options')) : null,
+    options: options ? options.options : null,
     isActive: readFormString(formData, 'isActive') === 'true',
   };
-}
-
-function parseOptions(value: string | null) {
-  if (!value) {
-    return [];
-  }
-
-  const parsed = JSON.parse(value) as unknown;
-  if (!Array.isArray(parsed)) {
-    throw new Error('Options must be a JSON array');
-  }
-
-  return parsed;
+  return { ok: true as const, payload };
 }
 
 function readFormString(formData: FormData, key: string) {

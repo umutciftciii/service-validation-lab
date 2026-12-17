@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { requestDeliveryMode } from '@taktic/shared';
 import Link from 'next/link';
 import {
+  getRequestHistory,
   ApiError,
   apiFetch,
   listRequestOffers,
@@ -50,7 +51,8 @@ import { SectionCard } from '../../../components/section-card';
 import type { SummaryItem } from '../../../components/summary-strip';
 import { Tabs, type TabItem } from '../../../components/tabs';
 import { Timeline, type TimelineItem } from '../../../components/timeline';
-import { resolveTab } from '../../../lib/list-query';
+import { parsePage, resolveTab } from '../../../lib/list-query';
+import { AUDIT_SINCE_NOTE, AuditTimeline } from '../../../components/audit-timeline';
 import { rethrowNextControlFlow } from '../../../lib/next-control-flow';
 import {
   isInModeration,
@@ -117,6 +119,7 @@ type RequestDetailPageProps = {
     roundError?: string;
     roundOpened?: string;
     qualityError?: string;
+    gecmisSayfa?: string;
   }>;
 };
 
@@ -182,6 +185,7 @@ export default async function RequestDetailPage({ params, searchParams }: Reques
   const { id } = await params;
   const {
     tab: rawTab,
+    gecmisSayfa,
     statusError,
     reportError,
     cancelled: justCancelled,
@@ -289,6 +293,8 @@ export default async function RequestDetailPage({ params, searchParams }: Reques
     activeTab === 'ulasim'
       ? await apiFetch<RequestReachPanelData>(`/admin/service-requests/${encodeURIComponent(id)}/reach`)
       : null;
+  // A-02: who moved the request, read only for its own tab (REQUESTS_READ).
+  const statusHistory = activeTab === 'gecmis' ? await getRequestHistory(id, parsePage(gecmisSayfa)) : null;
   const tabs: TabItem[] = [
     { key: '', label: 'Talep bilgileri', testId: 'request-tab-bilgiler' },
     ...(canReadOffers
@@ -927,6 +933,17 @@ export default async function RequestDetailPage({ params, searchParams }: Reques
               />
             </div>
           </SectionCard>
+          {statusHistory ? (
+            <AuditTimeline
+              page={statusHistory}
+              title="Durumu kim değiştirdi"
+              meta="Onay, ret, iptal ve tamamlama"
+              empty="Bu talebin durumu kayıt tutulmaya başladığından beri elle değiştirilmedi."
+              footnote={`${AUDIT_SINCE_NOTE} Otomatik yayın, süre dolumu ve teklif kabulü yukarıdaki listededir.`}
+              testId="request-status-history"
+              pager={{ path, params: { tab: 'gecmis' }, pageParam: 'gecmisSayfa' }}
+            />
+          ) : null}
         </div>
       ) : null}
     </main>

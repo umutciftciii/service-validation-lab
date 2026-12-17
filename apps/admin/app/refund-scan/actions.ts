@@ -1,6 +1,7 @@
 'use server';
 
-import { ApiError, apiFetch, type RefundScanExecuteResponse, type RefundScanResponse } from '../../lib/api';
+import { apiFetch, type RefundScanExecuteResponse, type RefundScanResponse } from '../../lib/api';
+import { readRefusal, refusalSentence } from '../../lib/api-refusal';
 import { rethrowNextControlFlow } from '../../lib/next-control-flow';
 import { hasConfirmationProof } from '../../lib/confirmation-proof-server';
 import { CONFIRMATION_PROOF_REFUSAL_MESSAGE } from '../../lib/confirmation-proof-keys';
@@ -29,7 +30,7 @@ export async function refreshRefundScanAction(page: number): Promise<RefundScanA
   try {
     return { ok: true, data: await apiFetch<RefundScanResponse>(`/offers/refund-scan?${scanQuery(page)}`) };
   } catch (error) {
-    return refusal(error, 'Tarama başarısız');
+    return refusal(error, 'Tarama yapılamadı. Biraz sonra yeniden deneyin.');
   }
 }
 
@@ -52,14 +53,15 @@ export async function executeRefundScanAction(
       }),
     };
   } catch (error) {
-    return refusal(error, 'Çalıştırma başarısız');
+    return refusal(error, 'İadeler çalıştırılamadı. Adet alanını kontrol edin ve listeyi yenileyip yeniden deneyin.');
   }
 }
 
 function refusal(error: unknown, fallback: string): { ok: false; error: string } {
   rethrowNextControlFlow(error);
-  if (error instanceof ApiError) {
-    return { ok: false, error: error.body || `${fallback} (${error.status})` };
+  const refused = readRefusal(error);
+  if (refused) {
+    return { ok: false, error: refusalSentence(refused, fallback) };
   }
   throw error;
 }
