@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { apiFetch, getCurrentUser, RoutingResolution, ServiceRequest, type ShowcaseFeed } from '../../lib/api';
+import { ApiError, apiFetch, getCurrentUser, RoutingResolution, ServiceRequest, type ShowcaseFeed } from '../../lib/api';
 import { describeApiRefusal, type ApiRefusal } from '../../lib/api-refusal';
 import { draftConsumedBySubmission, readDraftState } from '../../lib/draft-state';
 import {
@@ -32,10 +32,22 @@ export async function resolveRouterStepAction(formData: FormData) {
     { questionKey, optionKey },
   ];
 
-  const resolution = await apiFetch<RoutingResolution>('/categories/routing/resolve', {
-    method: 'POST',
-    body: JSON.stringify({ entryCategorySlug, selections }),
-  });
+  let resolution: RoutingResolution;
+  try {
+    resolution = await apiFetch<RoutingResolution>('/categories/routing/resolve', {
+      method: 'POST',
+      body: JSON.stringify({ entryCategorySlug, selections }),
+    });
+  } catch (error) {
+    // M-09: back to the same question with the reason, rather than the error
+    // screen. The answers given before it stay in the address.
+    const previous = readOptionalFormString(formData, 'routerSelections');
+    const back = new URLSearchParams({
+      ...(previous ? { entry: entryCategorySlug, r: previous } : {}),
+      adim: routerStepRefusal(error),
+    });
+    redirect(`/categories/${encodeURIComponent(readFormString(formData, 'categorySlug') || entryCategorySlug)}?${back}`);
+  }
 
   const query = new URLSearchParams({
     entry: resolution.entryCategorySlug,
@@ -43,6 +55,13 @@ export async function resolveRouterStepAction(formData: FormData) {
   });
 
   redirect(`/categories/${resolution.categorySlug}?${query.toString()}`);
+}
+
+/** `kapali`: the chosen option leads to a service that takes no requests now; `degisti`: the steps changed. */
+function routerStepRefusal(error: unknown): 'kapali' | 'degisti' | 'hata' {
+  if (!(error instanceof ApiError)) return 'hata';
+  if (error.status === 409) return 'kapali';
+  return error.status === 400 || error.status === 404 ? 'degisti' : 'hata';
 }
 
 export type SubmitRequestResult =

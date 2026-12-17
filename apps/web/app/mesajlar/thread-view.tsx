@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useActionState, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MessagePage, MessageSenderRole, ThreadMessage } from '../../lib/api';
 import { sendMessageAction, type SendMessageState } from './actions';
 
@@ -28,8 +28,10 @@ type ThreadViewProps = {
   counterpartName: string;
   initialMessages: ThreadMessage[];
   initialCursor: string | null;
-  /** Whether the counterpart has seen everything, as the server last said. */
+  /** Whether the counterpart has seen the viewer's own last message, as of this render. */
   counterpartHasRead: boolean;
+  /** Where the history before `initialMessages` starts, or null when there is none. */
+  initialOlderCursor: string | null;
   /**
    * REL-002 Faz 3: the match this conversation belonged to ended. The history
    * is shown as it is — no composer, no polling, no read mark.
@@ -44,11 +46,15 @@ export function ThreadView({
   initialMessages,
   initialCursor,
   counterpartHasRead,
+  initialOlderCursor,
   readOnly = false,
 }: ThreadViewProps) {
   const [messages, setMessages] = useState<ThreadMessage[]>(initialMessages);
   const [cursor, setCursor] = useState<string | null>(initialCursor);
   const [refreshFailed, setRefreshFailed] = useState(false);
+  const [ownMessageRead, setOwnMessageRead] = useState(counterpartHasRead);
+  const [olderCursor, setOlderCursor] = useState<string | null>(initialOlderCursor);
+  const [older, setOlder] = useState<'idle' | 'loading' | 'failed'>('idle');
   const [state, formAction, pending] = useActionState<SendMessageState, FormData>(
     sendMessageAction,
     { status: 'idle' },
@@ -56,6 +62,8 @@ export function ThreadView({
 
   const formRef = useRef<HTMLFormElement | null>(null);
   const listRef = useRef<HTMLOListElement | null>(null);
+  /** The list's geometry just before older messages went in above it. */
+  const beforePrepend = useRef<{ height: number; top: number } | null>(null);
   const [draft, setDraft] = useState('');
 
   /**
@@ -100,6 +108,9 @@ export function ThreadView({
 
     setRefreshFailed(false);
     const page = (await response.json()) as MessagePage;
+    if (typeof page.counterpartHasRead === 'boolean') {
+      setOwnMessageRead(page.counterpartHasRead);
+    }
     if (page.messages.length === 0) {
       return;
     }
@@ -108,6 +119,38 @@ export function ThreadView({
     setCursor(page.latestCursor ?? cursor);
     void markRead(threadId);
   }, [cursor, threadId]);
+
+  /** The page of history before the oldest message on screen (M-05). */
+  async function loadOlder() {
+    if (!olderCursor || older === 'loading') {
+      return;
+    }
+    setOlder('loading');
+
+    let page: MessagePage;
+    try {
+      const response = await fetch(
+        `/api/messages/${encodeURIComponent(threadId)}?before=${encodeURIComponent(olderCursor)}`,
+        { cache: 'no-store' },
+      );
+      if (!response.ok) {
+        setOlder('failed');
+        return;
+      }
+      page = (await response.json()) as MessagePage;
+    } catch {
+      setOlder('failed');
+      return;
+    }
+
+    const list = listRef.current;
+    if (list) {
+      beforePrepend.current = { height: list.scrollHeight, top: list.scrollTop };
+    }
+    setMessages((current) => prependMessages(current, page.messages));
+    setOlderCursor(page.hasMoreBefore ? page.olderCursor : null);
+    setOlder('idle');
+  }
 
   // ---- polling, only while somebody is looking ----------------------------
   useEffect(() => {
@@ -150,6 +193,8 @@ export function ThreadView({
       setDraft('');
       setClientToken(newToken());
       formRef.current?.reset();
+      // What was read was the message before this one.
+      setOwnMessageRead(false);
       void poll();
     }
 
@@ -164,26 +209,55 @@ export function ThreadView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
-  // ---- keep the newest message in view ------------------------------------
-  useEffect(() => {
+  // ---- keep the reader where they are ---------------------------------------
+  // New messages bring the bottom into view; older ones must not. What went in
+  // above the reader pushes everything down by exactly the height it added, so
+  // adding that back leaves the line they were reading where it was. Before
+  // paint, or the list would visibly jump and return.
+  useLayoutEffect(() => {
     const list = listRef.current;
-    if (list) {
-      list.scrollTop = list.scrollHeight;
+    if (!list) {
+      return;
     }
-  }, [messages.length]);
+    const before = beforePrepend.current;
+    beforePrepend.current = null;
+    list.scrollTop = before ? before.top + (list.scrollHeight - before.height) : list.scrollHeight;
+  }, [messages]);
 
   const remaining = MESSAGE_MAX_LENGTH - draft.length;
-  const grouped = useMemo(() => messages, [messages]);
 
   return (
     <div className="msg-thread">
+      {olderCursor ? (
+        <div className="msg-older">
+          <button
+            className="cdash-btn cdash-btn-secondary"
+            type="button"
+            data-testid="message-load-older"
+            onClick={() => void loadOlder()}
+            disabled={older === 'loading'}
+          >
+            {older === 'loading'
+              ? 'Yükleniyor…'
+              : older === 'failed'
+                ? 'Yeniden dene'
+                : 'Daha eski mesajları göster'}
+          </button>
+          {older === 'failed' ? (
+            <p className="msg-refresh-warning" role="status" data-testid="message-older-failed">
+              Eski mesajlar yüklenemedi. Ekrandaki mesajlar yerinde duruyor.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       <ol className="msg-list" ref={listRef} data-testid="message-list">
-        {grouped.length === 0 ? (
+        {messages.length === 0 ? (
           <li className="msg-empty" data-testid="message-list-empty">
             Bu konuşmada henüz mesaj yok. İlk mesajı siz yazabilirsiniz.
           </li>
         ) : (
-          grouped.map((message) => {
+          messages.map((message) => {
             const mine = message.senderRole === viewerRole;
             return (
               <li
@@ -209,7 +283,7 @@ export function ThreadView({
         )}
       </ol>
 
-      {counterpartHasRead && grouped.length > 0 ? (
+      {ownMessageRead ? (
         <p className="msg-receipt" data-testid="message-read-receipt">
           Son mesajınız okundu.
         </p>
@@ -286,6 +360,12 @@ function mergeMessages(current: ThreadMessage[], incoming: ThreadMessage[]): Thr
   const seen = new Set(current.map((message) => message.id));
   const added = incoming.filter((message) => !seen.has(message.id));
   return added.length === 0 ? current : [...current, ...added];
+}
+
+/** The same rule for history, which goes in above. Keyed on the id, so a repeated page adds nothing. */
+function prependMessages(current: ThreadMessage[], incoming: ThreadMessage[]): ThreadMessage[] {
+  const seen = new Set(current.map((message) => message.id));
+  return [...incoming.filter((message) => !seen.has(message.id)), ...current];
 }
 
 async function markRead(threadId: string): Promise<void> {

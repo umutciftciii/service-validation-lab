@@ -97,6 +97,41 @@ describe('GET /account/profile', () => {
     expect(response.body).not.toHaveProperty('passwordHash');
   });
 
+  it('says when the next verification link may be asked for, and nothing once proven (M-08)', async () => {
+    const { customer, cookie } = await signedInCustomer();
+    await ctx.prisma.user.update({ where: { id: customer.id }, data: { emailVerifiedAt: null } });
+    const resendAt = async () =>
+      (await request(ctx.server).get('/account/profile').set('Cookie', cookie).expect(200)).body
+        .emailVerificationResendAt as string | null;
+    const issued = (index: number, at: number) =>
+      ctx.prisma.emailVerificationToken.create({
+        data: {
+          userId: customer.id,
+          emailSnapshot: customer.email!,
+          tokenHash: `m08-${customer.id}-${index}`,
+          expiresAt: new Date(Date.now() + 86_400_000),
+          createdAt: new Date(at),
+        },
+      });
+    const minute = 60_000;
+
+    expect(await resendAt()).toBeNull();
+
+    // Inside the five-minute cooldown.
+    const recent = Date.now() - 2 * minute;
+    await issued(0, recent);
+    expect(Date.parse((await resendAt())!)).toBeCloseTo(recent + 5 * minute, -2);
+
+    // Past it, but with the day's five links spent: the oldest of them decides.
+    await ctx.prisma.emailVerificationToken.deleteMany({ where: { userId: customer.id } });
+    const oldest = Date.now() - 20 * 60 * minute;
+    for (let index = 0; index < 5; index += 1) await issued(index + 1, oldest + index * 60 * minute);
+    expect(Date.parse((await resendAt())!)).toBeCloseTo(oldest + 24 * 60 * minute, -2);
+
+    await ctx.prisma.user.update({ where: { id: customer.id }, data: { emailVerifiedAt: new Date() } });
+    expect(await resendAt()).toBeNull();
+  });
+
   it('refuses a caller with no session', async () => {
     await request(ctx.server).get('/account/profile').expect(401);
   });

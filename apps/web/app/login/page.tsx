@@ -1,7 +1,7 @@
 import { safeRedirectPathOrNull } from '@taktic/shared';
 import Link from 'next/link';
 import { AuthFrame } from '../auth-frame';
-import { ACTIVATION_RESEND_PATH, LoginActivationHint, showsActivationHint } from './activation-hint';
+import { ACCOUNT_INACTIVE_ERROR, ACTIVATION_RESEND_PATH, LoginActivationHint, showsActivationHint } from './activation-hint';
 import { TurnstileForm, TurnstileSubmit } from '../request-fields/turnstile-form';
 import {
   CREDENTIAL_REFUSAL_MESSAGES,
@@ -55,12 +55,25 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               Every message is about the attempt, never the account: a wrong
               password, an unknown e-mail and a password-less account all read
               the first, and a lock reads the same whoever holds the address.
+              The one exception is a closed account, which the API names only to
+              somebody who typed its password.
             */}
-            {isCredentialRefusal(error)
-              ? CREDENTIAL_REFUSAL_MESSAGES[error]
-              : error === 'staff'
-                ? 'Yönetici hesapları yönetim panelinden giriş yapar.'
-                : 'E-posta veya şifre hatalı. Lütfen tekrar deneyin.'}
+            {error === ACCOUNT_INACTIVE_ERROR ? (
+              <>
+                Hesabınız kapatılmış, bu yüzden giriş yapılamıyor. Nedenini öğrenmek ya da hesabınızın yeniden
+                açılmasını istemek için{' '}
+                <Link href="/iletisim" style={{ textDecoration: 'underline' }} data-testid="login-inactive-contact">
+                  bize yazın
+                </Link>
+                .
+              </>
+            ) : isCredentialRefusal(error) ? (
+              CREDENTIAL_REFUSAL_MESSAGES[error]
+            ) : error === 'staff' ? (
+              'Yönetici hesapları yönetim panelinden giriş yapar.'
+            ) : (
+              'E-posta veya şifre hatalı. Lütfen tekrar deneyin.'
+            )}
           </div>
         ) : null}
 

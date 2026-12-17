@@ -4430,6 +4430,14 @@ input[readonly] {
   color: var(--color-text);
 }
 
+.cdash-tab-count {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--color-neutral-700);
+}
+
+.cdash-tab.is-active .cdash-tab-count { color: inherit; }
+
 .tabstrip-tab:hover,
 .cdash-tab:hover { background: var(--color-neutral-100); }
 
@@ -5886,6 +5894,8 @@ a.seg-opt:hover { text-decoration: none; color: var(--color-text); }
      would otherwise force. */
   max-height: 55vh;
   overflow-y: auto;
+  /* The thread keeps the reader's place itself when older messages go in. */
+  overflow-anchor: none;
   border: 1px solid var(--color-divider);
   background: var(--color-bg);
 }
@@ -5940,6 +5950,13 @@ a.seg-opt:hover { text-decoration: none; color: var(--color-text); }
   margin: 0;
   font-size: 12px;
   color: var(--muted);
+}
+
+.msg-older {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .msg-composer {
