@@ -26,7 +26,7 @@ export function normalizeSupportTicketSubject(raw: unknown): string {
 
   // A subject is one line. A newline in it is not content, it is layout
   // somebody pasted, so it collapses to a space rather than being kept.
-  const cleaned = collapseWhitespace(stripControlCharacters(raw));
+  const cleaned = cleanSingleLine(raw);
 
   if (!cleaned) {
     throw new BadRequestException('Konu boş olamaz.');
@@ -46,7 +46,7 @@ export function normalizeSupportTicketBody(raw: unknown): string {
     throw new BadRequestException('Mesaj zorunludur.');
   }
 
-  const cleaned = stripControlCharacters(raw).trim();
+  const cleaned = cleanMultiline(raw);
 
   if (!cleaned) {
     throw new BadRequestException('Mesaj boş olamaz.');
@@ -82,6 +82,16 @@ function stripControlCharacters(value: string): string {
   }
 
   return result;
+}
+
+/** One line of text: control characters dropped, whitespace runs collapsed. */
+export function cleanSingleLine(raw: string): string {
+  return collapseWhitespace(stripControlCharacters(raw));
+}
+
+/** A paragraph of text: control characters dropped, the ends trimmed. */
+export function cleanMultiline(raw: string): string {
+  return stripControlCharacters(raw).trim();
 }
 
 function collapseWhitespace(value: string): string {

@@ -9665,3 +9665,17 @@ a.dashboard-kpi-note {
   gap: 10px;
   min-width: 0;
 }
+
+/* U-09: the public contact page's inbox. */
+.contact-message-body {
+  margin: 0;
+  max-width: 64ch;
+  white-space: pre-wrap;
+}
+
+.contact-message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
