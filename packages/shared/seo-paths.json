@@ -16,6 +16,7 @@
     "claim-provider",
     "destek",
     "e-posta-dogrula",
+    "iletisim",
     "login",
     "logout",
     "mesajlar",
@@ -25,7 +26,8 @@
     "requests",
     "sifre-sifirla",
     "sifre-unuttum",
-    "sozlesmeler"
+    "sozlesmeler",
+    "yardim"
   ],
   "reservedSlugs": [
     "new",

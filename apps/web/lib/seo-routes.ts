@@ -80,10 +80,17 @@ export const ROBOTS_DISALLOW: readonly string[] = [
 /**
  * Reachable by a crawler, indexed by none: the contact-sharing disclosure is
  * linked from every request form and has to be readable, but it is a legal
- * text rather than a landing surface. Whether it should be indexed is a
- * content decision left to SEO-002.
+ * text rather than a landing surface. The help pages and the contact page
+ * (U-14, U-09) are here for the same reason. Whether any of them should be
+ * indexed is a content decision left to SEO-002.
  */
-export const NOINDEX_CRAWLABLE_ROUTES = ['/sozlesmeler/iletisim-paylasimi'] as const;
+export const NOINDEX_CRAWLABLE_ROUTES = [
+  '/iletisim',
+  '/sozlesmeler/iletisim-paylasimi',
+  '/yardim',
+  '/yardim/hizmet-veren',
+  '/yardim/musteri',
+] as const;
 
 type SearchParams = Record<string, string | string[] | undefined>;
 

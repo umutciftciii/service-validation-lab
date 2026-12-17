@@ -414,6 +414,13 @@ const FULL_DATA: Record<TransactionalEmailTemplate, Record<string, string | null
     adminRequestUrl: `${ADMIN}/requests/r1`,
     accountUrl: null,
   },
+  'contact-message-new-for-support': {
+    fullName: 'Destek Ekibi',
+    topicLabel: 'Hesabıma giremiyorum',
+    createdAt: '2026-12-17T10:00:00.000Z',
+    contactMessagesUrl: `${ADMIN}/support/contact`,
+    accountUrl: null,
+  },
   'review-invitation': {
     fullName: 'Ayşe Yılmaz',
     businessName: 'Usta Klima',
@@ -795,8 +802,9 @@ describe('transactional e-mail rendering', () => {
     // REL-002 Faz 4 adds the four incident decision / staff follow-up notices.
     // SHOWCASE-ALLOWANCE-004 adds the provider's free-offer void notice.
     // PROVIDER-STATUS-001 adds the rejection, suspension and re-activation notices.
-    // OBS-ALERT-001 adds the operations alert; H-05 the completed job.
-    expect(TRANSACTIONAL_EMAIL_TEMPLATES).toHaveLength(69);
+    // OBS-ALERT-001 adds the operations alert; H-05 the completed job;
+    // U-09 the public contact form.
+    expect(TRANSACTIONAL_EMAIL_TEMPLATES).toHaveLength(70);
     expect(Object.keys(FULL_DATA).sort()).toEqual([...TRANSACTIONAL_EMAIL_TEMPLATES].sort());
   });
 
@@ -1050,6 +1058,7 @@ describe('transactional e-mail rendering', () => {
       'request-removed': 'Talebiniz yayından kaldırıldı',
       'request-rejected': 'Talebiniz onaylanmadı — #T-90412',
       'request-report-new-for-support': 'Yeni talep bildirimi — #T-90412',
+      'contact-message-new-for-support': 'Yeni iletişim mesajı — Hesabıma giremiyorum',
       'review-invitation': 'İşiniz tamamlandı — hizmet vereni değerlendirin — Usta Klima',
       'review-received': 'Yeni değerlendirme aldınız — TR-2026-000123',
       'review-report-new-for-support': 'Yeni değerlendirme bildirimi',

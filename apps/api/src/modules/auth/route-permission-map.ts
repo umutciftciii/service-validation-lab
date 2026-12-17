@@ -121,6 +121,8 @@ export const ADMIN_ROUTE_PERMISSIONS: readonly AdminRoutePermission[] = [
   { method: 'GET', path: '/admin/showcase/versions/:versionId', permission: AdminPermission.SHOWCASE_REVIEW_READ },
   { method: 'POST', path: '/admin/showcase/versions/:versionId/approve', permission: AdminPermission.SHOWCASE_REVIEW_DECIDE },
   { method: 'POST', path: '/admin/showcase/versions/:versionId/reject', permission: AdminPermission.SHOWCASE_REVIEW_DECIDE },
+  { method: 'GET', path: '/admin/contact-messages', permission: AdminPermission.SUPPORT_READ },
+  { method: 'POST', path: '/admin/contact-messages/:id/status', permission: AdminPermission.SUPPORT_WRITE },
   { method: 'GET', path: '/admin/support/tickets', permission: AdminPermission.SUPPORT_READ },
   { method: 'GET', path: '/admin/support/tickets/:ticketId', permission: AdminPermission.SUPPORT_READ },
   { method: 'POST', path: '/admin/support/tickets/:ticketId/messages', permission: AdminPermission.SUPPORT_WRITE },
