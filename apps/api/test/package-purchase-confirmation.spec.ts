@@ -7,10 +7,12 @@ import {
 } from '@prisma/client';
 import { createHmac } from 'node:crypto';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEMON_SQUEEZY_SIGNATURE_HEADER } from '../src/modules/payments/lemon-squeezy.webhook';
-import { TransactionalMailService } from '../src/modules/notifications/transactional-mail.service';
+import { NotificationDeliveryService } from '../src/modules/notification-logs/notification-delivery.service';
+import { CriticalMailOutbox, enqueuePurchaseNotice } from '../src/modules/notifications/critical-mail-outbox.service';
 import {
+  bookAndDeliver,
   createProviderProfile,
   createTestApp,
   createUser,
@@ -331,12 +333,11 @@ describe('a purchase that did not settle produces nothing', () => {
  */
 describe('the composer refuses anything it cannot stand behind', () => {
   it('refuses a purchase that is not PAID, has no ledger row, or sold no credits', async () => {
-    const mail = ctx.app.get(TransactionalMailService);
     const { provider, creditPackage, cookie } = await providerFixture();
     const purchaseId = await openPurchase(provider.id, creditPackage.id, cookie);
 
     // PENDING.
-    await mail.sendPackagePurchaseConfirmation(purchaseId);
+    await bookAndDeliver(ctx, (tx) => enqueuePurchaseNotice(tx, purchaseId));
     expect(receipts()).toHaveLength(0);
 
     // PAID on paper, with no credit movement behind it.
@@ -344,13 +345,31 @@ describe('the composer refuses anything it cannot stand behind', () => {
       where: { id: purchaseId },
       data: { status: PackagePurchaseStatus.PAID, paidAt: new Date() },
     });
-    await mail.sendPackagePurchaseConfirmation(purchaseId);
+    await bookAndDeliver(ctx, (tx) => enqueuePurchaseNotice(tx, purchaseId));
     expect(receipts()).toHaveLength(0);
 
     // A purchase that does not exist at all.
-    await mail.sendPackagePurchaseConfirmation('does-not-exist');
+    await bookAndDeliver(ctx, (tx) => enqueuePurchaseNotice(tx, 'does-not-exist'));
     expect(receipts()).toHaveLength(0);
     expect(await receiptLogs()).toHaveLength(0);
+  });
+});
+
+describe('a process that stops right after the settlement', () => {
+  it('still owes the receipt, and the delivery job sends it once', async () => {
+    const { provider, creditPackage, cookie, accountEmail } = await providerFixture();
+    const purchaseId = await openPurchase(provider.id, creditPackage.id, cookie);
+
+    const stopped = vi.spyOn(ctx.app.get(CriticalMailOutbox), 'deliverNow').mockResolvedValue(undefined);
+    await payMock(provider.id, purchaseId, cookie).expect(201);
+    stopped.mockRestore();
+
+    expect(receipts()).toHaveLength(0);
+    expect(await receiptLogs()).toMatchObject([{ status: NotificationStatus.PENDING, attemptCount: 0 }]);
+
+    await ctx.app.get(NotificationDeliveryService).run();
+    await ctx.app.get(NotificationDeliveryService).run();
+    expect(receipts(accountEmail)).toHaveLength(1);
   });
 });
 

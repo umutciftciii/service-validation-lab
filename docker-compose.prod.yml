@@ -206,6 +206,8 @@ services:
       OPS_ALERT_CRON: ${OPS_ALERT_CRON:-}
       # G11-A: the stuck-notification recovery's cadence; empty means every five minutes.
       NOTIFICATION_STUCK_RECOVERY_CRON: ${NOTIFICATION_STUCK_RECOVERY_CRON:-}
+      # MAIL-RELIABILITY-001: the delivery and retry job's cadence; empty means every five minutes.
+      NOTIFICATION_DELIVERY_CRON: ${NOTIFICATION_DELIVERY_CRON:-}
       # OBS-ALERT-002: the keys behind managed alert recipients. Required on
       # staging and production (the API refuses to boot without them and
       # refuses the published development keys); api only, never logged.

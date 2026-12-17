@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Inject, Injectable, Logger } fr
 import { Prisma } from '@prisma/client';
 import { runSerializable } from '../../common/serializable-transaction';
 import { PrismaService } from '../../prisma/prisma.service';
-import { TransactionalMailService } from '../notifications/transactional-mail.service';
+import { CriticalMailOutbox, enqueueCreditRefunded } from '../notifications/critical-mail-outbox.service';
 import { OperationsSettingsService } from '../operations-settings/operations-settings.service';
 import {
   UNVIEWED_OFFER_REFUND_REASON,
@@ -122,7 +122,7 @@ export class UnviewedOfferRefundService {
 
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
-    @Inject(TransactionalMailService) private readonly mail: TransactionalMailService,
+    @Inject(CriticalMailOutbox) private readonly criticalMail: CriticalMailOutbox,
     @Inject(OperationsSettingsService)
     private readonly operationsSettings: OperationsSettingsService,
   ) {}
@@ -269,26 +269,18 @@ export class UnviewedOfferRefundService {
               status: 'REFUNDED' as const,
               reason: UNVIEWED_OFFER_REFUND_REASON,
               refundTransactionId: refundTransaction.id,
+              notices: await enqueueCreditRefunded(tx, refundTransaction.id, currentOffer.requestId),
             };
           },
           { label: 'unviewedOfferRefund.execute' },
         );
 
-        // Outside the transaction, and only for a refund that really happened.
-        // The message is keyed on the ledger row, so a re-run of the scan that
-        // finds nothing left to refund also mails nobody.
-        if (result.status === 'REFUNDED') {
-          try {
-            await this.mail.sendCreditRefunded(result.refundTransactionId);
-          } catch (error) {
-            this.logger.error(
-              `Failed to send the refund notification for offer ${offer.id}`,
-              error instanceof Error ? error.stack : String(error),
-            );
-          }
-        }
+        // The notice was booked with the refund; a re-run that finds nothing
+        // left to refund books and mails nothing.
+        const { notices = [], ...reported } = result;
+        await this.criticalMail.deliverNow(notices);
 
-        results.push({ offerId: offer.id, ...result });
+        results.push({ offerId: offer.id, ...reported });
       } catch (err) {
         // A 409 is the expected outcome of a race, not a failure: another run,
         // or the database's own one-refund-per-offer index, got there first.

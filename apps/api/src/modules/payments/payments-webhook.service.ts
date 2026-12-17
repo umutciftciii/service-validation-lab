@@ -28,7 +28,7 @@ import { CampaignRevokeService } from '../campaigns/engine/campaign-revoke.servi
 import { CreditsService } from '../credits/credits.service';
 import { PackageRefundSettlementService } from '../package-refunds/package-refund-settlement.service';
 import { PackageRefundNotificationOutbox } from '../notifications/package-refund-notification-outbox.service';
-import { TransactionalMailService } from '../notifications/transactional-mail.service';
+import { CriticalMailOutbox, enqueuePurchaseNotice } from '../notifications/critical-mail-outbox.service';
 import { grantEntitlementForPurchase } from '../entitlements/entitlement-grant';
 import { ShowcaseEntitlementService } from '../showcase/showcase-entitlement.service';
 import { ShowcasePlacementService } from '../showcase/showcase-placement.service';
@@ -207,7 +207,7 @@ export class PaymentsWebhookService implements OnModuleInit {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(CreditsService) private readonly credits: CreditsService,
-    @Inject(TransactionalMailService) private readonly mail: TransactionalMailService,
+    @Inject(CriticalMailOutbox) private readonly criticalMail: CriticalMailOutbox,
     @Inject(ShowcasePlacementService) private readonly placements: ShowcasePlacementService,
     @Inject(ShowcaseEntitlementService) private readonly entitlements: ShowcaseEntitlementService,
     @Inject(CampaignEngineHooks) private readonly campaignHooks: CampaignEngineHooks,
@@ -295,6 +295,7 @@ export class PaymentsWebhookService implements OnModuleInit {
     variantsBySlug: ReadonlyMap<string, string>,
   ): Promise<WebhookOutcome> {
     let settled: SettledPurchase = null;
+    let notices: string[] = [];
     let redelivered: RedeliveredEvent = null;
     let outcome: WebhookOutcome;
 
@@ -306,6 +307,7 @@ export class PaymentsWebhookService implements OnModuleInit {
           // and replays it, and a note left over from the rolled-back attempt
           // would be a receipt for a settlement that never committed.
           settled = null;
+          notices = [];
           redelivered = null;
 
           const now = new Date();
@@ -381,10 +383,11 @@ export class PaymentsWebhookService implements OnModuleInit {
             });
           }
 
-          // Noted, not sent. The receipt goes out only once this transaction
-          // has committed — a settlement that rolls back must leave no message
-          // and no audit row behind it.
+          // Booked, not sent. The receipt is owed exactly when this settlement
+          // commits — one that rolls back leaves no message and no audit row —
+          // and goes out after it has.
           settled = purchaseId;
+          notices = purchaseId ? await enqueuePurchaseNotice(tx, purchaseId) : [];
 
           if (existing) {
             this.logger.log(
@@ -421,7 +424,8 @@ export class PaymentsWebhookService implements OnModuleInit {
     // Both outside the try, so a failure in either can never be mistaken for
     // the write conflict the catch above is written to interpret.
     await this.countRedelivery(redelivered);
-    await this.notifySettled(settled);
+    await this.logAllowanceGranted(settled);
+    await this.criticalMail.deliverNow(notices);
     return outcome;
   }
 
@@ -757,64 +761,19 @@ export class PaymentsWebhookService implements OnModuleInit {
     return { mismatch: null, purchaseId: purchase.id, creditTransactionId: creditTransaction?.id ?? null };
   }
 
-  /**
-   * The receipt, after the settling transaction has committed.
-   *
-   * It never throws and never affects the outcome reported to the payment
-   * provider: the money has already become credit, and a mail transport that
-   * is down must not turn a settled delivery into one Lemon Squeezy will retry.
-   * TransactionalMailService swallows its own failures and records them on
-   * NotificationLog, which is where an operator picks them up.
-   *
-   * A redelivery of an already-settled event never reaches here — the PROCESSED
-   * short-circuit answers it first — and if one somehow did, the unique index
-   * on (template, dedupeKey) refuses the second receipt.
-   */
-  private async notifySettled(purchaseId: SettledPurchase): Promise<void> {
+  /** The operations line for the free offers a vitrin run was sold with. */
+  private async logAllowanceGranted(purchaseId: SettledPurchase): Promise<void> {
     if (!purchaseId) {
       return;
     }
 
-    /*
-     * Two receipts, and exactly one of them applies to any given purchase.
-     *
-     * `sendPackagePurchaseConfirmation` refuses anything that is not a settled
-     * ONE_TIME_CREDITS purchase with a ledger row behind it, so a vitrin
-     * purchase falls out of it by construction rather than by this branch —
-     * which is the belt to that method's braces, not a substitute for it.
-     *
-     * The vitrin notice is about the placement rather than the payment: what
-     * the provider needs to know is that their card is on the air and when the
-     * run ends.
-     */
     const placement = await this.prisma.showcasePlacement.findUnique({
       where: { purchaseId },
       select: { id: true, offerAllowanceGrant: { select: { quotaTotal: true } } },
     });
-
-    if (placement) {
-      if (placement.offerAllowanceGrant) {
-        logShowcaseAllowanceGranted(placement.id, placement.offerAllowanceGrant.quotaTotal);
-      }
-      await this.mail.sendShowcasePlacementActivated(placement.id);
-      return;
+    if (placement?.offerAllowanceGrant) {
+      logShowcaseAllowanceGranted(placement.id, placement.offerAllowanceGrant.quotaTotal);
     }
-
-    // A package-first vitrin purchase granted a right and put nothing on the
-    // air: its notice describes the right — what was bought and until when it
-    // can be spent. The method re-reads the purchase and refuses anything but
-    // a settled vitrin purchase with a right behind it.
-    const purchase = await this.prisma.packagePurchase.findUnique({
-      where: { id: purchaseId },
-      select: { kind: true },
-    });
-
-    if (purchase?.kind === PackagePurchaseKind.SHOWCASE_PACKAGE) {
-      await this.mail.sendShowcasePackagePaymentSucceeded(purchaseId);
-      return;
-    }
-
-    await this.mail.sendPackagePurchaseConfirmation(purchaseId);
   }
 
   /**

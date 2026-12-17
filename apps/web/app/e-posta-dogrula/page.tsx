@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getCurrentUser } from '../../lib/api';
+import { getCurrentUserForDisplay } from '../../lib/api';
 import { AuthFrame } from '../auth-frame';
 import {
   readVerificationLink,
@@ -27,7 +27,7 @@ export default async function VerifyEmailPage({ searchParams }: VerifyEmailPageP
 
   const state: VerificationState =
     resultFromSearchParams(params) ?? (token ? await readVerificationLink(token) : { kind: 'invalid' });
-  const user = await getCurrentUser();
+  const user = await getCurrentUserForDisplay();
 
   return (
     <AuthFrame tab="login" showTabs={!user}>

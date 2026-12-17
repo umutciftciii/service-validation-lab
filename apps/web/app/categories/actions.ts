@@ -191,7 +191,13 @@ export async function handOffToShowcaseAction(
   // The identity the draft is bound to. A visitor's is what they typed on the
   // contact step; a signed-in customer's is the account's, so only that
   // account can open the draft on the card's page.
-  const user = await getCurrentUser();
+  let user: Awaited<ReturnType<typeof getCurrentUser>>;
+  try {
+    user = await getCurrentUser();
+  } catch {
+    // Whose draft this is cannot be told; nothing is written.
+    return { ok: false, code: 'DRAFT_FAILED' };
+  }
   const identity =
     user?.role === 'CUSTOMER'
       ? { phone: user.phone ?? '', email: user.email ?? '' }

@@ -112,6 +112,7 @@ const JOB_LABELS: Record<RecordedJobKey, string> = {
   'showcase-placement-expiry': 'Vitrin yerleşimi süre dolumu',
   'seo-not-found-retention': '404 önerisi temizliği (SEO)',
   'notification-stuck-recovery': 'Takılı bildirim kurtarma',
+  'notification-delivery': 'Bildirim teslimi ve yeniden deneme',
 };
 
 const CONDITION_LABELS: Record<OpsAlertCondition, string> = {

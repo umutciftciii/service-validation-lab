@@ -32,6 +32,8 @@ process.env.CAMPAIGN_EVALUATION_RETRY_CRON = '0 0 1 1 *';
 process.env.OPS_ALERT_CRON = '0 0 1 1 *';
 // G11-A: the stuck-notification recovery runs only when a test calls it.
 process.env.NOTIFICATION_STUCK_RECOVERY_CRON = '0 0 1 1 *';
+// MAIL-RELIABILITY-001: nor does the delivery job.
+process.env.NOTIFICATION_DELIVERY_CRON = '0 0 1 1 *';
 delete process.env.OPS_ALERT_EMAIL;
 delete process.env.OPS_ALERT_TELEGRAM_BOT_TOKEN;
 delete process.env.OPS_ALERT_TELEGRAM_CHAT_ID;

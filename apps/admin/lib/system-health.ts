@@ -36,7 +36,7 @@ export type SchedulerReason =
 
 export type SchedulerErrorType = 'PROCESS_INTERRUPTED' | 'DATABASE_ERROR' | 'APPLICATION_ERROR';
 
-export type SystemHealthJobKey = SchedulerJobKey | 'seo-not-found-retention' | 'notification-stuck-recovery';
+export type SystemHealthJobKey = SchedulerJobKey | 'seo-not-found-retention' | 'notification-stuck-recovery' | 'notification-delivery';
 
 export type SystemHealthJob = {
   key: SystemHealthJobKey;
@@ -384,6 +384,7 @@ export const NOT_MEASURED_TEXT: Record<SystemHealthReport['notMeasured'][number]
 export function schedulerJobName(key: SystemHealthJobKey): string {
   if (key === 'seo-not-found-retention') return '404 önerisi temizliği (SEO)';
   if (key === 'notification-stuck-recovery') return 'Takılı bildirim kurtarma';
+  if (key === 'notification-delivery') return 'Bildirim teslimi ve yeniden deneme';
   return SCHEDULER_JOB_COPY[key]?.name ?? key;
 }
 

@@ -12,6 +12,7 @@ import {
   resetDatabase,
   serviceRequestPayload,
   type TestContext,
+  storedRequest,
 } from './harness';
 
 /**
@@ -180,7 +181,7 @@ describe('a mailed link', () => {
       .post('/service-requests')
       .send(serviceRequestPayload(category.slug))
       .expect(201);
-    const customerId = created.body.customerId as string;
+    const customerId = (await storedRequest(ctx.prisma, created)).customerId as string;
     const mailed = ctx.notifications.lastOfTemplate('customer-activation')?.actionUrl as string;
     expect(mailed).toContain('token=');
 

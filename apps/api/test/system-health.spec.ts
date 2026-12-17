@@ -521,7 +521,7 @@ describe('GET /system-health', () => {
       await ctx.prisma.notificationLog.create({
         data: {
           channel: 'EMAIL',
-          template: 'offer-received',
+          template: 'support-ticket-created',
           maskedRecipient: 'c***@example.test',
           status,
           ...(status === 'SENT' ? { sentAt: new Date() } : {}),
@@ -555,7 +555,7 @@ describe('GET /system-health', () => {
       expect(response.body.email.recentFailures).toHaveLength(1);
       expect(response.body.email.recentFailures[0]).toEqual({
         id: expect.any(String),
-        template: 'offer-received',
+        template: 'support-ticket-created',
         errorCode: expect.any(String),
         errorLabel: expect.any(String),
         at: expect.any(String),
@@ -570,10 +570,10 @@ describe('GET /system-health', () => {
   });
 
   describe('overall', () => {
-    // The always-on jobs: SEO-004's retention and G11-A's stuck-notification recovery.
+    // The always-on jobs: SEO-004's retention, G11-A's stuck-notification recovery and the delivery job.
     async function seoRanJustNow() {
       await ctx.prisma.schedulerRun.createMany({
-        data: ['seo-not-found-retention', 'notification-stuck-recovery'].map((jobKey) => ({
+        data: ['seo-not-found-retention', 'notification-stuck-recovery', 'notification-delivery'].map((jobKey) => ({
           jobKey,
           status: 'SUCCESS' as const,
           startedAt: ago(30_000),
@@ -619,7 +619,7 @@ describe('GET /system-health', () => {
       await seoRanJustNow();
       for (let i = 0; i < 3; i += 1) {
         await ctx.prisma.notificationLog.create({
-          data: { channel: 'EMAIL', template: 'offer-received', maskedRecipient: 'c***@example.test', status: 'FAILED', failedAt: new Date() },
+          data: { channel: 'EMAIL', template: 'support-ticket-created', maskedRecipient: 'c***@example.test', status: 'FAILED', failedAt: new Date() },
         });
       }
       const response = await fetchReport(await superAdminSession()).expect(200);

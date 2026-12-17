@@ -94,6 +94,7 @@ import {
   isLiveProviderBinding,
 } from '../categories/category-taxonomy';
 import { resolveArea, resolveLocation } from '../locations/turkey-locations';
+import { CriticalMailOutbox, enqueueOfferReceived } from '../notifications/critical-mail-outbox.service';
 import { TransactionalMailService } from '../notifications/transactional-mail.service';
 import { NumberingService } from '../numbering/numbering.service';
 import {
@@ -255,6 +256,7 @@ export class ProvidersService implements OnModuleInit {
     @Inject(NumberingService) private readonly numbering: NumberingService,
     @Inject(ProviderClaimService) private readonly providerClaim: ProviderClaimService,
     @Inject(TransactionalMailService) private readonly mail: TransactionalMailService,
+    @Inject(CriticalMailOutbox) private readonly criticalMail: CriticalMailOutbox,
     @Inject(EntitlementResolverService)
     private readonly entitlements: EntitlementResolverService,
     @Inject(OperationsSettingsService)
@@ -1538,7 +1540,7 @@ export class ProvidersService implements OnModuleInit {
   }
 
   async createOffer(providerId: string, requestId: string, dto: CreateOfferDto) {
-    const { offer, allowanceOutcome } = await this.createOfferRecord(providerId, requestId, dto);
+    const { offer, allowanceOutcome, notices } = await this.createOfferRecord(providerId, requestId, dto);
 
     // CAMPAIGN-ENTITLEMENT-001 observability, after the commit: a replayed or
     // refused attempt never counts, and an exhausted fallback is logged once
@@ -1559,9 +1561,9 @@ export class ProvidersService implements OnModuleInit {
       });
     }
 
-    // Outside the transaction that charged the credit, so a mail failure can
-    // never roll back an offer the provider has already paid for and delivered.
-    await this.notify(() => this.mail.sendOfferReceived(offer.id), providerId);
+    // Booked by the transaction that charged the credit, sent outside it: a
+    // mail failure can never roll back an offer the provider has paid for.
+    await this.criticalMail.deliverNow(notices);
 
     return offer;
   }
@@ -1937,7 +1939,11 @@ export class ProvidersService implements OnModuleInit {
               ? { kind: 'PAID_FALLBACK', showcaseLeadId: request.showcaseLeadId }
               : null;
 
-          return { offer: withRefundEligibility(updatedOffer), allowanceOutcome };
+          return {
+            offer: withRefundEligibility(updatedOffer),
+            allowanceOutcome,
+            notices: await enqueueOfferReceived(tx, offer.id),
+          };
         },
         { label: 'providers.createOffer' },
       );
