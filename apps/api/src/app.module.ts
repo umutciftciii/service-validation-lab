@@ -22,6 +22,7 @@ import { UnansweredRequestsModule } from './modules/unanswered-requests/unanswer
 import { ShowcaseModule } from './modules/showcase/showcase.module';
 import { SitemapModule } from './modules/sitemap/sitemap.module';
 import { SeoAdminModule } from './modules/seo/admin/seo-admin.module';
+import { ContactMessagesModule } from './modules/contact-messages/contact-messages.module';
 import { SupportTicketsModule } from './modules/support-tickets/support-tickets.module';
 import { ProviderClaimModule } from './modules/provider-claim/provider-claim.module';
 import { ProviderInvitesModule } from './modules/provider-invites/provider-invites.module';
@@ -109,6 +110,7 @@ import { TurnstileModule } from './modules/turnstile/turnstile.module';
     MessagingModule,
     ShowcaseModule,
     SupportTicketsModule,
+    ContactMessagesModule,
     CompanySettingsModule,
     OperationsSettingsModule,
     NotificationLogsModule,

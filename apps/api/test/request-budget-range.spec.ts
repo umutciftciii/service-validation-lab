@@ -72,7 +72,7 @@ describe('service request budget range', () => {
       .send(serviceRequestPayload(category.slug, { budgetMin: 750000, budgetMax: 500000 }))
       .expect(400);
 
-    expect(String(response.body.message)).toContain('Budget minimum');
+    expect(String(response.body.message)).toContain('En düşük bütçe');
     expect(await ctx.prisma.serviceRequest.count()).toBe(0);
   });
 

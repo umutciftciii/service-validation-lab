@@ -3,10 +3,10 @@ import { redirect } from 'next/navigation';
 import { getAccountProfile, getCurrentUser } from '../../../lib/api';
 import { PASSWORD_MIN_LENGTH } from '../../../lib/password-policy';
 import { PasswordFields } from '../../password-criteria';
-import { CustomerShell } from '../../requests/customer-shell';
+import { PanelShell } from '../../panel-shell';
 
 /**
- * What each refusal means, in the customer's own language.
+ * What each refusal means, in the reader's own language.
  *
  * The action sends a code and this owns the sentence, so nothing that was typed
  * — no fragment of either password — can travel in a URL. None of these says
@@ -33,11 +33,18 @@ export default async function AccountPasswordPage({ searchParams }: AccountPassw
   if (!user) {
     redirect('/login?redirectTo=/account/password');
   }
-  if (user.role !== 'CUSTOMER') {
+  if (user.role !== 'CUSTOMER' && user.role !== 'PROVIDER') {
     redirect('/');
   }
 
-  const profile = await getAccountProfile();
+  // H-10: both sides change their password here, under the same rules. Only a
+  // customer has the account profile this reads; a provider's account always
+  // comes with a password, and the API says so if one ever does not.
+  const isCustomer = user.role === 'CUSTOMER';
+  const profile = isCustomer ? await getAccountProfile() : null;
+  const back = isCustomer
+    ? { href: '/account/profile', label: 'Profil bilgilerine dön' }
+    : { href: '/providers/me', label: 'Panele dön' };
   const params = await searchParams;
   const success = readParam(params, 'success') === '1';
   const errorCode = readParam(params, 'error');
@@ -52,7 +59,7 @@ export default async function AccountPasswordPage({ searchParams }: AccountPassw
   const hasPassword = profile ? profile.hasPassword : true;
 
   return (
-    <CustomerShell user={user} active="settings">
+    <PanelShell user={user} active="settings">
       <header className="cdash-page-head">
         <span className="kicker">Hesap</span>
         <h1 className="cdash-page-title">Şifre değiştir</h1>
@@ -117,8 +124,8 @@ export default async function AccountPasswordPage({ searchParams }: AccountPassw
                   <button className="cdash-btn cdash-btn-primary" type="submit">
                     Şifreyi güncelle
                   </button>
-                  <Link className="cdash-btn cdash-btn-secondary" href="/account/profile">
-                    Profil bilgilerine dön
+                  <Link className="cdash-btn cdash-btn-secondary" href={back.href}>
+                    {back.label}
                   </Link>
                 </div>
               </form>
@@ -136,8 +143,8 @@ export default async function AccountPasswordPage({ searchParams }: AccountPassw
                 <Link className="cdash-btn cdash-btn-primary" href="/register/customer">
                   Etkinleştirme bağlantısı iste
                 </Link>
-                <Link className="cdash-btn cdash-btn-secondary" href="/account/profile">
-                  Profil bilgilerine dön
+                <Link className="cdash-btn cdash-btn-secondary" href={back.href}>
+                  {back.label}
                 </Link>
               </div>
             </section>
@@ -156,7 +163,7 @@ export default async function AccountPasswordPage({ searchParams }: AccountPassw
           </div>
         </aside>
       </div>
-    </CustomerShell>
+    </PanelShell>
   );
 }
 

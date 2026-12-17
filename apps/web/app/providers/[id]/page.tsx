@@ -15,7 +15,7 @@ import { readTurnstileWebConfig } from '../../../lib/turnstile';
 import { ReviewSummaryCard } from '../../review-summary-card';
 import { ProviderShell } from '../provider-shell';
 import { ProviderStatusNotice } from '../provider-status-notice';
-import { readCreditBalance } from '../provider-data';
+import { readCreditBalance, readListOrNull } from '../provider-data';
 import { providerStatusBadgeClass } from '../provider-ui';
 import { AccountContactCard } from './account-contact-card';
 
@@ -41,7 +41,8 @@ export default async function ProviderPreviewPage({ params, searchParams }: Prov
   }
 
   const [offers, creditBalance, reviewSummary] = await Promise.all([
-    safeOffers(id),
+    // A failure reads as "—" in the rail, never as zero offers (H-11).
+    readListOrNull<ProviderOffer>(`/providers/${id}/offers`),
     readCreditBalance(id),
     safeReviewSummary(id),
   ]);
@@ -54,9 +55,9 @@ export default async function ProviderPreviewPage({ params, searchParams }: Prov
    * platform does not record — an average response time — is not shown at
    * all rather than filled in.
    */
-  const totalOffers = offers.length;
-  const wonOffers = offers.filter((offer) => offer.status === 'ACCEPTED').length;
-  const winRate = totalOffers > 0 ? Math.round((wonOffers / totalOffers) * 100) : null;
+  const totalOffers = offers?.length ?? null;
+  const wonOffers = offers?.filter((offer) => offer.status === 'ACCEPTED').length ?? null;
+  const winRate = totalOffers && wonOffers !== null ? Math.round((wonOffers / totalOffers) * 100) : null;
 
   // The account contact card is about the *session's* account, so it is shown
   // only when that account is the provider whose panel this is — an operator
@@ -151,6 +152,25 @@ export default async function ProviderPreviewPage({ params, searchParams }: Prov
             />
           ) : null}
 
+          {showAccountContact ? (
+            <section className="pdash-detail-card" aria-labelledby="provider-security-heading">
+              <h2 id="provider-security-heading">Güvenlik</h2>
+              <p className="pdash-card-sub">
+                Şifrenizi değiştirdiğinizde bu tarayıcıdaki oturumunuz açık kalır, diğer cihazlardaki oturumlar
+                kapatılır.
+              </p>
+              <div>
+                <Link
+                  className="pdash-btn pdash-btn-secondary pdash-btn-sm"
+                  href="/account/password"
+                  data-testid="provider-change-password"
+                >
+                  Şifre değiştir
+                </Link>
+              </div>
+            </section>
+          ) : null}
+
           <section className="pdash-detail-card">
             <h2>Hizmet kapsamı</h2>
             <div className="pdash-chip-list">
@@ -237,13 +257,13 @@ export default async function ProviderPreviewPage({ params, searchParams }: Prov
               <div className="metric-cell" style={{ padding: 16 }}>
                 <span className="metric-label">Teklif</span>
                 <span className="metric-value" style={{ fontSize: 24 }}>
-                  {totalOffers}
+                  {totalOffers ?? '—'}
                 </span>
               </div>
               <div className="metric-cell" style={{ padding: 16 }}>
                 <span className="metric-label">Kazanılan</span>
                 <span className="metric-value" style={{ fontSize: 24 }}>
-                  {wonOffers}
+                  {wonOffers ?? '—'}
                 </span>
               </div>
               <div className="metric-cell" style={{ padding: 16 }}>
@@ -294,15 +314,6 @@ async function safeReviewSummary(providerId: string): Promise<ReviewSummary | nu
     return await apiFetch<ReviewSummary>(`/providers/${providerId}/reviews/summary`);
   } catch {
     return null;
-  }
-}
-
-/** The rail can live without the offer list; a failure just hides the numbers. */
-async function safeOffers(providerId: string): Promise<ProviderOffer[]> {
-  try {
-    return await apiFetch<ProviderOffer[]>(`/providers/${providerId}/offers`);
-  } catch {
-    return [];
   }
 }
 

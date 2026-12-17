@@ -1,4 +1,4 @@
-import type { CategoryDeliveryModel, RequestDeliveryMode, ServiceAreaScope } from '@taktic/shared';
+import type { CategoryDeliveryModel, ContactMessageTopic, RequestDeliveryMode, ServiceAreaScope } from '@taktic/shared';
 import { urgencyLabel as sharedUrgencyLabel } from '@taktic/shared';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
@@ -3384,6 +3384,33 @@ export type SupportTicketListResponse = {
   statusCounts: Record<SupportTicketStatus, number>;
   /** And behind the desk filter's options, under the status filter chosen. */
   requesterRoleCounts: Record<SupportTicketRequesterRole, number>;
+};
+
+export const CONTACT_MESSAGE_STATUSES = ['NEW', 'HANDLED'] as const;
+
+export type ContactMessageStatus = (typeof CONTACT_MESSAGE_STATUSES)[number];
+
+/** U-09: one message from the public contact page. The address is unproven. */
+export type ContactMessageEntry = {
+  id: string;
+  topic: ContactMessageTopic;
+  name: string;
+  email: string;
+  body: string;
+  status: ContactMessageStatus;
+  createdAt: string;
+  handledAt: string | null;
+  /** `email` is absent unless the viewer holds ADMIN_USERS_READ (RBAC-002). */
+  handledBy: { id: string; name: string | null; email?: string | null } | null;
+};
+
+export type ContactMessageListResponse = {
+  items: ContactMessageEntry[];
+  total: number;
+  page: number;
+  pageSize: number;
+  hasNextPage: boolean;
+  statusCounts: Record<ContactMessageStatus, number>;
 };
 
 export type SupportTicketTimelineEntry =

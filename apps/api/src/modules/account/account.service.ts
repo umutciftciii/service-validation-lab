@@ -12,6 +12,7 @@ import { assertStaffPasswordPolicy, isStaffPasswordRole } from '../../common/sta
 import { PrismaService } from '../../prisma/prisma.service';
 import { runSerializable } from '../../common/serializable-transaction';
 import { canonicalAccountPhone, findAccountByPhone } from '../../common/account-identity';
+import { EmailVerificationService } from '../email-verification/email-verification.service';
 import { resolveArea } from '../locations/turkey-locations';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { UpdateAccountProfileDto } from './dto/update-account-profile.dto';
@@ -75,9 +76,17 @@ const profileSelect = {
 
 @Injectable()
 export class AccountService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(EmailVerificationService) private readonly emailVerification: EmailVerificationService,
+  ) {}
 
-  async getProfile(userId: string): Promise<AccountProfile> {
+  /**
+   * The profile, and for an address not yet proven the moment its next
+   * verification link may be asked for (null: now) — what the settings
+   * screen's button waits on (M-08).
+   */
+  async getProfile(userId: string): Promise<AccountProfile & { emailVerificationResendAt: Date | null }> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: profileSelect,
@@ -87,7 +96,11 @@ export class AccountService {
       throw new NotFoundException('Hesap bulunamadı.');
     }
 
-    return toProfile(user);
+    return {
+      ...toProfile(user),
+      emailVerificationResendAt:
+        user.email && !user.emailVerifiedAt ? await this.emailVerification.resendAvailableAt(userId) : null,
+    };
   }
 
   async updateProfile(userId: string, dto: UpdateAccountProfileDto): Promise<AccountProfile> {

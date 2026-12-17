@@ -13,6 +13,10 @@ import { ProviderAccessGuard } from './provider-access.guard';
 import { RequestIdentityController } from './request-identity.controller';
 import { RequestIdentityService } from './request-identity.service';
 import {
+  CONTACT_MESSAGE_THROTTLE_LIMIT,
+  CONTACT_MESSAGE_THROTTLE_TTL_MS,
+} from '../contact-messages/contact-messages.config';
+import {
   REQUEST_DRAFT_THROTTLE_LIMIT,
   REQUEST_DRAFT_THROTTLE_TTL_MS,
 } from '../request-drafts/request-drafts.constants';
@@ -64,6 +68,8 @@ import { StaffAuthenticatorService } from './staff-authenticator.service';
       { name: 'service-requests', ttl: SERVICE_REQUEST_THROTTLE_TTL_MS, limit: SERVICE_REQUEST_THROTTLE_LIMIT },
       // REL-002 Faz 3: report attempts per customer (ServiceIssueThrottlerGuard).
       { name: 'service-issues', ttl: SERVICE_ISSUE_THROTTLE_TTL_MS, limit: SERVICE_ISSUE_THROTTLE_LIMIT },
+      // U-09: the public contact form (ContactMessageThrottlerGuard).
+      { name: 'contact-messages', ttl: CONTACT_MESSAGE_THROTTLE_TTL_MS, limit: CONTACT_MESSAGE_THROTTLE_LIMIT },
     ]),
   ],
   controllers: [AuthController, EmailVerificationController, RequestIdentityController, StaffAuthenticatorController],

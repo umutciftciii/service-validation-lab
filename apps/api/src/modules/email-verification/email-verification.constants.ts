@@ -24,10 +24,6 @@ export function emailVerificationExpiry(now: Date = new Date()): Date {
   return new Date(now.getTime() + EMAIL_VERIFICATION_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
 }
 
-export function emailVerificationCooldownStart(now: Date = new Date()): Date {
-  return new Date(now.getTime() - EMAIL_VERIFICATION_RESEND_COOLDOWN_MINUTES * 60 * 1000);
-}
-
 export function emailVerificationWindowStart(now: Date = new Date()): Date {
   return new Date(now.getTime() - EMAIL_VERIFICATION_WINDOW_MINUTES * 60 * 1000);
 }

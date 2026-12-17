@@ -1,4 +1,5 @@
 import { ApiError } from './api';
+import { requestSentence } from './customer-sentence';
 import { REQUEST_REFUSAL_GENERIC } from './request-refusal-text';
 
 /**
@@ -109,7 +110,9 @@ export function describeApiRefusal(step: string, error: unknown): ApiRefusal {
   return {
     ok: false,
     code: code ?? REQUEST_REFUSAL_GENERIC,
-    message: userFacing ? message : null,
+    // …and only when it is a sentence: what class-validator says about a body
+    // is turned into one for the field, or dropped (M-09).
+    message: userFacing ? requestSentence(message) : null,
     // Only when the API named them, so the shape of every other refusal is
     // unchanged.
     ...(field && userFacing ? { field } : {}),

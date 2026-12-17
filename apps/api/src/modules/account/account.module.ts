@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../prisma/prisma.module';
 import { AuthModule } from '../auth/auth.module';
 import { AuthThrottlerGuard } from '../auth/auth.throttler';
+import { EmailVerificationModule } from '../email-verification/email-verification.module';
 import { AccountController } from './account.controller';
 import { AccountService } from './account.service';
 
@@ -12,7 +13,7 @@ import { AccountService } from './account.service';
  * credential surface it protects.
  */
 @Module({
-  imports: [PrismaModule, AuthModule],
+  imports: [PrismaModule, AuthModule, EmailVerificationModule],
   controllers: [AccountController],
   providers: [AccountService, AuthThrottlerGuard],
   exports: [AccountService],

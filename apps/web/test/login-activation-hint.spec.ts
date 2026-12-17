@@ -27,7 +27,7 @@ describe('when the sign-in screen shows the activation hint', () => {
     expect(showsActivationHint('1')).toBe(true);
   });
 
-  it.each(['locked', 'verification', 'verification-unavailable'])(
+  it.each(['locked', 'verification', 'verification-unavailable', 'inactive'])(
     'stays away after the %s refusal, which is about the attempt, not the account',
     (error) => {
       expect(showsActivationHint(error)).toBe(false);

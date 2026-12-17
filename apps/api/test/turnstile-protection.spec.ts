@@ -287,6 +287,21 @@ const ROUTES: Route[] = [
     },
   },
   {
+    name: 'POST /contact-messages',
+    action: TURNSTILE_ACTIONS.contactMessage,
+    okStatus: 201,
+    prepare: async () => (token) =>
+      withToken(request(ctx.server).post('/contact-messages'), token).send({
+        topic: 'ACCOUNT_ACCESS',
+        name: 'Deniz Kaya',
+        email: 'ziyaretci@example.test',
+        message: 'Hesabıma giriş yapamıyorum.',
+      }),
+    expectDone: async () => {
+      expect(await ctx.prisma.contactMessage.count()).toBe(1);
+    },
+  },
+  {
     name: 'POST /auth/activation/resend',
     action: TURNSTILE_ACTIONS.activationResend,
     okStatus: 202,

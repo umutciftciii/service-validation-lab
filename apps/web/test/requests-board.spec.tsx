@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { RequestsBoard } from '../app/requests/my/requests-board';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { REQUEST_STATUS_TAB, RequestsBoard } from '../app/requests/my/requests-board';
 import type { CustomerServiceRequest } from '../lib/api';
 
 /**
@@ -58,5 +60,28 @@ describe('every other request', () => {
     }
     // An older API answer without the field is not waiting on the customer.
     expect(render([row()])).not.toContain('request-phone-pending');
+  });
+});
+
+describe('the status tabs (M-07)', () => {
+  const schema = readFileSync(resolve(__dirname, '../../../prisma/schema.prisma'), 'utf8');
+  const block = /enum ServiceRequestStatus \{([^}]*)\}/.exec(schema)![1]!;
+  const statuses = block
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /^[A-Z_]+$/.test(line));
+
+  it('puts every status the API has in exactly one tab', () => {
+    expect(statuses.length).toBeGreaterThan(5);
+    expect(Object.keys(REQUEST_STATUS_TAB).sort()).toEqual([...statuses].sort());
+  });
+
+  it('counts every request once, so the tabs add up to "Tümü"', () => {
+    const markup = render([...statuses, 'A_STATUS_FROM_TOMORROW'].map((status, index) => row({ id: `r${index}`, status })));
+    const count = (key: string) =>
+      Number(new RegExp(`data-testid="requests-tab-count-${key}">(\\d+)<`).exec(markup)![1]);
+    expect(count('all')).toBe(statuses.length + 1);
+    expect(['live', 'review', 'matched', 'done', 'closed'].reduce((sum, key) => sum + count(key), 0)).toBe(count('all'));
+    expect(count('closed')).toBe(3);
   });
 });

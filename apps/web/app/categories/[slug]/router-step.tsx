@@ -3,7 +3,18 @@ import { encodeRouterSelections } from '../../../lib/request-flow';
 import { resolveRouterStepAction } from '../actions';
 import { IconArrowRight } from '../../landing-icons';
 
+/** Why the last answer did not move on; the words are `resolveRouterStepAction`'s. */
+const REFUSALS: Record<string, string> = {
+  kapali: 'Seçtiğiniz seçeneğe bağlı hizmet şu anda talep almıyor. Başka bir seçenekle devam edebilirsiniz.',
+  degisti: 'Bu hizmetin adımları siz sayfadayken değişti. Lütfen seçiminizi yeniden yapın.',
+  hata: 'Şu anda devam edilemedi. Lütfen birkaç dakika sonra tekrar deneyin.',
+};
+
 type RouterStepProps = {
+  /** The router this screen asks for; where a refused answer comes back to. */
+  categorySlug: string;
+  /** The last answer's refusal, from the query string. */
+  refusal?: string;
   /** Where the whole flow began — never this router, once there are two. */
   entryCategorySlug: string;
   /** The steps already taken, replayed so the API can re-walk them. */
@@ -21,11 +32,17 @@ type RouterStepProps = {
  * eventually a leaf's own form. A customer who edits the URL reaches a
  * refusal, not a request filed against a service they never chose.
  */
-export function RouterStep({ entryCategorySlug, selections, question }: RouterStepProps) {
+export function RouterStep({ categorySlug, refusal, entryCategorySlug, selections, question }: RouterStepProps) {
   const options = question.options ?? [];
 
   return (
     <form action={resolveRouterStepAction} className="form-card" data-testid="router-step">
+      {refusal && REFUSALS[refusal] ? (
+        <div className="notice cdash-notice-error" role="alert" data-testid="router-step-error">
+          {REFUSALS[refusal]}
+        </div>
+      ) : null}
+      <input type="hidden" name="categorySlug" value={categorySlug} />
       <input type="hidden" name="entryCategorySlug" value={entryCategorySlug} />
       <input type="hidden" name="routerSelections" value={encodeRouterSelections(selections)} />
       <input type="hidden" name="routerQuestionKey" value={question.key} />

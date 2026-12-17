@@ -11,9 +11,10 @@ import {
   EMAIL_VERIFICATION_EXPIRED,
   EMAIL_VERIFICATION_INVALID,
   EMAIL_VERIFICATION_MAX_PER_WINDOW,
+  EMAIL_VERIFICATION_RESEND_COOLDOWN_MINUTES,
   EMAIL_VERIFICATION_TOKEN_TTL_DAYS,
+  EMAIL_VERIFICATION_WINDOW_MINUTES,
   type EmailVerificationRefusalCode,
-  emailVerificationCooldownStart,
   emailVerificationExpiry,
   emailVerificationWindowStart,
 } from './email-verification.constants';
@@ -100,9 +101,10 @@ export class EmailVerificationService implements OnModuleInit {
    * click or a client retry from filling an inbox — and it is why the response
    * carries no state a caller could poll on.
    */
-  async resend(userId: string): Promise<{ status: 'accepted' }> {
+  async resend(userId: string): Promise<{ status: 'accepted'; sent: boolean }> {
+    let sent = false;
     try {
-      await this.issue(userId);
+      sent = await this.issue(userId);
     } catch (error) {
       this.logger.error(
         `Failed to re-issue a verification link for user ${userId}`,
@@ -110,7 +112,33 @@ export class EmailVerificationService implements OnModuleInit {
       );
     }
 
-    return { status: 'accepted' };
+    return { status: 'accepted', sent };
+  }
+
+  /**
+   * When this account may be sent its next link, or null when that is now
+   * (M-08). The same two limits `issue` applies, so the settings screen can
+   * switch its button off instead of offering a send that would do nothing.
+   */
+  async resendAvailableAt(userId: string, now: Date = new Date()): Promise<Date | null> {
+    const issued = await this.prisma.emailVerificationToken.findMany({
+      where: { userId, createdAt: { gte: emailVerificationWindowStart(now) } },
+      orderBy: { createdAt: 'desc' },
+      take: EMAIL_VERIFICATION_MAX_PER_WINDOW,
+      select: { createdAt: true },
+    });
+    const latest = issued[0];
+    if (!latest) {
+      return null;
+    }
+
+    const limits = [latest.createdAt.getTime() + EMAIL_VERIFICATION_RESEND_COOLDOWN_MINUTES * 60_000];
+    const oldestThatCounts = issued[EMAIL_VERIFICATION_MAX_PER_WINDOW - 1];
+    if (oldestThatCounts) {
+      limits.push(oldestThatCounts.createdAt.getTime() + EMAIL_VERIFICATION_WINDOW_MINUTES * 60_000);
+    }
+    const at = Math.max(...limits);
+    return at >= now.getTime() ? new Date(at + 1) : null;
   }
 
   /**
@@ -235,7 +263,8 @@ export class EmailVerificationService implements OnModuleInit {
     return { success: true, alreadyVerified, accountKind };
   }
 
-  private async issue(userId: string): Promise<void> {
+  /** Whether a link went out; false for every reason not to send one. */
+  private async issue(userId: string): Promise<boolean> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -251,28 +280,19 @@ export class EmailVerificationService implements OnModuleInit {
     if (!user?.email || !user.isActive || !VERIFIABLE_ROLES.has(user.role)) {
       // An operator has no mailbox to prove here. Silent, like every other
       // reason not to send: the response says nothing about why.
-      return;
+      return false;
     }
 
     if (user.emailVerifiedAt) {
       // Nothing left to prove.
-      return;
+      return false;
     }
 
     const email = user.email.trim().toLowerCase();
     const now = new Date();
 
-    const [recent, withinWindow] = await Promise.all([
-      this.prisma.emailVerificationToken.count({
-        where: { userId: user.id, createdAt: { gte: emailVerificationCooldownStart(now) } },
-      }),
-      this.prisma.emailVerificationToken.count({
-        where: { userId: user.id, createdAt: { gte: emailVerificationWindowStart(now) } },
-      }),
-    ]);
-
-    if (recent > 0 || withinWindow >= EMAIL_VERIFICATION_MAX_PER_WINDOW) {
-      return;
+    if (await this.resendAvailableAt(user.id, now)) {
+      return false;
     }
 
     const rawToken = generateRawToken();
@@ -302,6 +322,7 @@ export class EmailVerificationService implements OnModuleInit {
       expiryDays: EMAIL_VERIFICATION_TOKEN_TTL_DAYS,
       accountKind: user.role === UserRole.PROVIDER ? 'PROVIDER' : 'CUSTOMER',
     });
+    return true;
   }
 
   /**

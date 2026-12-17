@@ -164,7 +164,9 @@ describe('sign-in — the answer never says whether the account exists', () => {
     expect(guess.body.code).toBe(INVALID_CREDENTIALS_CODE);
 
     // The owner, who knows the password, is told.
-    expect((await login(inactive.email!, PASSWORD)).status).toBe(403);
+    const owner = await login(inactive.email!, PASSWORD);
+    expect(owner.status).toBe(403);
+    expect(owner.body.code).toBe('ACCOUNT_INACTIVE');
   });
 
   it('locks an unknown e-mail exactly like a known one, with the same refusal', async () => {
