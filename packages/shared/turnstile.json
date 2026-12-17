@@ -12,6 +12,7 @@
     "register": "register",
     "passwordReset": "password-reset",
     "emailVerificationResend": "email-verification-resend",
-    "activationResend": "activation-resend"
+    "activationResend": "activation-resend",
+    "contactMessage": "contact-message"
   }
 }

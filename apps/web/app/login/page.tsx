@@ -139,7 +139,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         </div>
 
         <p className="auth-screen-support">
-          Yardıma mı ihtiyacınız var? Destek ile iletişime geçin.
+          Giriş yapamıyor musunuz?{' '}
+          <Link href="/iletisim" style={{ textDecoration: 'underline' }} data-testid="login-contact-link">
+            Bize yazın
+          </Link>
+          .
         </p>
       </TurnstileForm>
     </AuthFrame>

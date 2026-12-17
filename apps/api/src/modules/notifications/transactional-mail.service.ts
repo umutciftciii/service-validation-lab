@@ -10,6 +10,7 @@ import {
   OfferStatus,
   PackagePurchaseKind,
   PackagePurchaseStatus,
+  ContactMessageTopic,
   Prisma,
   ProviderIncidentDecision,
   ProviderReviewReportReason,
@@ -25,6 +26,7 @@ import {
   SupportTicketAuthorRole,
   SupportTicketRequesterRole,
 } from '@prisma/client';
+import contactMessageTopics from '@taktic/shared/contact-message-topics.json';
 import { publicRejection } from '../../common/rejection-reasons';
 import { describeArea } from '../../common/provider-service-area-scope';
 import {
@@ -32,6 +34,7 @@ import {
   adminProviderReviewUrl,
   adminRequestUrl,
   adminServiceIncidentUrl,
+  adminContactMessagesUrl,
   adminSupportTicketUrl,
   customerAccountUrl,
   customerNewRequestUrl,
@@ -641,6 +644,30 @@ export class TransactionalMailService {
         providerId: report.reporterProviderId,
         dedupeKey: `${RETRY_DEDUPE_PREFIXES['request-report-new-for-support']}:${report.id}`,
       },
+    );
+  }
+
+  /**
+   * U-09: somebody used the public contact page; the support mailbox is told.
+   *
+   * The message itself, the name and the address stay in the panel: they come
+   * from an anonymous form, and a mailbox is not where unproven text should
+   * arrive looking like something this platform wrote.
+   */
+  async sendContactMessageNewForSupport(messageId: string) {
+    const message = await this.prisma.contactMessage.findUnique({
+      where: { id: messageId },
+      select: { id: true, topic: true, createdAt: true },
+    });
+    if (!message) {
+      return;
+    }
+
+    await this.send(
+      'contact-message-new-for-support',
+      readSupportInboxEmail(),
+      contactMessageNewForSupportData(message),
+      { dedupeKey: `${RETRY_DEDUPE_PREFIXES['contact-message-new-for-support']}:${message.id}` },
     );
   }
 
@@ -1646,6 +1673,16 @@ export class TransactionalMailService {
         });
         return report
           ? { to: readSupportInboxEmail(), data: requestReportNewForSupportData(report) }
+          : null;
+      }
+
+      case 'contact-message-new-for-support': {
+        const message = await this.prisma.contactMessage.findUnique({
+          where: { id: source.ids[0] },
+          select: { topic: true, createdAt: true },
+        });
+        return message
+          ? { to: readSupportInboxEmail(), data: contactMessageNewForSupportData(message) }
           : null;
       }
 
@@ -2688,6 +2725,16 @@ function requestRemovedData(request: LoadedRequest, reason: RemovalReasonKey): M
   };
 }
 
+function contactMessageNewForSupportData(message: { topic: ContactMessageTopic; createdAt: Date }): MailData {
+  return {
+    fullName: SUPPORT_INBOX_SALUTATION,
+    topicLabel: contactMessageTopics[message.topic],
+    createdAt: message.createdAt.toISOString(),
+    contactMessagesUrl: adminContactMessagesUrl(),
+    accountUrl: null,
+  };
+}
+
 function requestReportNewForSupportData(report: {
   reason: ServiceRequestReportReason;
   request: { id: string; requestNumber: string | null; category: { name: string } };
@@ -3353,6 +3400,8 @@ const RETRY_DEDUPE_PREFIXES = {
   'request-removed': 'request-removed',
   'request-rejected': 'request-rejected',
   'request-report-new-for-support': 'request-report',
+  // U-09. Keyed on the contact message, a row this product never deletes.
+  'contact-message-new-for-support': 'contact-message',
   // The provider-review family. The invitation is not merely retryable but
   // *delivered* through this table, by the outbox the completing transaction
   // enqueues into. The customer's removal notice carries the review id and the
@@ -3472,6 +3521,7 @@ const RETRY_SOURCE_ID_COUNT: Record<RetryableTransactionalTemplate, number> = {
   /** The request only, as above. */
   'request-rejected': 1,
   'request-report-new-for-support': 1,
+  'contact-message-new-for-support': 1,
   'review-invitation': 1,
   'review-received': 1,
   'review-report-new-for-support': 1,
