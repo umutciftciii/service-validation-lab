@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, HttpStatus } from '@nestjs/common';
-import { OfferStatus } from '@prisma/client';
+import { OfferStatus, ServiceRequestStatus } from '@prisma/client';
 
 /**
  * The states an offer is still in play from.
@@ -69,6 +69,52 @@ export function offerActionNotAllowedException(status: OfferStatus) {
         ? 'Bu teklif kabul edildi; artık reddedilemez veya kısa listeye alınamaz.'
         : 'Bu teklif için karar verildi; bu işlem artık yapılamaz.',
   });
+}
+
+/** Machine-readable code for an action on an offer whose request ran out of time. */
+export const OFFER_EXPIRED_CODE = 'OFFER_EXPIRED';
+
+/** 409 for a customer action on an offer that expired with its request. */
+export function offerExpiredException() {
+  return new ConflictException({
+    statusCode: HttpStatus.CONFLICT,
+    error: 'Conflict',
+    code: OFFER_EXPIRED_CODE,
+    message: 'Bu talebin süresi doldu; teklif artık kabul edilemez veya reddedilemez.',
+  });
+}
+
+/** Machine-readable code for an action on an offer that closed some other way. */
+export const OFFER_CLOSED_CODE = 'OFFER_CLOSED';
+
+/** 409 for an offer that closed between the screen and the write. */
+export function offerClosedException() {
+  return new ConflictException({
+    statusCode: HttpStatus.CONFLICT,
+    error: 'Conflict',
+    code: OFFER_CLOSED_CODE,
+    message: 'Bu teklif artık açık değil; işlem yapılamaz.',
+  });
+}
+
+/** Machine-readable codes for accepting on a request that takes no acceptance. */
+export const REQUEST_ALREADY_MATCHED_CODE = 'REQUEST_ALREADY_MATCHED';
+export const REQUEST_EXPIRED_CODE = 'REQUEST_EXPIRED';
+export const REQUEST_NOT_OPEN_CODE = 'REQUEST_NOT_OPEN';
+
+/**
+ * Why a request refused an acceptance. Each reason is its own code and its own
+ * sentence: a request whose time ran out never had an accepted offer, and the
+ * customer must not be told it did.
+ */
+export function requestNotAcceptingException(status: ServiceRequestStatus, matched: boolean) {
+  const [code, message] =
+    status === ServiceRequestStatus.EXPIRED
+      ? [REQUEST_EXPIRED_CODE, 'Bu talebin süresi doldu; teklif kabul edilemez.']
+      : matched
+        ? [REQUEST_ALREADY_MATCHED_CODE, 'Bu talep için daha önce bir teklif kabul edildi.']
+        : [REQUEST_NOT_OPEN_CODE, 'Bu talep artık açık değil; teklif kabul edilemez.'];
+  return new ConflictException({ statusCode: HttpStatus.CONFLICT, error: 'Conflict', code, message });
 }
 
 /** Machine-readable code the admin app maps onto a readable refusal. */
@@ -142,8 +188,9 @@ export function offerNotWithdrawableException() {
  *   off the market) and `cancelServiceRequest` (the request is cancelled) —
  *   which close the offers and return their credits.
  *   An admin writing it here would close an offer without the refund that
- *   goes with it. `SUBMITTED` and `EXPIRED` still have no writer anywhere in
- *   the product; moving an offer back to SUBMITTED would also strand a MATCHED
+ *   goes with it.
+ * - `EXPIRED` is the clock's: `RequestExpiryService` writes it when the round
+ *   runs out. `SUBMITTED` is only ever an offer's first state; moving an offer back to SUBMITTED would also strand a MATCHED
  *   request pointing at an offer that is no longer accepted.
  */
 export const ADMIN_OFFER_ACTIONS = {

@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { ApiError, CheckoutSessionResponse, apiFetch } from '../../../../lib/api';
 import { clientForwardingHeaders } from '../../../../lib/forwarded-for';
 import { isCreditBalanceLimitRefusal } from './credit-limit';
+import { isSalesClosedRefusal } from './sales-closed';
 
 /**
  * Starts a credit package checkout.
@@ -62,6 +63,10 @@ export async function createPackagePurchaseAction(formData: FormData) {
     }
     if (isCreditBalanceLimitRefusal(error)) {
       redirect(limitPath(providerId, readFormString(formData, 'returnTo')));
+    }
+    if (isSalesClosedRefusal(error)) {
+      // The page itself says sales are closed; it reads the same rule.
+      redirect(`/providers/${providerId}/${readFormString(formData, 'returnTo') === 'subscriptions' ? 'subscriptions' : 'credits'}`);
     }
     throw error;
   }

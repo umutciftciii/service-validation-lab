@@ -25,6 +25,7 @@ import { runSerializable } from '../../common/serializable-transaction';
 import type { AuthUser } from '../auth/auth.types';
 import { assertDeltaPermissions } from '../auth/delta-permissions';
 import { PrismaService } from '../../prisma/prisma.service';
+import { answerableQuestionWhere } from '../questions/answerable-question-types';
 import { ShowcasePlacementService } from '../showcase/showcase-placement.service';
 import { activeProviderInviteFilter } from '../provider-invites/provider-invites.constants';
 import {
@@ -453,7 +454,7 @@ export class CategoriesService {
     const include = {
       parent: { select: { id: true, name: true, slug: true } },
       questions: {
-        where: includeInactive ? {} : { isActive: true },
+        where: includeInactive ? {} : { isActive: true, ...answerableQuestionWhere },
         orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }],
         include: questionWithRulesInclude,
       },

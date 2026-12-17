@@ -6,6 +6,20 @@ are in [docs/release.md](docs/release.md).
 
 ## Unreleased
 
+### Security
+
+- U-01: a customer's address note reaches only the provider whose offer was
+  accepted, through the contact-sharing reveal. Before an offer, eligible
+  providers see city, district, neighbourhood and that a note exists. The
+  disclosure page says the same and moves to `taktic-2026-12-v2`, so an open
+  request accepted under v1 asks its customer once more; a match made under v1
+  keeps the note closed. A deployment with its own disclosure text must state
+  this too.
+- U-07: "Çıkış yap" in the session-expiry warning (web and admin) ends the
+  session on the server; it used to leave the screen with the cookie still valid.
+- A-01: switching a customer or staff account off, or back on, ends all of its
+  sessions, so an old cookie cannot return with a reactivated account.
+
 ### Added
 
 - ADMIN-MFA-001: every staff sign-in asks for a code from an authenticator
@@ -41,6 +55,27 @@ are in [docs/release.md](docs/release.md).
 
 ### Fixed
 
+- U-08, U-10: the home and category pages no longer promise a review that
+  instant publish skips, or that every request reaches a provider. The figures
+  on the home page are the real category count and the refund window in force;
+  "Kalite skoru %100" and the fixed "14 gün" are gone.
+- M-01: photo questions are off the public forms and cannot be created until
+  an upload exists; a required one no longer blocks a request.
+- H-06: a live offer says contact details and messages open on acceptance; the
+  "henüz aktif değildir" note is gone.
+- H-07: where no purchase can be opened (production without a payment
+  provider) the credit, package and vitrin screens say sales are closed instead
+  of offering a test payment. `GET /payments/mode` carries `checkoutAvailable`.
+- H-01: the provider's offer form asks the API what would pay for the offer
+  (quota, unlimited period or credit) and opens accordingly. A provider with
+  quota and no credit can offer; the form used to look at the balance only.
+- H-02: when a request's time runs out, its undecided offers become EXPIRED in
+  the same transaction and leave the "Bekleyen" list and counter. The migration
+  closes the ones already left behind. Credits are untouched: the unviewed-offer
+  refund still pays an unread one once.
+- M-03: accepting or rejecting on a request that ran out of time answers 409
+  with its own code (`OFFER_EXPIRED`, `REQUEST_EXPIRED`) and a Turkish message;
+  it used to say another offer had been accepted. The buttons are gone there.
 - FORM-HYDRATION-003: what is typed, chosen or ticked before a page's
   scripts arrive is kept on every web and admin form. React reset a prefilled
   text area to its stored text while hydrating it, and fields whose value

@@ -13,7 +13,7 @@ import { artifactsDir, primaryRuntime } from '../src/runtime';
  * With the switch off they read exactly as before. With it on, a fresh load
  * says the request reaches approved providers and collects offers, and
  * nothing on the customer path promises a review any more — while the
- * provider-side sentence ("İncelenmiş talepler") and the FAQ about the
+ * provider-side sentence ("Ayrıntılı talepler") and the FAQ about the
  * provider *application* keep their words, because those are about other
  * processes. What the page does with a broken or missing policy answer is
  * `apps/web/test/landing-publish-copy.spec.ts`'s claim.
@@ -23,7 +23,7 @@ const REVIEW_TRUST_TITLE = 'Admin ön inceleme';
 const REVIEW_TRUST_DESC = 'Talepler yayına alınmadan önce inceleme süreçlerinden geçer.';
 const INSTANT_TRUST_TITLE = 'Onaylı hizmet verenlere iletim';
 const INSTANT_TRUST_DESC =
-  'Talebin bölgendeki uygun ve onaylı hizmet verenlere iletilir; teklifler onlardan toplanır.';
+  'Talebini yalnız bölgendeki uygun ve onaylı hizmet verenler görür ve teklif verebilir.';
 
 const WIDTHS = [320, 768, 1440] as const;
 const SCREENSHOT_DIR = resolve(artifactsDir, 'req-ux-011');
@@ -97,7 +97,7 @@ test.describe('landing copy and the instant-publish switch', () => {
       await expectLanding(page, 'off', 'switch off');
       // `textContent`, not `innerText`: the FAQ answer sits in a closed <details>.
       const offBody = (await page.locator('body').textContent()) ?? '';
-      expect(offBody).toContain('İncelenmiş talepler.');
+      expect(offBody).toContain('Ayrıntılı talepler.');
       expect(offBody).toContain('ekibimiz başvurunu inceler');
 
       await setAutoPublish(true);
@@ -106,7 +106,7 @@ test.describe('landing copy and the instant-publish switch', () => {
       await expectLanding(page, 'on', 'switch on');
       const onBody = (await page.locator('body').textContent()) ?? '';
       // Provider-side and provider-application wording: other processes, unchanged.
-      expect(onBody).toContain('İncelenmiş talepler.');
+      expect(onBody).toContain('Ayrıntılı talepler.');
       expect(onBody).toContain('ekibimiz başvurunu inceler');
       // The customer path — hero, steps, trust — names no admin review any more.
       const customerPath = [

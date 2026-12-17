@@ -41,7 +41,7 @@ export async function customerOfferAction(formData: FormData) {
     });
   } catch (error) {
     if (isRedirectError(error)) throw error;
-    errorMessage = readApiMessage(error);
+    errorMessage = readApiMessage(error, action);
   }
 
   revalidatePath(`/requests/${requestId}/offers`);
@@ -60,9 +60,13 @@ export async function customerOfferAction(formData: FormData) {
  * disclosure ones say what the customer has to do. Anything else is reported in
  * general terms rather than by echoing a server error onto the screen.
  */
-function readApiMessage(error: unknown): string {
+function readApiMessage(error: unknown, action: string): string {
+  const fallback =
+    action === 'REJECT'
+      ? 'Teklif reddedilemedi. Lütfen tekrar deneyin.'
+      : 'Teklif kabul edilemedi. Lütfen tekrar deneyin.';
   if (!(error instanceof ApiError)) {
-    return 'Teklif kabul edilemedi. Lütfen tekrar deneyin.';
+    return fallback;
   }
 
   if (error.status === 409 || error.status === 400) {
@@ -76,7 +80,7 @@ function readApiMessage(error: unknown): string {
     }
   }
 
-  return 'Teklif kabul edilemedi. Lütfen tekrar deneyin.';
+  return fallback;
 }
 
 function isRedirectError(error: unknown): boolean {

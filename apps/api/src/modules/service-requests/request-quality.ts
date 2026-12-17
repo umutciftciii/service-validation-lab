@@ -4,6 +4,7 @@ import {
   resolveVisibleQuestionIds,
   type VisibilityQuestion,
 } from '../questions/question-visibility';
+import { answerableQuestionWhere } from '../questions/answerable-question-types';
 
 /**
  * QUALITY-SCORE-001 — how much a request tells the business that has to price
@@ -372,7 +373,7 @@ export const storedRequestQualityInclude = {
   category: {
     include: {
       questions: {
-        where: { isActive: true },
+        where: { isActive: true, ...answerableQuestionWhere },
         orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }],
         include: {
           conditions: {

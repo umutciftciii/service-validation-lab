@@ -22,7 +22,9 @@ import { CONTACT_DISCLOSURE_PATH, contactDisclosureUrl } from '../../common/web-
  *   ships and serves from the customer's own origin, versioned in code. There
  *   is no way for that text to be missing — it is in the build.
  * - A deployment with its own published legal page sets both
- *   CONTACT_DISCLOSURE_URL and CONTACT_DISCLOSURE_VERSION. Setting one without
+ *   CONTACT_DISCLOSURE_URL and CONTACT_DISCLOSURE_VERSION. Its text has to say
+ *   that the address note opens to the chosen provider on acceptance, as the
+ *   built-in one does. Setting one without
  *   the other is still a startup failure: there is no partial state, because an
  *   acceptance that cannot name its version cannot say what was accepted, and a
  *   version that names no text refers to nothing.
@@ -60,7 +62,20 @@ const DISCLOSURE_VERSION_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
  * the customer is asked once more — which is the whole reason the version is
  * stored rather than a bare boolean.
  */
-export const BUILT_IN_DISCLOSURE_VERSION = 'taktic-2026-08-v1';
+export const BUILT_IN_DISCLOSURE_VERSION = 'taktic-2026-12-v2';
+
+/**
+ * Wordings that promised the customer the address note is never shown.
+ *
+ * U-01: v1 said so in as many words, so a match made under it keeps that
+ * promise: the chosen provider gets the contact details and no note. From v2 on
+ * the text says the note opens with the acceptance.
+ */
+const ADDRESS_NOTE_WITHHELD_VERSIONS: ReadonlySet<string> = new Set(['taktic-2026-08-v1']);
+
+export function disclosureCoversAddressNote(version: string): boolean {
+  return !ADDRESS_NOTE_WITHHELD_VERSIONS.has(version);
+}
 
 export { CONTACT_DISCLOSURE_PATH };
 

@@ -10,9 +10,13 @@ type CategoriesPageProps = {
   searchParams: Promise<{ q?: string }>;
 };
 
-/** The sentence under the heading — also the page's description for a search result. */
+/**
+ * The sentence under the heading — also the page's description for a search
+ * result. True whether or not a request is reviewed first (U-08): the page's
+ * metadata is static text, so it makes no claim that a setting can undo.
+ */
 const CATALOGUE_INTRO =
-  'Kategoriyi seç, o kategoriye özel soruları yanıtla. Talebin incelendikten sonra bölgendeki onaylı hizmet verenlere iletilir.';
+  'Kategoriyi seç, o kategoriye özel soruları yanıtla; bölgendeki onaylı hizmet verenlerden teklif iste.';
 
 /**
  * The catalogue is indexable on its clean path only. `?q=` is the same page

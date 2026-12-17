@@ -248,6 +248,30 @@ export default async function ProviderOfferDetailPage({
                     )}
                   </dd>
                 </div>
+                {matchedContact.contact.location ? (
+                  <>
+                    <div className="pdash-info-row">
+                      <dt>Konum</dt>
+                      <dd data-testid="matched-contact-location">
+                        {[
+                          matchedContact.contact.location.city,
+                          matchedContact.contact.location.district,
+                          matchedContact.contact.location.neighborhood,
+                        ]
+                          .filter(Boolean)
+                          .join(' / ')}
+                      </dd>
+                    </div>
+                    {matchedContact.contact.location.addressNote ? (
+                      <div className="pdash-info-row">
+                        <dt>Adres notu</dt>
+                        <dd style={{ whiteSpace: 'pre-wrap' }} data-testid="matched-contact-address-note">
+                          {matchedContact.contact.location.addressNote}
+                        </dd>
+                      </div>
+                    ) : null}
+                  </>
+                ) : null}
                 <div className="pdash-info-row">
                   <dt>Paylaşım</dt>
                   <dd>{formatDateTime(matchedContact.contact.revealedAt)}</dd>
@@ -433,11 +457,12 @@ export default async function ProviderOfferDetailPage({
             >
               {MATCHED_CONTACT_UNAVAILABLE_MESSAGES[matchedContact.reason]}
             </div>
-          ) : matchedContact.state === 'ready' ? null : (
-            <div className="pdash-notice">
-              Bu fazda müşteriyle iletişim ve ödeme akışı henüz aktif değildir.
+          ) : isWithdrawableOfferStatus(offer.status) ? (
+            // Only while the offer is live: on a closed one nothing will open.
+            <div className="pdash-notice" data-testid="contact-opens-on-accept">
+              Müşterinin iletişim bilgileri ve mesajlaşma, teklifiniz kabul edildiğinde bu sayfada açılır.
             </div>
-          )}
+          ) : null}
 
           {/*
             Only where there is nothing better to say. A won offer carries the
