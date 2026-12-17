@@ -43,7 +43,11 @@ function readString(formData: FormData, key: string): string {
 function parseSubmission(formData: FormData): ParsedSubmission {
   const intent = readString(formData, 'intent');
   if (intent !== 'validate' && intent !== 'save') {
-    return { ok: false, message: 'Bilinmeyen işlem.' };
+    return {
+      ok: false,
+      // The button's name is lost when it is pressed before the page is ready.
+      message: 'Hiçbir şey kaydedilmedi: düğmeye sayfa hazır olmadan basıldı. Yeniden basın.',
+    };
   }
   const raw = readString(formData, 'definition');
   let definition: unknown;

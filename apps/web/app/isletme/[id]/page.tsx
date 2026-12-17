@@ -173,10 +173,14 @@ export default async function PublicProviderPage({ params, searchParams }: Publi
 
             <p className="muted">
               İletişim bilgileri yalnız bir teklif kabul edildiğinde, iki taraf arasında
-              paylaşılır. Bir talep oluşturarak bu işletmeden teklif alabilirsiniz.
+              paylaşılır.
             </p>
-            <Link className="btn btn-primary" href="/categories">
-              Talep oluştur
+            <p className="muted">
+              Oluşturacağınız talep yalnız bu işletmeye gitmez: hizmetinize ve bölgenize uyan bütün
+              işletmelere açılır. Bu işletme de uygunsa size teklif verebilir.
+            </p>
+            <Link className="btn btn-primary" href="/categories" data-testid="profile-general-request">
+              Genel talep oluştur
             </Link>
           </aside>
         </div>

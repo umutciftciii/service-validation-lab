@@ -255,6 +255,57 @@ export async function recordCatalogAudit(
   return true;
 }
 
+/** A-02: what a question change records, in the order the form lists it. */
+export const QUESTION_AUDIT_FIELDS = [
+  'questionLabel',
+  'questionKey',
+  'questionType',
+  'questionOptions',
+  'questionHelpText',
+  'questionRequired',
+  'questionSystemField',
+  'questionRouter',
+  'questionSortOrder',
+  'questionActive',
+  'questionConditions',
+  'questionRoutes',
+] as const;
+
+/**
+ * A question write, in the history of the category it belongs to, inside the
+ * caller's transaction. `before === null` is a new question.
+ */
+export async function recordQuestionAudit(
+  tx: Prisma.TransactionClient,
+  input: {
+    categoryId: string;
+    question: { id: string; label: string };
+    before: CatalogSnapshot | null;
+    after: CatalogSnapshot;
+    actorId: string;
+  },
+): Promise<void> {
+  const changes = diffAuditFields(input.before, input.after, QUESTION_AUDIT_FIELDS);
+  if (changes.length === 0) return;
+  await tx.catalogAuditLog.create({
+    data: {
+      entityType: CatalogAuditEntity.CATEGORY,
+      entityId: input.categoryId,
+      action:
+        input.before === null
+          ? CatalogAuditAction.CREATED
+          : changes.every((change) => change.field === 'questionActive')
+            ? CatalogAuditAction.STATUS_CHANGED
+            : CatalogAuditAction.UPDATED,
+      changes: toAuditJson(changes),
+      questionId: input.question.id,
+      questionLabel: input.question.label,
+      actorId: input.actorId,
+    },
+    select: { id: true },
+  });
+}
+
 type CatalogAuditHost = { catalogAuditLog: Prisma.TransactionClient['catalogAuditLog'] };
 
 /** One record's catalogue history, newest first. The caller has checked the record and the permission. */
@@ -274,7 +325,15 @@ export async function readCatalogAudit(
       orderBy: [...AUDIT_ORDER],
       skip,
       take: pageSize,
-      select: { id: true, action: true, changes: true, createdAt: true, actor: staffActorSelect(viewer) },
+      select: {
+        id: true,
+        action: true,
+        changes: true,
+        questionId: true,
+        questionLabel: true,
+        createdAt: true,
+        actor: staffActorSelect(viewer),
+      },
     }),
   ]);
   const domain = DOMAIN[entityType];
@@ -286,6 +345,7 @@ export async function readCatalogAudit(
       actor: toAuditActor(row.actor),
       target: { type: domain, id: entityId },
       changes: readAuditChanges(row.changes),
+      ...(row.questionId ? { question: { id: row.questionId, name: row.questionLabel } } : {}),
       reason: null,
       createdAt: row.createdAt,
     }),

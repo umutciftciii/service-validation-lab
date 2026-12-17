@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { customerSentence } from '../../../../../lib/customer-sentence';
 import { apiFetch, ApiError, RequestOfferDetail } from '../../../../../lib/api';
 
 /**
@@ -72,8 +73,9 @@ function readApiMessage(error: unknown, action: string): string {
   if (error.status === 409 || error.status === 400) {
     try {
       const parsed = JSON.parse(error.body) as { message?: unknown };
-      if (typeof parsed?.message === 'string' && parsed.message.trim()) {
-        return parsed.message;
+      const sentence = customerSentence(parsed?.message);
+      if (sentence) {
+        return sentence;
       }
     } catch {
       /* fall through */

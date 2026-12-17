@@ -4,7 +4,9 @@ import { contactVerification } from '@taktic/shared';
 import { apiFetch, getAccountProfile, getCurrentUser } from '../../../lib/api';
 import type { ProvinceWithDistricts } from '../../../lib/locations';
 import { CustomerShell } from '../../requests/customer-shell';
+import { readTurnstileWebConfig } from '../../../lib/turnstile';
 import { updateAccountProfileAction } from '../actions';
+import { EmailVerificationResend } from './email-verification-resend';
 
 const ROLE_LABELS: Record<string, string> = {
   CUSTOMER: 'Müşteri',
@@ -191,6 +193,15 @@ export default async function AccountProfilePage({ searchParams }: AccountProfil
             </form>
           </section>
 
+          {email && !emailProof.verified ? (
+            <EmailVerificationResend
+              email={email}
+              resendAt={profile?.emailVerificationResendAt ?? null}
+              outcome={readParam(params, 'verification') || null}
+              turnstile={readTurnstileWebConfig()}
+            />
+          ) : null}
+
           <section className="cdash-detail-card" aria-labelledby="account-security-heading">
             <h2 id="account-security-heading">Güvenlik</h2>
             <p className="cdash-page-sub" style={{ margin: 0 }}>
@@ -232,10 +243,8 @@ const DEFAULT_ERROR =
 /**
  * "Doğrulandı" in ink, "Doğrulanmadı" in neutral grey — words first, the
  * colour only underlining them. The unverified state is a fact, not a
- * failure, so it carries no red and no cross. There is deliberately no
- * button beside it: the phone is proven on a request and the address by the
- * link in the welcome mail, and a button here would promise a flow this
- * screen does not have.
+ * failure, so it carries no red and no cross. The address has its own card
+ * below for a new link; the phone is proven on a request, so it offers nothing.
  */
 function VerificationBadge({
   channel,

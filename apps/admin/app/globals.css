@@ -9665,3 +9665,32 @@ a.dashboard-kpi-note {
   gap: 10px;
   min-width: 0;
 }
+
+/* U-09: the public contact page's inbox. */
+.contact-message-body {
+  margin: 0;
+  max-width: 64ch;
+  white-space: pre-wrap;
+}
+
+.contact-message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* A refusal under the field it is about (components/refusal-form.tsx). */
+.field-refusal {
+  color: var(--color-danger);
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.question-status-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}

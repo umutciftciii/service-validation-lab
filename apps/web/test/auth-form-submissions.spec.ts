@@ -89,7 +89,8 @@ describe('signIn', () => {
 
   it.each<[number, Record<string, string>, string, string]>([
     [401, { code: 'INVALID_CREDENTIALS' }, '1', 'a wrong password or an unknown e-mail'],
-    [403, { message: 'User is inactive' }, '1', 'an inactive account'],
+    [403, { code: 'ACCOUNT_INACTIVE', message: 'User is inactive' }, 'inactive', 'a closed account, after its password matched'],
+    [403, { message: 'Forbidden' }, '1', 'a refusal without a code'],
     [500, { message: 'nope' }, '1', 'an API failure'],
     [429, { code: 'AUTH_TEMPORARILY_LOCKED' }, 'locked', 'the account lock'],
     [429, { message: 'ThrottlerException: Too Many Requests' }, 'locked', 'the address throttle'],

@@ -43,7 +43,8 @@ import {
 } from './service-incident-policy';
 
 const DEFAULT_PAGE_SIZE = 25;
-const OPEN_STATUSES: ProviderIncidentStatus[] = [ProviderIncidentStatus.REPORTED, ProviderIncidentStatus.PROVIDER_RESPONDED];
+/** Waiting on staff: the queue's default view, and the dashboard's count of it (A-06). */
+export const OPEN_INCIDENT_STATUSES: ProviderIncidentStatus[] = [ProviderIncidentStatus.REPORTED, ProviderIncidentStatus.PROVIDER_RESPONDED];
 const DECIDED_STATUSES: ProviderIncidentStatus[] = [ProviderIncidentStatus.CONFIRMED, ProviderIncidentStatus.DISMISSED];
 
 export type AdjudicationResult = {
@@ -91,7 +92,7 @@ export class AdminServiceIncidentsService {
     const where: Prisma.ProviderServiceIncidentWhereInput = {};
     const and: Prisma.ProviderServiceIncidentWhereInput[] = [];
 
-    if (state === 'open') where.status = { in: OPEN_STATUSES };
+    if (state === 'open') where.status = { in: OPEN_INCIDENT_STATUSES };
     else if (state === 'decided') where.status = { in: DECIDED_STATUSES };
     else if (state !== 'all') where.status = state;
 

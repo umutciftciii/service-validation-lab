@@ -4,6 +4,9 @@ import { isCredentialRefusal } from '../../lib/turnstile';
 /** Where the sign-in screen sends somebody whose account has no password yet. */
 export const ACTIVATION_RESEND_PATH = '/login/aktivasyon';
 
+/** `/login?error=…` for a right password on an account that has been closed (U-13). */
+export const ACCOUNT_INACTIVE_ERROR = 'inactive';
+
 /**
  * Whether a failed sign-in shows the way to a new activation link (TT-ACT-001).
  *
@@ -14,10 +17,11 @@ export const ACTIVATION_RESEND_PATH = '/login/aktivasyon';
  * password-less account, it would tell anybody which addresses have one.
  *
  * Not after a lock or a failed security check: those are about the attempt,
- * the screen already says what to do, and no activation mail would help.
+ * the screen already says what to do, and no activation mail would help. Nor
+ * for a closed account, whose password was right.
  */
 export function showsActivationHint(error: string | undefined): boolean {
-  return Boolean(error) && !isCredentialRefusal(error);
+  return Boolean(error) && error !== ACCOUNT_INACTIVE_ERROR && !isCredentialRefusal(error);
 }
 
 /** The hint itself: one sentence, one link, the same for every account. */

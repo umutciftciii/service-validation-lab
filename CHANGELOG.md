@@ -22,6 +22,41 @@ are in [docs/release.md](docs/release.md).
 
 ### Added
 
+- A-02: request approval, refusal, completion and cancellation, purchases closed
+  by hand, question, condition and routing changes and a provider's services
+  now record who made them, in the same transaction, and show it on the
+  record's history. Migration `20261218090000_record_audit_log` adds the
+  append-only `RecordAuditLog` table and two nullable columns on
+  `CatalogAuditLog`; earlier changes are not backfilled. New reads:
+  `GET /service-requests/:id/history`, `GET /package-purchases/:id/history`,
+  `GET /providers/:id/change-history`.
+- A-06: the admin overview counts every decision queue: service incidents,
+  package refunds, held purchase credits, promotion reviews, reported reviews
+  and new contact messages join the first five. Each number is the size of the
+  list it opens and is shown only to a role that may open it.
+- A-07: staff with `PROVIDERS_WRITE` correct a provider's contact and business
+  details at `/providers/[id]/edit` (`PATCH /providers/:id/details`). Services,
+  service areas and the business registration are untouched, a claimed
+  application's e-mail stays frozen, and every change is recorded.
+- M-05: a conversation longer than 50 messages loads its older ones on demand,
+  in order, without moving the message being read.
+- M-07: every request status has a tab on "Taleplerim", with its count; refused,
+  cancelled and expired requests are under "Kapanan".
+- M-08: an unverified customer asks for the verification link again from the
+  profile, which shows how long is left until the next one may be sent.
+  `POST /auth/email-verification/resend` also answers `sent`, and
+  `GET /account/profile` carries `emailVerificationResendAt`.
+- H-10: a signed-in provider changes their password from the profile screen,
+  under the same rules as a customer; every other session is closed.
+- U-09: `/iletisim`, a contact page that needs no account, linked from the
+  login and password-reset screens and the footer. Messages are protected by
+  Turnstile and a limit of five per address in ten minutes, are kept in the
+  database, and wait under "İletişim mesajları" in the panel, where staff with
+  `SUPPORT_WRITE` mark them answered (who and when is recorded). The support
+  mailbox is told the topic only; nothing is mailed to the unproven address.
+  Migration `20261217230000_contact_messages`: two new tables.
+- U-14: `/yardim`, with one help page for customers and one for providers. The
+  refund window and the publishing rule on them follow the operations settings.
 - M-06, H-05: "Hizmet tamamlandı" asks for a confirmation first, and a second
   attempt is told the job is already marked done. The provider who won it is
   mailed once and sees the completion date on the offer and in the offer list.
@@ -69,6 +104,25 @@ are in [docs/release.md](docs/release.md).
 
 ### Fixed
 
+- A-04: the refund scan, offer refund and offer status, package purchase and
+  question forms say why they were refused in Turkish, on the screen they were
+  sent from. No raw JSON and no error page for a refusal. A closed staff
+  account is told so after the right password.
+- A-05: question options are written one per line instead of as JSON. A wrong
+  line is named under the field and everything typed stays in the form.
+- U-13: signing in to a closed account with its own password says the account
+  is closed and links to the contact page. A wrong password still gets the one
+  neutral answer, so nobody learns an account's state by guessing.
+- M-04: "Son mesajınız okundu" appears only to somebody who has written a
+  message, and only once the other side opened the conversation after it.
+- M-09: a refused request, routing answer, offer decision or cancellation says
+  what was wrong in Turkish. An English or technical message from the API is
+  never shown; a cancellation refused because the request changed no longer
+  claims it was already closed.
+- H-09: the button on a public business profile reads "Genel talep oluştur",
+  and says the request is not sent to that business alone.
+- H-11: a list on the provider panel that could not be read says so and offers
+  a retry instead of showing "henüz talep yok".
 - A-03: an operator closing a package purchase in the moment its payment
   arrives can no longer turn a paid purchase into a cancelled one. The check
   and the write are one serializable transaction, only a PENDING purchase

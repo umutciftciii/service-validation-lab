@@ -10,6 +10,7 @@ import {
   formatDate,
   formatDateTime,
   formatPrice,
+  getProviderChangeHistory,
   getProviderStatusHistory,
   listCatalogueForFilter,
   ProviderProfile,
@@ -83,8 +84,8 @@ import { CONFIRMATION_PROOF_REFUSAL_MESSAGE } from '../../../lib/confirmation-pr
  *   PROVIDER_REGISTRATION_READ_SENSITIVE + PROMOTION_ELIGIBILITY_REVIEW.
  *
  * Suspending, rejecting and removing a category ask first and say what they
- * do. Not rendered, having nothing behind them: the design's "Profili
- * düzenle" (no operator edit API), "Belgeler" (no document model), and the
+ * do. "Profili düzenle" is A-07's own screen (PROVIDERS_WRITE). Not rendered,
+ * having nothing behind them: the design's "Belgeler" (no document model), and the
  * "Bu ay verdiği teklif / Kazanma oranı / Açık şikayet" figures (no source).
  */
 
@@ -98,6 +99,8 @@ type ProviderDetailPageProps = {
     categoryQuery?: string;
     categoryNotice?: string;
     statusSaved?: string;
+    detailsSaved?: string;
+    degisiklikSayfa?: string;
     statusError?: string;
     /**
      * PROVIDER-STATUS-001: the status the form opens with. The header's
@@ -198,7 +201,7 @@ const CLAIM_INVITE_MESSAGES: Record<string, { tone: 'good' | 'warn'; text: strin
   },
   'claim-email-missing': {
     tone: 'warn',
-    text: 'Bu başvuruda e-posta adresi yok. Önce başvurunun e-posta adresini girin.',
+    text: 'Davet gönderilmedi: bu başvuruda e-posta adresi yok. Adres girildikten sonra davet gönderilebilir.',
   },
   'claim-already-completed': { tone: 'warn', text: 'Bu başvuru zaten bir hesaba bağlı.' },
   'claim-not-available': {
@@ -265,6 +268,7 @@ export default async function ProviderDetailPage({
   // route (or target page) behind it. The API refuses regardless; this only
   // keeps a control the account cannot use off the screen.
   const canModerate = can('PROVIDERS_MODERATE');
+  const canEditDetails = can('PROVIDERS_WRITE');
   const canWriteCategories = can('PROVIDER_CATEGORIES_WRITE');
   const canIssueClaimInvite = can('PROVIDER_CLAIM_INVITE_ISSUE');
   const canReadOffers = can('OFFERS_READ');
@@ -295,8 +299,13 @@ export default async function ProviderDetailPage({
   ];
   const activeTab = resolveTab<TabKey>(search.tab, tabKeys, '');
   const historyPage = parsePage(search.gecmisSayfa);
-  const statusHistory = activeTab === 'gecmis' ? await getProviderStatusHistory(id, historyPage) : null;
+  const changePage = parsePage(search.degisiklikSayfa);
+  const [statusHistory, changeHistory] =
+    activeTab === 'gecmis'
+      ? await Promise.all([getProviderStatusHistory(id, historyPage), getProviderChangeHistory(id, changePage)])
+      : [null, null];
   const path = `/providers/${provider.id}`;
+  const editHref = `${path}/edit`;
 
   const [serviceCategories, categories, reviews, eligibility, credits, reliability] = await Promise.all([
     canReadBindings && activeTab === ''
@@ -497,6 +506,11 @@ export default async function ProviderDetailPage({
         actions={
           <>
             {canModerate ? <ProviderQuickStatus provider={provider} /> : null}
+            {canEditDetails ? (
+              <Link className="btn btn-secondary btn-sm" href={editHref} data-testid="provider-edit-link">
+                Bilgileri düzenle
+              </Link>
+            ) : null}
             {canReadCredits ? (
               <Link className="btn btn-secondary btn-sm" href={`/providers/${provider.id}/credits`}>
                 Krediler
@@ -522,6 +536,11 @@ export default async function ProviderDetailPage({
       {search.statusSaved === '1' ? (
         <div className="notice notice-success detail-notice" role="status" data-testid="provider-status-saved">
           Hizmet verenin durumu güncellendi.
+        </div>
+      ) : null}
+      {search.detailsSaved === '1' ? (
+        <div className="notice notice-success detail-notice" role="status" data-testid="provider-details-saved">
+          İşletme bilgileri kaydedildi. Değişiklik “Neler oldu” sekmesinde görünür.
         </div>
       ) : null}
       {statusErrorText ? (
@@ -846,6 +865,14 @@ export default async function ProviderDetailPage({
                   <p className="detail-muted-note">
                     {(claim?.blockedCode && CLAIM_BLOCKED_LABELS[claim.blockedCode]) ??
                       'Bu başvuru için davet gönderilemez.'}
+                    {claim?.blockedCode === 'CLAIM_EMAIL_MISSING' && canEditDetails ? (
+                      <>
+                        {' '}
+                        <Link className="cell-link" href={editHref} data-testid="provider-claim-add-email">
+                          E-posta adresini girin
+                        </Link>
+                      </>
+                    ) : null}
                   </p>
                 )}
 
@@ -1157,15 +1184,32 @@ export default async function ProviderDetailPage({
           ) : null}
         </div>
       ) : null}
-      {activeTab === 'gecmis' && statusHistory ? (
+      {activeTab === 'gecmis' && statusHistory && changeHistory ? (
         <div className="detail-panel" data-testid="provider-panel-gecmis">
           <AuditTimeline
             page={statusHistory}
             meta="Başvuru ve hesap durumu değişiklikleri"
             empty="Bu işletmenin durumu kayıt tutulmaya başladığından beri değiştirilmedi."
-            footnote={`${AUDIT_SINCE_NOTE} Yalnız durum değişiklikleri görünür; e-posta ve kampanya olayları burada yer almaz.`}
+            footnote={`${AUDIT_SINCE_NOTE} E-posta ve kampanya olayları burada yer almaz.`}
             testId="provider-status-history"
-            pager={{ path, params: { tab: 'gecmis' }, pageParam: 'gecmisSayfa' }}
+            pager={{
+              path,
+              params: { tab: 'gecmis', degisiklikSayfa: search.degisiklikSayfa ?? '' },
+              pageParam: 'gecmisSayfa',
+            }}
+          />
+          <AuditTimeline
+            page={changeHistory}
+            title="Bilgi ve hizmet değişiklikleri"
+            meta="Yöneticilerin yaptığı düzeltmeler"
+            empty="Bir yönetici bu işletmenin bilgilerini ya da hizmetlerini henüz değiştirmedi."
+            footnote={`${AUDIT_SINCE_NOTE} İşletmenin kendi panelinden yaptığı değişiklikler burada yer almaz.`}
+            testId="provider-change-history"
+            pager={{
+              path,
+              params: { tab: 'gecmis', gecmisSayfa: search.gecmisSayfa ?? '' },
+              pageParam: 'degisiklikSayfa',
+            }}
           />
         </div>
       ) : null}

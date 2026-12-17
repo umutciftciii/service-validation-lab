@@ -28,6 +28,13 @@ export default async function ForgotPasswordPage({ searchParams }: ForgotPasswor
             Girdiğiniz adres bir TakTick hesabına aitse şifre sıfırlama bağlantısını gönderdik.
             Bağlantı 30 dakika boyunca geçerlidir.
           </p>
+          <p className="auth-screen-support" style={{ marginTop: 0 }}>
+            E-posta gelmediyse{' '}
+            <Link href="/iletisim" style={{ textDecoration: 'underline' }}>
+              bize yazın
+            </Link>
+            .
+          </p>
           <Link className="auth-screen-submit" href="/login" style={{ textAlign: 'center' }}>
             Giriş ekranına dön
           </Link>

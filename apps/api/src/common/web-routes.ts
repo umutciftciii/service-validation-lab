@@ -161,6 +161,11 @@ export function adminSupportTicketUrl(ticketId: string): string {
   return `${getAdminAppBaseUrl()}/support/${encodeURIComponent(ticketId)}`;
 }
 
+/** The contact-form messages in the operator panel. `apps/admin/app/support/contact`. */
+export function adminContactMessagesUrl(): string {
+  return `${getAdminAppBaseUrl()}/support/contact`;
+}
+
 /**
  * One request in the operator panel. `apps/admin/app/requests/[id]`.
  *

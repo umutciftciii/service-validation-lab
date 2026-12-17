@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { AdminPermission, UserRole } from '@prisma/client';
+import { AuditPageQueryDto } from '../../common/admin-audit';
 import { AdminAccessGuard } from '../auth/admin-access.guard';
 import { AuthGuard, OptionalAuthGuard } from '../auth/auth.guard';
 import { AuthUser } from '../auth/auth.types';
@@ -72,6 +73,18 @@ export class ServiceRequestsController {
   @RequiresPermission(AdminPermission.REQUESTS_READ)
   getServiceRequest(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.serviceRequestsService.getServiceRequest(id, user);
+  }
+
+  /** A-02: who approved, refused, completed or cancelled it. */
+  @Get(':id/history')
+  @UseGuards(AuthGuard, AdminAccessGuard, PermissionsGuard)
+  @RequiresPermission(AdminPermission.REQUESTS_READ)
+  getServiceRequestHistory(
+    @Param('id') id: string,
+    @Query() query: AuditPageQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.serviceRequestsService.getServiceRequestHistory(id, query, user);
   }
 
   /** REL-002: the request's match-round history (internal, read-only). */

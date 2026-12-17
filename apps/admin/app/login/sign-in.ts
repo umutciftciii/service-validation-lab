@@ -29,6 +29,11 @@ export async function signIn(formData: FormData): Promise<string> {
   });
 
   if (!response.ok) {
+    // Only the right password gets this answer, so the screen may say it (A-04).
+    const refused = (await response.clone().json().catch(() => null)) as { code?: unknown } | null;
+    if (refused?.code === 'ACCOUNT_INACTIVE') {
+      return '/login?error=inactive';
+    }
     return `/login?error=${(await credentialRefusalOf(response)) ?? '1'}`;
   }
 

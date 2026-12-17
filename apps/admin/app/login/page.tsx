@@ -59,7 +59,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           <div className="error-message" role="alert" data-testid="login-error">
             {isCredentialRefusal(error)
               ? CREDENTIAL_REFUSAL_MESSAGES[error]
-              : 'Giriş başarısız. E-posta ve şifrenizi kontrol edin.'}
+              : error === 'inactive'
+                ? 'Bu yönetici hesabı kapalı. Yeniden açılması için bir süper yöneticiye başvurun.'
+                : 'Giriş başarısız. E-posta ve şifrenizi kontrol edin.'}
           </div>
         ) : null}
         {reason && MFA_NOTICES[reason] && !error ? (

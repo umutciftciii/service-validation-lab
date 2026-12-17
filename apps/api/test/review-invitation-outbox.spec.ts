@@ -117,6 +117,17 @@ describe('ReviewInvitationOutbox', () => {
       .set('Cookie', customerCookie)
       .expect(201);
 
+    // A-02: who finished it is in the request's history.
+    await expect(
+      ctx.prisma.recordAuditLog.findMany({ select: { entityId: true, actorId: true, changes: true } }),
+    ).resolves.toEqual([
+      {
+        entityId: serviceRequest.id,
+        actorId: customer.id,
+        changes: [{ field: 'status', from: 'MATCHED', to: 'COMPLETED' }],
+      },
+    ]);
+
     // The intent is a row before anything is delivered; waiting out the
     // post-commit sweep is what makes the count below deterministic.
     await outbox.deliverPending();

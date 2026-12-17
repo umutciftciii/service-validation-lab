@@ -416,6 +416,19 @@ enum SupportTicketTopic {
   PACKAGE_AND_CREDIT_REFUND
 }
 
+/// U-09. What a visitor without a session is writing about.
+enum ContactMessageTopic {
+  ACCOUNT_ACCESS
+  REQUEST
+  PROVIDER_APPLICATION
+  OTHER
+}
+
+enum ContactMessageStatus {
+  NEW
+  HANDLED
+}
+
 model User {
   id              String          @id @default(cuid())
   /// The account's address, and the platform's answer to "which kind of account
@@ -529,6 +542,9 @@ model User {
   providerMessageThreads          MessageThread[]                      @relation("MessageThreadProviderUser")
   sentMessages                    Message[]                            @relation("MessageSender")
   supportTickets                  SupportTicket[]                      @relation("SupportTicketRequester")
+  /// U-09: visitors' contact messages this staff member closed or reopened.
+  contactMessagesHandled          ContactMessage[]                     @relation("ContactMessageHandledBy")
+  contactMessageChanges           ContactMessageStatusChange[]         @relation("ContactMessageStatusActor")
   supportTicketMessages           SupportTicketMessage[]               @relation("SupportTicketMessageAuthor")
   supportTicketStatusChanges      SupportTicketStatusChange[]          @relation("SupportTicketStatusChangedBy")
   showcaseCardReviews             ShowcaseCardReview[]                 @relation("ShowcaseCardReviewedBy")
@@ -585,6 +601,7 @@ model User {
   providerStatusChangesMade       ProviderStatusChange[]               @relation("ProviderStatusChangeActor")
   companySettingsChanges          CompanySettingsChange[]              @relation("CompanySettingsChangeActor")
   catalogAuditEntries             CatalogAuditLog[]                    @relation("CatalogAuditActor")
+  recordAuditEntries              RecordAuditLog[]                     @relation("RecordAuditActor")
   revokedProviderInvites          ProviderInviteToken[]                @relation("ProviderInviteTokenRevokedBy")
   /// SEO-004. Redirects and 404 suggestions this operator created, edited,
   /// deactivated or decided, and the SEO audit rows they authored. Restrict on
@@ -4019,6 +4036,51 @@ model SupportTicket {
   @@index([requesterRole, lastActivityAt])
 }
 
+/// U-09. A message sent from the public contact page by somebody who is not
+/// signed in — typically because they cannot sign in.
+///
+/// Not a support ticket: a ticket belongs to an account, and this has none. The
+/// name and the address are what the visitor typed and prove nothing about who
+/// they are, so nothing here is linked to a User and no account detail is ever
+/// shown beside it. It is answered by e-mail, from the desk's own mailbox.
+model ContactMessage {
+  id        String               @id @default(cuid())
+  topic     ContactMessageTopic
+  name      String
+  email     String
+  body      String
+  status    ContactMessageStatus @default(NEW)
+  createdAt DateTime             @default(now())
+
+  /// Who closed it and when; both or neither (a CHECK says so). A reopened
+  /// message clears them, and the history below keeps what happened.
+  handledAt   DateTime?
+  handledById String?
+
+  handledBy User?                        @relation("ContactMessageHandledBy", fields: [handledById], references: [id], onDelete: Restrict)
+  events    ContactMessageStatusChange[]
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@index([handledById])
+}
+
+/// Append-only: every time an operator closed or reopened a contact message.
+model ContactMessageStatusChange {
+  id         String               @id @default(cuid())
+  messageId  String
+  fromStatus ContactMessageStatus
+  toStatus   ContactMessageStatus
+  actorId    String
+  createdAt  DateTime             @default(now())
+
+  message ContactMessage @relation(fields: [messageId], references: [id], onDelete: Restrict)
+  actor   User           @relation("ContactMessageStatusActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([messageId, createdAt])
+  @@index([actorId])
+}
+
 /// One plain-text message on a ticket. Immutable: there is no edit and no
 /// delete, so a row here is the permanent record of what was actually said.
 ///
@@ -6936,15 +6998,55 @@ enum CatalogAuditAction {
 /// when nothing references it, and its history must neither block that nor be
 /// deleted with it; the history of a deleted record stays readable by id.
 model CatalogAuditLog {
-  id         String             @id @default(cuid())
-  entityType CatalogAuditEntity
-  entityId   String
-  action     CatalogAuditAction
-  changes    Json
-  actorId    String
-  createdAt  DateTime           @default(now())
+  id            String             @id @default(cuid())
+  entityType    CatalogAuditEntity
+  entityId      String
+  action        CatalogAuditAction
+  changes       Json
+  actorId       String
+  /// A-02. Set when the change was to one of a category's questions: the
+  /// question's id (no foreign key, like `entityId`) and the label it had.
+  questionId    String?
+  questionLabel String?
+  createdAt     DateTime           @default(now())
 
   actor User @relation("CatalogAuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId, createdAt, id])
+  @@index([actorId])
+}
+
+/// Which record a RecordAuditLog row describes.
+enum RecordAuditEntity {
+  SERVICE_REQUEST
+  PACKAGE_PURCHASE
+  PROVIDER
+}
+
+enum RecordAuditAction {
+  STATUS_CHANGED
+  DETAILS_UPDATED
+  CATEGORY_ADDED
+  CATEGORY_REMOVED
+}
+
+/// A-02. One thing a person did to a request, a package purchase or a
+/// provider: `changes` is an array of `{ field, from, to }`. Written in the
+/// transaction that made the change; never updated. A provider's own status
+/// moves stay in ProviderStatusChange. `entityId` has no foreign key, as in
+/// CatalogAuditLog: history outlives its record.
+model RecordAuditLog {
+  id         String            @id @default(cuid())
+  entityType RecordAuditEntity
+  entityId   String
+  action     RecordAuditAction
+  changes    Json
+  reason     String?
+  note       String?
+  actorId    String
+  createdAt  DateTime          @default(now())
+
+  actor User @relation("RecordAuditActor", fields: [actorId], references: [id], onDelete: Restrict)
 
   @@index([entityType, entityId, createdAt, id])
   @@index([actorId])

@@ -54,8 +54,8 @@ export function LandingFAQ({ refundWindowHours }: { refundWindowHours: number })
             <span className="lp-eyebrow">Sık sorulanlar</span>
             <h2 className="lp-h2">Sık sorulan sorular</h2>
             <p className="lp-section-sub">
-              Aradığını bulamadıysan{' '}
-              <Link href="/categories">kategorilerden</Link> devam edebilirsin.
+              Aradığını bulamadıysan <Link href="/yardim">yardım sayfalarına</Link> bakabilir ya da{' '}
+              <Link href="/iletisim">bize yazabilirsin</Link>.
             </p>
           </div>
 
