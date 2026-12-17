@@ -132,6 +132,13 @@ export default async function ProviderOfferDetailPage({
         </div>
       ) : null}
 
+      {offer.jobCompletedAt ? (
+        <div className="pdash-notice notice-prose" role="status" data-testid="offer-job-completed">
+          Bu iş {formatDateTime(offer.jobCompletedAt)} tarihinde tamamlandı olarak işaretlendi; sizden beklenen bir işlem
+          yok. Bir yanlışlık olduğunu düşünüyorsanız <Link href="/destek/yeni">destek ekibimize yazın</Link>.
+        </div>
+      ) : null}
+
       {offer.closureNotice ? (
         <div className="pdash-notice" role="status" data-testid="offer-closure-notice">
           {offer.closureNotice}
@@ -159,6 +166,12 @@ export default async function ProviderOfferDetailPage({
                 <dt>Gönderim</dt>
                 <dd>{formatDateTime(offer.submittedAt)}</dd>
               </div>
+              {offer.jobCompletedAt ? (
+                <div className="pdash-info-row">
+                  <dt>İş tamamlanma</dt>
+                  <dd data-testid="offer-job-completed-at">{formatDateTime(offer.jobCompletedAt)}</dd>
+                </div>
+              ) : null}
               {offer.cancelledAt ? (
                 <div className="pdash-info-row">
                   <dt>Kapatılma</dt>

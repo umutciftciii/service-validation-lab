@@ -10,6 +10,7 @@ import {
   NotFoundException,
   type OnModuleInit,
 } from '@nestjs/common';
+import { publicRejection } from '../../common/rejection-reasons';
 import { canonicalAccountPhone } from '../../common/account-identity';
 import { matchesAdminSearch, parseAdminSearch } from '../../common/admin-search';
 import {
@@ -1187,11 +1188,14 @@ export class ProvidersService implements OnModuleInit {
   async updateProviderStatus(id: string, dto: UpdateProviderStatusDto, actor: AuthUser) {
     const existing = await this.ensureProviderExists(id);
     const moderationNote = normalizeNullableString(dto.moderationNote);
-    const rejectionReason = normalizeNullableString(dto.rejectionReason);
+    const rejection = publicRejection('provider', dto.rejectionCode);
+    // The operator's own wording stays on the admin screens; what the applicant
+    // reads is the standard reason behind the code (D3).
+    const rejectionReason = normalizeNullableString(dto.rejectionReason) ?? rejection?.label ?? null;
     const suspensionReason = normalizeNullableString(dto.suspensionReason);
 
-    if (dto.status === ProviderStatus.REJECTED && !rejectionReason) {
-      throw new BadRequestException('Rejection reason is required when status is REJECTED');
+    if (dto.status === ProviderStatus.REJECTED && !rejection) {
+      throw new BadRequestException('rejectionCode is required when status is REJECTED');
     }
 
     // PROVIDER-STATUS-001: a suspension says why, like a rejection does. The
@@ -1221,6 +1225,7 @@ export class ProvidersService implements OnModuleInit {
             status: dto.status,
             moderationNote,
             rejectionReason: dto.status === ProviderStatus.REJECTED ? rejectionReason : null,
+            rejectionCode: dto.status === ProviderStatus.REJECTED ? dto.rejectionCode : null,
             suspensionReason: dto.status === ProviderStatus.SUSPENDED ? suspensionReason : null,
             ...(dto.status === ProviderStatus.APPROVED ? { approvedAt: now } : {}),
             ...(dto.status === ProviderStatus.REJECTED ? { rejectedAt: now } : {}),
@@ -1240,6 +1245,7 @@ export class ProvidersService implements OnModuleInit {
               toStatus: dto.status,
               moderationNote: updated.moderationNote,
               rejectionReason: updated.rejectionReason,
+              rejectionCode: updated.rejectionCode,
               suspensionReason: updated.suspensionReason,
               actorId: actor.id,
             },
@@ -1321,7 +1327,8 @@ export class ProvidersService implements OnModuleInit {
     //
     // PROVIDER-STATUS-001: a re-activation is its own notice, not a second
     // "application approved"; a rejection and a suspension are notices too.
-    // None carries the operator's reason or note.
+    // None carries the operator's own words; the rejection names the standard
+    // reason (D3).
     if (fromStatus !== dto.status) {
       if (isReactivation(fromStatus, dto.status)) {
         await this.notify(() => this.mail.sendProviderAccountReactivated(id, now), id);
@@ -1335,6 +1342,62 @@ export class ProvidersService implements OnModuleInit {
     }
 
     return toProviderRecord(provider);
+  }
+
+  /**
+   * H-04: a refused applicant sends the corrected application back.
+   *
+   * The corrections themselves are ordinary profile saves; this is the one
+   * move the owner makes on their own status, and only out of REJECTED. The
+   * refusal stays in the status history with its reason, and the row written
+   * here names the applicant as the one who moved it. Conditional, so a second
+   * click, or an operator deciding in the meantime, changes nothing.
+   */
+  async resubmitApplication(userId: string) {
+    await runSerializable(
+      this.prisma,
+      async (tx) => {
+        const provider = await tx.providerProfile.findFirst({
+          where: { userId },
+          orderBy: { createdAt: 'desc' },
+          select: { id: true, status: true },
+        });
+        if (!provider) {
+          throw new NotFoundException('Provider profile not found');
+        }
+
+        const moved = await tx.providerProfile.updateMany({
+          where: { id: provider.id, status: ProviderStatus.REJECTED },
+          data: {
+            status: ProviderStatus.PENDING_REVIEW,
+            moderationNote: null,
+            rejectionReason: null,
+            rejectionCode: null,
+          },
+        });
+        if (moved.count !== 1) {
+          throw new ConflictException({
+            statusCode: HttpStatus.CONFLICT,
+            error: 'Conflict',
+            code: 'APPLICATION_NOT_REJECTED',
+            message: 'Yalnızca onaylanmamış bir başvuru yeniden gönderilebilir.',
+          });
+        }
+
+        await tx.providerStatusChange.create({
+          data: {
+            providerId: provider.id,
+            fromStatus: ProviderStatus.REJECTED,
+            toStatus: ProviderStatus.PENDING_REVIEW,
+            actorId: userId,
+          },
+          select: { id: true },
+        });
+      },
+      { label: 'providers.resubmitApplication' },
+    );
+
+    return this.getProviderForUser(userId);
   }
 
   async listMatchingRequests(providerId: string, filters: RequestDiscoveryFilters) {
@@ -1971,7 +2034,18 @@ export class ProvidersService implements OnModuleInit {
       include: providerOfferInclude,
     });
 
-    return this.withRefundSettlements(offers.map(withRefundEligibility));
+    // H-05: only for the offers this provider won, read from the round each won.
+    const completedRounds = await this.prisma.serviceRequestMatchRound.findMany({
+      where: {
+        matchedOfferId: { in: offers.filter((offer) => offer.status === OfferStatus.ACCEPTED).map((offer) => offer.id) },
+        status: MatchRoundStatus.COMPLETED,
+      },
+      select: { matchedOfferId: true, completedAt: true },
+    });
+    const completedAtByOffer = new Map(completedRounds.map((round) => [round.matchedOfferId, round.completedAt]));
+
+    const projected = await this.withRefundSettlements(offers.map(withRefundEligibility));
+    return projected.map((offer) => ({ ...offer, jobCompletedAt: completedAtByOffer.get(offer.id) ?? null }));
   }
 
   /**
@@ -2054,6 +2128,7 @@ export class ProvidersService implements OnModuleInit {
             where: { matchedOfferId: offer.id },
             select: {
               status: true,
+              completedAt: true,
               failedAt: true,
               failureIncident: { select: { incidentNumber: true, reason: true, reportedAt: true } },
             },
@@ -2066,6 +2141,7 @@ export class ProvidersService implements OnModuleInit {
       ...projected!,
       acceptedWorkScope,
       matchOutcome,
+      jobCompletedAt: wonRound?.status === MatchRoundStatus.COMPLETED ? wonRound.completedAt : null,
       matchFailure:
         wonRound?.status === MatchRoundStatus.FAILED && wonRound.failureIncident
           ? {
@@ -2656,6 +2732,9 @@ function toOwnerProviderRecord(provider: Prisma.ProviderProfileGetPayload<{ incl
     status: record.status,
     approvedAt: record.approvedAt,
     rejectedAt: record.rejectedAt,
+    // D3: the standard reason only, and only while the application stands refused.
+    rejection:
+      record.status === ProviderStatus.REJECTED ? publicRejection('provider', record.rejectionCode) : null,
     suspendedAt: record.suspendedAt,
     claimedAt: record.claimedAt,
     createdAt: record.createdAt,

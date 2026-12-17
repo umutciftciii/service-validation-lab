@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
+import { RejectionReasonField } from '../../../components/rejection-reason-field';
 import type { ProviderStatus } from '../../../lib/api';
 import {
   PROVIDER_STATUSES,
@@ -12,7 +13,7 @@ import {
 } from './provider-status-consequence';
 import { providerStatusProofKey } from './provider-status-proof';
 
-/** Said under both reasons: who reads them, and who does not. */
+/** Said under the suspension reason: who reads it, and who does not. */
 const REASON_HINT =
   'Yalnız yetkili yönetici ekranlarında ve durum geçmişinde görünür; hizmet verene e-postada veya panelde gösterilmez.';
 
@@ -35,7 +36,8 @@ type ProviderStatusFormProps = {
  * belong to the move being made now — the last move's are on the detail and in
  * the status history — so nothing is carried into the next one by leaving a
  * prefilled field alone. Only the reason the chosen status needs is drawn,
- * and it is required there and again by the API.
+ * and it is required there and again by the API. The rejection reason is one of
+ * the standard ones, and the only field the provider is shown (D3).
  */
 export function ProviderStatusForm({ providerId, status, initialSelection, action }: ProviderStatusFormProps) {
   const [selected, setSelected] = useState<ProviderStatus>(initialSelection ?? status);
@@ -63,13 +65,7 @@ export function ProviderStatusForm({ providerId, status, initialSelection, actio
         </select>
       </label>
       {selected === 'REJECTED' ? (
-        <label className="detail-form-field" htmlFor="provider-rejection-reason">
-          <span>
-            Ret gerekçesi <span className="badge badge-warn">Zorunlu</span>
-          </span>
-          <textarea id="provider-rejection-reason" name="rejectionReason" required rows={3} />
-          <small className="muted">{REASON_HINT}</small>
-        </label>
+        <RejectionReasonField subject="provider" id="provider-rejection-reason" className="detail-form-field" />
       ) : null}
       {selected === 'SUSPENDED' ? (
         <label className="detail-form-field" htmlFor="provider-suspension-reason">
@@ -83,7 +79,7 @@ export function ProviderStatusForm({ providerId, status, initialSelection, actio
       <label className="detail-form-field" htmlFor="provider-moderation-note">
         <span>Moderasyon notu (iç not)</span>
         <textarea id="provider-moderation-note" name="moderationNote" rows={3} />
-        <small className="muted">Bu işleme ait iç not. Önceki not taşınmaz; geçmiş sekmesinde kalır.</small>
+        <small className="muted">Yalnız yöneticiler görür; hizmet verene gösterilmez. Önceki not taşınmaz, geçmiş sekmesinde kalır.</small>
       </label>
       <div className="detail-form-actions">
         {proofKey === 'provider.status' ? (

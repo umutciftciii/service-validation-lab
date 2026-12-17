@@ -78,7 +78,7 @@ async function rejectAsAdmin(requestId: string, expectedStatus: number) {
   return request(ctx.server)
     .patch(`/service-requests/${requestId}/status`)
     .set('Cookie', cookie)
-    .send({ status: 'REJECTED', rejectionReason: 'Sahte talep' })
+    .send({ status: 'REJECTED', rejectionCode: 'OTHER', rejectionReason: 'Sahte talep' })
     .expect(expectedStatus);
 }
 

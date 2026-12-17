@@ -26,7 +26,7 @@ export async function updateRequestStatusAction(formData: FormData) {
       body: JSON.stringify({
         status,
         moderationNote: readOptionalFormString(formData, 'moderationNote'),
-        rejectionReason: readOptionalFormString(formData, 'rejectionReason'),
+        rejectionCode: readOptionalFormString(formData, 'rejectionCode'),
         // The status the decision above was made against: the API applies the
         // move only if the request still has it, inside the save's own
         // transaction (409 REQUEST_STATUS_CHANGED otherwise, nothing written).

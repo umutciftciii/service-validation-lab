@@ -6,6 +6,9 @@ import { apiFetch, PackagePurchase, PackagePurchaseStatus, readConflict } from '
 import { hasConfirmationProof } from '../../lib/confirmation-proof-server';
 import { CONFIRMATION_PROOF_REFUSAL_MESSAGE } from '../../lib/confirmation-proof-keys';
 
+const PURCHASE_MOVED_MESSAGE =
+  'Satın almanın durumu siz bu sayfadayken değişti; işleminiz uygulanmadı. Güncel durum aşağıda.';
+
 export async function updatePackagePurchaseStatusAction(formData: FormData) {
   // `purchaseId`, not `id`: a control named "id" shadows `form.id`, and React
   // then tags the submitter's name/value with a `form` attribute naming no
@@ -30,8 +33,14 @@ export async function updatePackagePurchaseStatusAction(formData: FormData) {
     // API-HARDENING-001: a paid purchase with a held credit is not the
     // operator's to cancel. The detail page already says so; this is the
     // answer for a submission that bypassed the hidden form.
-    if (readConflict(error)?.code === 'PURCHASE_CREDIT_HOLD_OPEN') {
+    const conflict = readConflict(error);
+    if (conflict?.code === 'PURCHASE_CREDIT_HOLD_OPEN') {
       redirect(`/package-purchases/${id}`);
+    }
+    // A-03: paid, or closed by a colleague, while this page was open. The page
+    // is read again, so the status beside the sentence is the current one.
+    if (conflict) {
+      redirect(`/package-purchases/${id}?statusError=${encodeURIComponent(PURCHASE_MOVED_MESSAGE)}`);
     }
     throw error;
   }

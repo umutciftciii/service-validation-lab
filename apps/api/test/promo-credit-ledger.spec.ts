@@ -454,7 +454,7 @@ describe('offer refund', () => {
     await request(ctx.server)
       .patch(`/service-requests/${serviceRequest.id}/status`)
       .set('Cookie', cookie)
-      .send({ status: 'REJECTED', rejectionReason: 'Sahte talep' })
+      .send({ status: 'REJECTED', rejectionCode: 'OTHER', rejectionReason: 'Sahte talep' })
       .expect(200);
 
     expect(await currentCreditBalance(ctx.prisma, fixture.provider.id)).toBe(1);

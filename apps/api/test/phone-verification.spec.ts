@@ -463,7 +463,7 @@ describe('REQUIRE_PHONE_VERIFICATION gate', () => {
     await request(ctx.server)
       .patch(`/service-requests/${serviceRequest.id}/status`)
       .set('Cookie', adminCookie)
-      .send({ status: 'REJECTED', rejectionReason: 'Eksik bilgi' })
+      .send({ status: 'REJECTED', rejectionCode: 'OTHER', rejectionReason: 'Eksik bilgi' })
       .expect(200);
 
     await ctx.prisma.serviceRequest.update({

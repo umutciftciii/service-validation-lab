@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Inject,
   Param,
   Patch,
@@ -74,6 +76,15 @@ export class ProvidersController {
   @Roles(UserRole.PROVIDER)
   getMyProvider(@CurrentUser() user: AuthUser) {
     return this.providersService.getProviderForUser(user.id);
+  }
+
+  /** H-04: sends the owner's refused application back for review. */
+  @Post('me/application/resubmit')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.PROVIDER)
+  resubmitMyApplication(@CurrentUser() user: AuthUser) {
+    return this.providersService.resubmitApplication(user.id);
   }
 
   @Get('me/dashboard')

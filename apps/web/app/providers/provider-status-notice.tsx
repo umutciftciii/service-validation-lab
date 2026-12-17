@@ -1,16 +1,24 @@
 import Link from 'next/link';
-import type { ProviderStatus } from '../../lib/api';
+import type { ProviderStatus, Rejection } from '../../lib/api';
 
 /**
  * What a provider is told about their own account's status, on their panel.
  *
- * PROVIDER-STATUS-001: no reason. A rejection or suspension reason is the
- * operator's record of a decision — it stays on the admin screens and in the
- * status history, and the provider's own API projection does not carry it.
- * The wording is deliberately general and neutral: it says what the account
- * can and cannot do now and where to ask, and never what anybody did.
+ * What an operator wrote stays on the admin screens and in the status history;
+ * the provider's own API projection does not carry it (PROVIDER-STATUS-001).
+ * A refused application names its standard reason and the next step (D3), and
+ * links the way back when `correctHref` is given (H-04). One refused before the
+ * standard reasons existed names none. A suspension never gives a reason.
  */
-export function ProviderStatusNotice({ status }: { status: ProviderStatus }) {
+export function ProviderStatusNotice({
+  status,
+  rejection = null,
+  correctHref,
+}: {
+  status: ProviderStatus;
+  rejection?: Rejection | null;
+  correctHref?: string;
+}) {
   if (status === 'PENDING_REVIEW') {
     return (
       <div className="pdash-notice" data-testid="provider-status-notice">
@@ -22,8 +30,25 @@ export function ProviderStatusNotice({ status }: { status: ProviderStatus }) {
   if (status === 'REJECTED') {
     return (
       <div className="pdash-notice pdash-notice-error notice-prose" role="status" data-testid="provider-status-notice">
-        Başvurunuz şu aşamada onaylanmadı. Sorularınız veya yeniden değerlendirme talebiniz için{' '}
-        <Link href="/destek">Destek</Link> üzerinden bize yazabilirsiniz.
+        <p>
+          Başvurunuz şu aşamada onaylanmadı.
+          {rejection ? (
+            <>
+              {' '}
+              <strong>Gerekçe:</strong> {rejection.label}. {rejection.nextStep}
+            </>
+          ) : null}
+        </p>
+        <p>
+          {correctHref ? (
+            <>
+              <Link href={correctHref}>Başvurunuzu düzeltip yeniden gönderebilirsiniz</Link>. Sorularınız için{' '}
+            </>
+          ) : (
+            'Bilgilerinizi düzeltip aşağıdan yeniden gönderebilirsiniz. Sorularınız için '
+          )}
+          <Link href="/destek">Destek</Link> üzerinden bize yazabilirsiniz.
+        </p>
       </div>
     );
   }

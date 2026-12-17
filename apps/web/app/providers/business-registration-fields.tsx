@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { FieldError } from './application-form';
 import {
   BUSINESS_REGISTRATION_INPUT_MAX_LENGTH,
   BUSINESS_REGISTRATION_TYPE_ORDER,
@@ -50,6 +51,7 @@ export function BusinessRegistrationFields({ defaultType = null, classNames }: B
             </option>
           ))}
         </select>
+        <FieldError name="businessRegistrationType" />
         {type === NONE_DECLARED ? (
           <span className={classNames.help}>
             Başvurunuz yine alınır; promosyonlar için kaydınız bir ekip üyesi tarafından incelenir.
@@ -70,6 +72,7 @@ export function BusinessRegistrationFields({ defaultType = null, classNames }: B
             maxLength={BUSINESS_REGISTRATION_INPUT_MAX_LENGTH}
             placeholder={hint ?? undefined}
           />
+          <FieldError name="businessRegistrationNumber" />
           <span className={classNames.help}>
             {hint ? `${hint}. ` : ''}Numaranız yalnızca son iki hanesi görünecek şekilde saklanır.
           </span>
