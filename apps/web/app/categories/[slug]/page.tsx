@@ -38,7 +38,7 @@ type CategoryPageProps = {
    * the API on every step and again at submission, so neither is authority —
    * they are how the browser remembers, not how the category is decided.
    */
-  searchParams: Promise<{ entry?: string; r?: string }>;
+  searchParams: Promise<{ entry?: string; r?: string; adim?: string }>;
 };
 
 /**
@@ -90,7 +90,7 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
 
 export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
   const { slug } = await params;
-  const { entry, r } = await searchParams;
+  const { entry, r, adim } = await searchParams;
   // A router that arrives without an entry is itself the entry: it is the first
   // screen of its own flow. The same slug is what the form posts under and what
   // a draft is keyed by — see the hidden `categorySlug` field in the form.
@@ -231,6 +231,8 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
         {isRouter ? (
           routerQuestion ? (
             <RouterStep
+              categorySlug={slug}
+              refusal={adim}
               entryCategorySlug={entryCategorySlug}
               selections={routerSelections}
               question={routerQuestion}

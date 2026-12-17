@@ -1,3 +1,4 @@
+import { REFUSAL_FORM_IDLE } from '../lib/refusal-form-state';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -36,7 +37,8 @@ import { formatMinorAsTurkishLira } from '@taktic/shared';
 
 const html = (node: React.ReactNode) => renderToStaticMarkup(<>{node}</>);
 const noop = () => undefined;
-const QUESTION_ACTIONS: QuestionActions = { update: noop, replaceConditions: noop, updateStatus: noop, create: noop };
+const refusalNoop = async () => REFUSAL_FORM_IDLE;
+const QUESTION_ACTIONS: QuestionActions = { update: refusalNoop, replaceConditions: refusalNoop, updateStatus: refusalNoop, create: refusalNoop };
 
 function category(overrides: Partial<Category> = {}): Category {
   return {

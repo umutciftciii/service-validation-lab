@@ -60,7 +60,8 @@ export default async function SupportPage({ searchParams }: SupportPageProps) {
           <h1 className="cdash-page-title">Destek taleplerim</h1>
           <p className="cdash-page-sub">
             Platformla ilgili bir sorunuz veya sorununuz olduğunda buradan destek talebi
-            açabilirsiniz. Ekibimizin yanıtları aynı ekranda görünür.
+            açabilirsiniz. Ekibimizin yanıtları aynı ekranda görünür. Sık sorulanlar için{' '}
+            <Link href="/yardim">yardım sayfalarına</Link> bakabilirsiniz.
           </p>
         </header>
 

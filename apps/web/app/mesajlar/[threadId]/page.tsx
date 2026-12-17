@@ -90,10 +90,10 @@ async function Conversation({ user, threadId }: { user: AuthUser; threadId: stri
       </header>
 
       {/*
-        Only the newest page is server-rendered. Older history is deliberately
-        not loaded here: a conversation is read from the bottom, and shipping
-        every message a job ever produced in the first response is the one thing
-        that would make this screen slow.
+        Only the newest page is server-rendered: a conversation is read from the
+        bottom, and shipping every message a job ever produced in the first
+        response is the one thing that would make this screen slow. The view
+        loads the rest a page at a time when somebody asks for it.
       */}
       <ThreadView
         threadId={thread.id}
@@ -102,14 +102,9 @@ async function Conversation({ user, threadId }: { user: AuthUser; threadId: stri
         initialMessages={thread.messages}
         initialCursor={thread.latestCursor}
         counterpartHasRead={thread.counterpartHasRead}
+        initialOlderCursor={thread.hasMoreBefore ? thread.olderCursor : null}
         readOnly={readOnly}
       />
-
-      {thread.hasMoreBefore ? (
-        <p className="cdash-page-sub" data-testid="thread-history-note">
-          Bu konuşmanın daha eski mesajları var. Şimdilik en son mesajlar gösteriliyor.
-        </p>
-      ) : null}
 
       <div className="cdash-notice">
         Bu yazışma yalnızca siz ve karşı taraf arasındadır. Ödeme ve iş takibi bu ekran üzerinden

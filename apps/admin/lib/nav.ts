@@ -123,6 +123,8 @@ export const navGroups: NavGroup[] = [
       { href: '/provider-reliability', label: 'Güvenilirlik', permission: 'PROVIDER_RELIABILITY_READ' },
       { href: '/customers', label: 'Hizmet alanlar', permission: 'CUSTOMERS_READ' },
       { href: '/support', label: 'Destek talepleri', permission: 'SUPPORT_READ' },
+      // U-09: what visitors wrote on the public contact page.
+      { href: '/support/contact', label: 'İletişim mesajları', permission: 'SUPPORT_READ' },
     ],
   },
   {

@@ -10,6 +10,8 @@ import {
   ProviderProfile,
   ProviderStatus,
 } from '../../lib/api';
+import { readRefusal, refusalSentence } from '../../lib/api-refusal';
+import { refusedState, type RefusalFormState } from '../../lib/refusal-form-state';
 import { rethrowNextControlFlow } from '../../lib/next-control-flow';
 import { providerStatusProofKey, type ProviderStatusProofKey } from './[id]/provider-status-proof';
 import { hasConfirmationProof } from '../../lib/confirmation-proof-server';
@@ -87,6 +89,42 @@ export async function addProviderServiceCategoryAction(formData: FormData) {
   // second is what an operator sees when they attach the same pair twice, and
   // it has to read as a completed request rather than as a silent no-op.
   redirect(providerCategoryUrl(id, query, result.created ? 'added' : 'already'));
+}
+
+/**
+ * A-07: corrects a provider's business details (PROVIDERS_WRITE). Refusals stay
+ * on the form with what was typed; a save goes back to the provider's page.
+ */
+export async function updateProviderDetailsAction(
+  previous: RefusalFormState,
+  formData: FormData,
+): Promise<RefusalFormState> {
+  const id = readFormString(formData, 'providerId');
+
+  try {
+    await apiFetch<ProviderProfile>(`/providers/${encodeURIComponent(id)}/details`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        businessName: readFormString(formData, 'businessName'),
+        contactName: readFormString(formData, 'contactName'),
+        phone: readFormString(formData, 'phone'),
+        email: readOptionalFormString(formData, 'email'),
+        city: readFormString(formData, 'city'),
+        district: readFormString(formData, 'district'),
+        addressNote: readOptionalFormString(formData, 'addressNote'),
+        description: readOptionalFormString(formData, 'description'),
+      }),
+    });
+  } catch (error) {
+    rethrowNextControlFlow(error);
+    const refused = readRefusal(error);
+    if (!refused) throw error;
+    return refusedState(previous, refusalSentence(refused, 'Bilgiler kaydedilemedi. Alanları kontrol edip yeniden deneyin.'));
+  }
+
+  revalidatePath('/providers');
+  revalidatePath(`/providers/${id}`);
+  redirect(`/providers/${id}?detailsSaved=1`);
 }
 
 export async function removeProviderServiceCategoryAction(formData: FormData) {

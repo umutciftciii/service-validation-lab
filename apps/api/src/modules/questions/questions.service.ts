@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   NotFoundException,
@@ -13,6 +15,7 @@ import {
   ServiceRequestQuestionSystemField,
   ServiceRequestQuestionType,
 } from '@prisma/client';
+import { recordQuestionAudit, type CatalogSnapshot } from '../../common/catalog-audit';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   questionWithRulesInclude,
@@ -53,7 +56,7 @@ export class QuestionsService {
     return questions.map((question) => serializeQuestion(question, { exposeRouterTargets: true }));
   }
 
-  async createQuestion(categoryId: string, dto: CreateQuestionDto) {
+  async createQuestion(categoryId: string, dto: CreateQuestionDto, actorId: string) {
     const category = await this.ensureCategoryExists(categoryId);
     const options = normalizeQuestionOptions(dto.type, dto.options);
     const systemField = dto.systemField ?? null;
@@ -68,27 +71,37 @@ export class QuestionsService {
     }
 
     try {
-      return await this.prisma.serviceRequestQuestion.create({
-        data: {
+      return await this.prisma.$transaction(async (tx) => {
+        const created = await tx.serviceRequestQuestion.create({
+          data: {
+            categoryId,
+            key: normalizeQuestionKey(dto.key),
+            label: normalizeRequiredString(dto.label, 'Question label'),
+            helpText: normalizeNullableString(dto.helpText),
+            type: dto.type,
+            isRequired: dto.isRequired,
+            options,
+            systemField,
+            isRouter,
+            sortOrder: dto.sortOrder,
+            isActive: dto.isActive ?? true,
+          },
+        });
+        await recordQuestionAudit(tx, {
           categoryId,
-          key: normalizeQuestionKey(dto.key),
-          label: normalizeRequiredString(dto.label, 'Question label'),
-          helpText: normalizeNullableString(dto.helpText),
-          type: dto.type,
-          isRequired: dto.isRequired,
-          options,
-          systemField,
-          isRouter,
-          sortOrder: dto.sortOrder,
-          isActive: dto.isActive ?? true,
-        },
+          question: created,
+          before: null,
+          after: await questionSnapshot(tx, created.id),
+          actorId,
+        });
+        return created;
       });
     } catch (error) {
       handleQuestionWriteError(error);
     }
   }
 
-  async updateQuestion(id: string, dto: UpdateQuestionDto) {
+  async updateQuestion(id: string, dto: UpdateQuestionDto, actorId: string) {
     const existing = await this.ensureQuestionExists(id);
     const category = await this.ensureCategoryExists(existing.categoryId);
     const nextType = dto.type ?? existing.type;
@@ -123,7 +136,7 @@ export class QuestionsService {
     }
 
     try {
-      return await this.prisma.serviceRequestQuestion.update({
+      return await this.auditedWrite(id, actorId, (tx) => tx.serviceRequestQuestion.update({
         where: { id },
         data: {
           ...(dto.key !== undefined ? { key: normalizeQuestionKey(dto.key) } : {}),
@@ -137,18 +150,42 @@ export class QuestionsService {
           ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
           ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
         },
-      });
+      }));
     } catch (error) {
       handleQuestionWriteError(error);
     }
   }
 
-  async updateQuestionStatus(id: string, isActive: boolean) {
+  async updateQuestionStatus(id: string, isActive: boolean, actorId: string) {
     await this.ensureQuestionExists(id);
 
-    return this.prisma.serviceRequestQuestion.update({
-      where: { id },
-      data: { isActive },
+    return this.auditedWrite(id, actorId, (tx) =>
+      tx.serviceRequestQuestion.update({ where: { id }, data: { isActive } }),
+    );
+  }
+
+  /** A-02: runs one question write and records what it changed, in one transaction. */
+  private auditedWrite<T>(
+    id: string,
+    actorId: string,
+    write: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(async (tx) => {
+      const { categoryId } = await tx.serviceRequestQuestion.findUniqueOrThrow({
+        where: { id },
+        select: { categoryId: true },
+      });
+      const before = await questionSnapshot(tx, id);
+      const result = await write(tx);
+      const after = await questionSnapshot(tx, id);
+      await recordQuestionAudit(tx, {
+        categoryId,
+        question: { id, label: String(after.questionLabel) },
+        before,
+        after,
+        actorId,
+      });
+      return result;
     });
   }
 
@@ -160,7 +197,7 @@ export class QuestionsService {
    * row at a time gives the admin screen intermediate states that show the
    * wrong questions to customers.
    */
-  async replaceConditions(questionId: string, dto: ReplaceQuestionConditionsDto) {
+  async replaceConditions(questionId: string, dto: ReplaceQuestionConditionsDto, actorId: string) {
     const question = await this.ensureQuestionExists(questionId);
 
     const sourceKeys = (dto.conditions ?? []).map((condition) => condition.sourceQuestionKey);
@@ -236,7 +273,7 @@ export class QuestionsService {
       return { questionId, sourceQuestionId: source.id, expectedValues, matchMode };
     });
 
-    await this.prisma.$transaction(async (tx) => {
+    await this.auditedWrite(questionId, actorId, async (tx) => {
       await tx.serviceRequestQuestionCondition.deleteMany({ where: { questionId } });
       if (rows.length > 0) {
         await tx.serviceRequestQuestionCondition.createMany({ data: rows });
@@ -251,7 +288,7 @@ export class QuestionsService {
    * conditions are replaced rather than patched: a router is only meaningful as
    * a complete option→destination map.
    */
-  async replaceRouterRules(questionId: string, dto: ReplaceRouterRulesDto) {
+  async replaceRouterRules(questionId: string, dto: ReplaceRouterRulesDto, actorId: string) {
     const question = await this.ensureQuestionExists(questionId);
     const category = await this.ensureCategoryExists(question.categoryId);
 
@@ -319,7 +356,7 @@ export class QuestionsService {
       };
     });
 
-    await this.prisma.$transaction(async (tx) => {
+    await this.auditedWrite(questionId, actorId, async (tx) => {
       await tx.serviceCategoryRouterRule.deleteMany({ where: { questionId } });
       if (rows.length > 0) {
         await tx.serviceCategoryRouterRule.createMany({ data: rows });
@@ -425,6 +462,48 @@ export class QuestionsService {
   }
 }
 
+/** A question with its visibility rules and destinations, as the history records it. */
+async function questionSnapshot(tx: Prisma.TransactionClient, id: string): Promise<CatalogSnapshot> {
+  const row = await tx.serviceRequestQuestion.findUniqueOrThrow({
+    where: { id },
+    include: {
+      conditions: {
+        orderBy: { sourceQuestion: { sortOrder: 'asc' } },
+        select: { expectedValues: true, matchMode: true, sourceQuestion: { select: { label: true } } },
+      },
+      routerRules: {
+        orderBy: { sortOrder: 'asc' },
+        select: { optionKey: true, targetCategory: { select: { name: true } } },
+      },
+    },
+  });
+  const join = (parts: string[]) => (parts.length > 0 ? parts.join(' · ') : null);
+  return {
+    questionLabel: row.label,
+    questionKey: row.key,
+    questionType: row.type,
+    // In the order the customer sees them, so a reorder is a change too.
+    questionOptions: Array.isArray(row.options)
+      ? join((row.options as QuestionOption[]).map((option) => `${option.label} (${option.key})`))
+      : null,
+    questionHelpText: row.helpText,
+    questionRequired: row.isRequired,
+    questionSystemField: row.systemField,
+    questionRouter: row.isRouter,
+    questionSortOrder: row.sortOrder,
+    questionActive: row.isActive,
+    questionConditions: join(
+      row.conditions.map(
+        (condition) =>
+          `${condition.sourceQuestion.label}: ${condition.expectedValues.join(
+            condition.matchMode === QuestionConditionMatchMode.ALL ? ' ve ' : ' ya da ',
+          )}`,
+      ),
+    ),
+    questionRoutes: join(row.routerRules.map((rule) => `${rule.optionKey} → ${rule.targetCategory.name}`)),
+  };
+}
+
 /**
  * The three shapes a question may not have.
  *
@@ -515,7 +594,10 @@ function normalizeQuestionKey(value: string) {
   const key = normalizeRequiredString(value, 'Question key');
 
   if (!/^[a-z0-9]+(?:[_-][a-z0-9]+)*$/.test(key)) {
-    throw new BadRequestException('Question key must be lowercase and stable');
+    throw questionRefusal(
+      'QUESTION_KEY_INVALID',
+      'Soru anahtarı yalnız küçük harf, rakam, tire ve alt çizgi içerebilir (Türkçe harf olmadan).',
+    );
   }
 
   return key;
@@ -530,14 +612,14 @@ function normalizeQuestionOptions(
   }
 
   if (!Array.isArray(value) || value.length === 0) {
-    throw new BadRequestException('SELECT and MULTI_SELECT questions require options');
+    throw questionRefusal('QUESTION_OPTIONS_INVALID', 'Seçimli bir soru en az bir seçenek ister.');
   }
 
   const options = value.map((option) => parseOption(option));
   const keys = new Set(options.map((option) => option.key));
 
   if (keys.size !== options.length) {
-    throw new BadRequestException('Question option keys must be unique');
+    throw questionRefusal('QUESTION_OPTIONS_INVALID', 'Aynı seçenek anahtarı birden fazla kez kullanılamaz.');
   }
 
   return options;
@@ -545,7 +627,7 @@ function normalizeQuestionOptions(
 
 function parseOption(option: unknown): QuestionOption {
   if (!option || typeof option !== 'object' || Array.isArray(option)) {
-    throw new BadRequestException('Question options must be objects with key and label');
+    throw questionRefusal('QUESTION_OPTIONS_INVALID', 'Her seçeneğin bir etiketi ve bir anahtarı olmalı.');
   }
 
   const record = option as Record<string, unknown>;
@@ -553,16 +635,24 @@ function parseOption(option: unknown): QuestionOption {
   const label = typeof record.label === 'string' ? record.label.trim() : '';
 
   if (!/^[a-z0-9]+(?:[_-][a-z0-9]+)*$/.test(key) || !label) {
-    throw new BadRequestException('Question options must include stable key and label');
+    throw questionRefusal(
+      'QUESTION_OPTIONS_INVALID',
+      'Her seçeneğin bir etiketi ve küçük harf, rakam, tire ya da alt çizgiden oluşan bir anahtarı olmalı.',
+    );
   }
 
   return { key, label };
 }
 
+/** A refusal of one form field: a code the screen places, a sentence it shows. */
+function questionRefusal(code: string, message: string, status: HttpStatus = HttpStatus.BAD_REQUEST) {
+  return new HttpException({ statusCode: status, code, message }, status);
+}
+
 function handleQuestionWriteError(error: unknown): never {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === 'P2002') {
-      throw new ConflictException('Question key already exists for this category');
+      throw questionRefusal('QUESTION_KEY_TAKEN', 'Bu anahtar bu kategoride başka bir soruda kullanılıyor.', HttpStatus.CONFLICT);
     }
 
     if (error.code === 'P2003') {

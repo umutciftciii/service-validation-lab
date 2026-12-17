@@ -33,6 +33,8 @@ import {
   SeoNotFoundRouteFamily,
   UserRole,
   SourceChannel,
+  RecordAuditAction,
+  RecordAuditEntity,
 } from '@prisma/client';
 import {
   isValidProviderEmail,
@@ -59,7 +61,9 @@ import {
   auditPage,
   auditPaging,
   toAuditActor,
+  diffAuditFields,
 } from '../../common/admin-audit';
+import { readRecordAudit, recordAudit } from '../../common/record-audit';
 import { providerNeedsServiceArea } from '../../common/delivery-mode';
 import { runSerializable } from '../../common/serializable-transaction';
 import {
@@ -127,6 +131,7 @@ import {
   type ScopedArea,
 } from '../../common/provider-service-area-scope';
 import { UpdateProviderStatusDto } from './dto/update-provider-status.dto';
+import { UpdateProviderDetailsDto } from './dto/update-provider-details.dto';
 import { UpdateProviderDto } from './dto/update-provider.dto';
 import {
   assertOfferRoundCurrentAndOpen,
@@ -671,6 +676,12 @@ export class ProvidersService implements OnModuleInit {
     return auditPage(items, total, page, pageSize);
   }
 
+  /** Staff changes to the provider's details and services (A-02, A-07), newest first. */
+  async getProviderChangeHistory(id: string, query: AuditPageQueryDto | undefined, viewer: AuthUser) {
+    await this.ensureProviderExists(id);
+    return readRecordAudit(this.prisma, RecordAuditEntity.PROVIDER, id, query, viewer);
+  }
+
   async getAdminProviderDetail(id: string, viewer: AuthUser | null = null) {
     const provider = await this.getProvider(id);
     const scope = providerEmbedScope(viewer);
@@ -781,12 +792,12 @@ export class ProvidersService implements OnModuleInit {
    * two operators pressing the button at the same moment, which a read-then-
    * write check would let through.
    */
-  async addServiceCategory(providerId: string, dto: AddProviderServiceCategoryDto) {
+  async addServiceCategory(providerId: string, dto: AddProviderServiceCategoryDto, actor: AuthUser) {
     await this.ensureProviderExists(providerId);
 
     const category = await this.prisma.serviceCategory.findUnique({
       where: { id: dto.categoryId },
-      select: { id: true, kind: true, status: true },
+      select: { id: true, name: true, kind: true, status: true },
     });
 
     if (!category) {
@@ -805,8 +816,17 @@ export class ProvidersService implements OnModuleInit {
     let created = true;
 
     try {
-      await this.prisma.providerServiceCategory.create({
-        data: { providerId, categoryId: category.id },
+      await this.prisma.$transaction(async (tx) => {
+        await tx.providerServiceCategory.create({
+          data: { providerId, categoryId: category.id },
+        });
+        await recordAudit(tx, {
+          entityType: RecordAuditEntity.PROVIDER,
+          entityId: providerId,
+          action: RecordAuditAction.CATEGORY_ADDED,
+          changes: [{ field: 'serviceCategory', from: null, to: { id: category.id, name: category.name } }],
+          actorId: actor.id,
+        });
       });
     } catch (error) {
       // P2002 is the unique index on (providerId, categoryId) doing the job the
@@ -832,11 +852,27 @@ export class ProvidersService implements OnModuleInit {
    * Idempotent in the same sense as the add: removing what is not there is a
    * completed request, and `removed` says which of the two happened.
    */
-  async removeServiceCategory(providerId: string, categoryId: string) {
+  async removeServiceCategory(providerId: string, categoryId: string, actor: AuthUser) {
     await this.ensureProviderExists(providerId);
 
-    const { count } = await this.prisma.providerServiceCategory.deleteMany({
-      where: { providerId, categoryId },
+    const count = await this.prisma.$transaction(async (tx) => {
+      const category = await tx.serviceCategory.findUnique({
+        where: { id: categoryId },
+        select: { id: true, name: true },
+      });
+      const removed = await tx.providerServiceCategory.deleteMany({
+        where: { providerId, categoryId },
+      });
+      if (removed.count > 0) {
+        await recordAudit(tx, {
+          entityType: RecordAuditEntity.PROVIDER,
+          entityId: providerId,
+          action: RecordAuditAction.CATEGORY_REMOVED,
+          changes: [{ field: 'serviceCategory', from: { id: categoryId, name: category?.name ?? null }, to: null }],
+          actorId: actor.id,
+        });
+      }
+      return removed.count;
     });
 
     return { ...(await this.getAdminServiceCategories(providerId)), removed: count > 0 };
@@ -1026,6 +1062,60 @@ export class ProvidersService implements OnModuleInit {
       matchingApprovedRequestsCount,
       reviewSummary,
     };
+  }
+
+  /**
+   * A-07 — staff correct a business's details, and the history says who did.
+   *
+   * The same checks a profile save makes on these fields: the address must
+   * exist, a claimed profile's e-mail is frozen, and an unowned application
+   * may not be pointed at another kind of account's address.
+   */
+  async updateProviderDetails(id: string, dto: UpdateProviderDetailsDto, actor: AuthUser) {
+    const provider = await this.getProviderForUpdate(id);
+    const email = normalizeProviderEmail(dto.email);
+    if (email && !isValidProviderEmail(email)) {
+      throw new BadRequestException('Geçerli bir e-posta adresi girin.');
+    }
+    ensureContactEmailStable(provider, email);
+    if (!provider.userId && email) {
+      await assertEmailFreeForAccountKind(this.prisma, email, UserRole.PROVIDER);
+    }
+    const address = normalizeBusinessAddress(dto);
+    const next = {
+      businessName: normalizeRequiredString(dto.businessName, 'Business name'),
+      contactName: normalizeRequiredString(dto.contactName, 'Contact name'),
+      phone: normalizePhone(dto.phone),
+      email,
+      city: address.city,
+      district: address.district,
+      addressNote: normalizeNullableString(dto.addressNote),
+      description: normalizeNullableString(dto.description),
+    };
+
+    const updated = await runSerializable(
+      this.prisma,
+      async (tx) => {
+        const before = await tx.providerProfile.findUniqueOrThrow({
+          where: { id },
+          select: { ...providerDetailSelect, claimedAt: true },
+        });
+        // Claimed while the form was open: the frozen address wins.
+        ensureContactEmailStable(before, email);
+        const saved = await tx.providerProfile.update({ where: { id }, data: next, include: providerInclude });
+        await recordAudit(tx, {
+          entityType: RecordAuditEntity.PROVIDER,
+          entityId: id,
+          action: RecordAuditAction.DETAILS_UPDATED,
+          changes: diffAuditFields(before, next, PROVIDER_DETAIL_FIELDS),
+          actorId: actor.id,
+        });
+        return saved;
+      },
+      { label: 'providers.updateDetails' },
+    );
+
+    return toProviderRecord(updated);
   }
 
   async updateProvider(id: string, dto: UpdateProviderDto, user: AuthUser | null = null) {
@@ -3023,6 +3113,29 @@ function requireClaimableApplicationEmail(email: string | null) {
     });
   }
 }
+
+/** A-07: the fields staff correct, in the order the form lists them. */
+const PROVIDER_DETAIL_FIELDS = [
+  'businessName',
+  'contactName',
+  'phone',
+  'email',
+  'city',
+  'district',
+  'addressNote',
+  'description',
+] as const;
+
+const providerDetailSelect = {
+  businessName: true,
+  contactName: true,
+  phone: true,
+  email: true,
+  city: true,
+  district: true,
+  addressNote: true,
+  description: true,
+} satisfies Prisma.ProviderProfileSelect;
 
 /**
  * A *claimed* profile's contact address is frozen.

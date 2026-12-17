@@ -16,6 +16,8 @@ import {
 } from '../../../lib/api';
 import { CategoryVisual } from '../../category-visual';
 import { IconArrowRight } from '../../landing-icons';
+import { ListLoadError } from '../list-load-error';
+import { readListOrNull } from '../provider-data';
 import { ProviderShell } from '../provider-shell';
 import { ProviderStatusNotice } from '../provider-status-notice';
 import { providerOfferStatusLabel, providerStatusBadgeClass } from '../provider-ui';
@@ -70,8 +72,8 @@ export default async function MyProviderPage({ searchParams }: MyProviderPagePro
    * yet cannot list matching requests, so that call is not even made.
    */
   const [opportunities, recentOffers, refundPolicy] = await Promise.all([
-    canUseOfferFlow ? safeList<ProviderRequestListItem>(`/providers/${provider.id}/requests`) : [],
-    safeList<ProviderOffer>(`/providers/${provider.id}/offers`),
+    canUseOfferFlow ? readListOrNull<ProviderRequestListItem>(`/providers/${provider.id}/requests`) : [],
+    readListOrNull<ProviderOffer>(`/providers/${provider.id}/offers`),
     // The window a new offer would carry. The offers listed on this panel each
     // report their own state; this rail describes what happens next.
     getRefundPolicy(),
@@ -178,7 +180,7 @@ export default async function MyProviderPage({ searchParams }: MyProviderPagePro
           <div className="pdash-section-head">
             <h2 className="pdash-section-title">
               <span>Yeni fırsatlar</span>
-              <span className="pdash-section-count">{opportunities.length}</span>
+              {opportunities ? <span className="pdash-section-count">{opportunities.length}</span> : null}
             </h2>
             {canUseOfferFlow ? (
               <Link className="btn btn-ghost btn-sm" href={`/providers/${provider.id}/requests`}>
@@ -188,7 +190,9 @@ export default async function MyProviderPage({ searchParams }: MyProviderPagePro
             ) : null}
           </div>
 
-          {opportunities.length === 0 ? (
+          {opportunities === null ? (
+            <ListLoadError retryHref="/providers/me" what="Uygun talepler" testId="dashboard-requests-error" />
+          ) : opportunities.length === 0 ? (
             <div className="pdash-empty">
               <h3>Şu an uygun talep yok</h3>
               <p>
@@ -247,7 +251,7 @@ export default async function MyProviderPage({ searchParams }: MyProviderPagePro
           <div className="pdash-section-head">
             <h2 className="pdash-section-title">
               <span>Son teklifler</span>
-              <span className="pdash-section-count">{recentOffers.length}</span>
+              {recentOffers ? <span className="pdash-section-count">{recentOffers.length}</span> : null}
             </h2>
             <Link className="btn btn-ghost btn-sm" href={`/providers/${provider.id}/offers`}>
               Tekliflerim
@@ -255,7 +259,9 @@ export default async function MyProviderPage({ searchParams }: MyProviderPagePro
             </Link>
           </div>
 
-          {recentOffers.length === 0 ? (
+          {recentOffers === null ? (
+            <ListLoadError retryHref="/providers/me" what="Teklifleriniz" testId="dashboard-offers-error" />
+          ) : recentOffers.length === 0 ? (
             <div className="pdash-empty">
               <h3>Henüz teklif vermediniz</h3>
               <p>Eşleşen talepleri inceleyip ilk teklifinizi gönderebilirsiniz.</p>
@@ -328,13 +334,4 @@ export default async function MyProviderPage({ searchParams }: MyProviderPagePro
       </div>
     </ProviderShell>
   );
-}
-
-/** A list the dashboard can live without: a failure renders as "nothing yet". */
-async function safeList<T>(path: string): Promise<T[]> {
-  try {
-    return await apiFetch<T[]>(path);
-  } catch {
-    return [];
-  }
 }

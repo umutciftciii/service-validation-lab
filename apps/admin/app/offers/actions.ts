@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { apiFetch, Offer, OfferStatus, readConflict } from '../../lib/api';
-import { isCreditBalanceLimitError, offerStatusErrorKey } from '../../lib/status-conflicts';
+import { readRefusal } from '../../lib/api-refusal';
+import { offerRefundErrorKey, offerStatusErrorKey } from '../../lib/status-conflicts';
 import { hasConfirmationProof } from '../../lib/confirmation-proof-server';
 
 export async function updateOfferStatusAction(formData: FormData) {
@@ -30,6 +31,10 @@ export async function updateOfferStatusAction(formData: FormData) {
     const conflict = readConflict(error);
     if (conflict) {
       redirect(`/offers/${id}?statusError=${offerStatusErrorKey(conflict.code)}`);
+    }
+    // A-04: any other refusal is said on the page too.
+    if (readRefusal(error)) {
+      redirect(`/offers/${id}?statusError=failed`);
     }
 
     throw error;
@@ -67,10 +72,10 @@ export async function refundOfferCreditAction(formData: FormData) {
       body: JSON.stringify({ reasonCode, note }),
     });
   } catch (error) {
-    // API-HARDENING-001: giving the credit back would pass the ledger bound.
-    // Nothing was written; the form's tab says so.
-    if (isCreditBalanceLimitError(error)) {
-      redirect(`/offers/${id}?tab=kredi&refundError=creditBalanceLimit`);
+    // Nothing was written; the form's tab says why (A-04).
+    const key = offerRefundErrorKey(readRefusal(error));
+    if (key) {
+      redirect(`/offers/${id}?tab=kredi&refundError=${key}`);
     }
     throw error;
   }

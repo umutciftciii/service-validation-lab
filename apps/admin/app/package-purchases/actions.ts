@@ -3,11 +3,14 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { apiFetch, PackagePurchase, PackagePurchaseStatus, readConflict } from '../../lib/api';
+import { readRefusal } from '../../lib/api-refusal';
 import { hasConfirmationProof } from '../../lib/confirmation-proof-server';
 import { CONFIRMATION_PROOF_REFUSAL_MESSAGE } from '../../lib/confirmation-proof-keys';
 
 const PURCHASE_MOVED_MESSAGE =
   'Satın almanın durumu siz bu sayfadayken değişti; işleminiz uygulanmadı. Güncel durum aşağıda.';
+
+const PURCHASE_FAILED_MESSAGE = 'Satın almanın durumu değiştirilemedi. Kayıt değişmedi; biraz sonra yeniden deneyin.';
 
 export async function updatePackagePurchaseStatusAction(formData: FormData) {
   // `purchaseId`, not `id`: a control named "id" shadows `form.id`, and React
@@ -41,6 +44,10 @@ export async function updatePackagePurchaseStatusAction(formData: FormData) {
     // is read again, so the status beside the sentence is the current one.
     if (conflict) {
       redirect(`/package-purchases/${id}?statusError=${encodeURIComponent(PURCHASE_MOVED_MESSAGE)}`);
+    }
+    // A-04: anything else the API refused; nothing was written.
+    if (readRefusal(error)) {
+      redirect(`/package-purchases/${id}?statusError=${encodeURIComponent(PURCHASE_FAILED_MESSAGE)}`);
     }
     throw error;
   }

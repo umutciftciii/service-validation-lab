@@ -12,7 +12,7 @@ import { readCreditBalance } from './providers/provider-data';
  * list here rather than accepting each shell's own union means a section that
  * exists in only one panel cannot be asked for by a shared screen.
  */
-export type SharedPanelSection = 'messages' | 'support';
+export type SharedPanelSection = 'messages' | 'support' | 'settings';
 
 /**
  * One screen, rendered inside whichever panel the viewer belongs to.
@@ -45,7 +45,8 @@ export async function PanelShell({
       <ProviderShell
         user={user}
         providerId={providerId}
-        active={active}
+        // The provider's account settings live on their profile screen.
+        active={active === 'settings' ? 'profile' : active}
         creditBalance={creditBalance}
       >
         {children}

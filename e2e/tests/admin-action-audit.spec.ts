@@ -106,7 +106,7 @@ test.describe('ADMIN-ACTION-AUDIT-001 — admin timelines', () => {
       await expect(newest).toContainText('Ret gerekçesi: E2E Audit: vergi levhası eksik');
       await expect(newest).toContainText('Moderasyon notu: E2E Audit: telefonla arandı');
       await expect(newest.getByTestId('audit-actor')).toContainText(operator.name);
-      await expect(history).toContainText('Yalnız durum değişiklikleri görünür');
+      await expect(history).toContainText('E-posta ve kampanya olayları burada yer almaz');
 
       await history.getByTestId('audit-next').click();
       await expect(actor.page).toHaveURL(/tab=gecmis&gecmisSayfa=2/);

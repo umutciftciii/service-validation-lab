@@ -15,7 +15,7 @@ import {
   statusBadgeClass,
   statusLabel,
 } from '../../../lib/api';
-import { offerStatusErrorMessage } from '../../../lib/status-conflicts';
+import { offerRefundErrorMessage, offerStatusErrorMessage } from '../../../lib/status-conflicts';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { DataTable, type DataColumn } from '../../../components/data-table';
 import { DetailHeader } from '../../../components/detail-header';
@@ -28,7 +28,6 @@ import { Timeline, type TimelineItem } from '../../../components/timeline';
 import { resolveTab } from '../../../lib/list-query';
 import { refundOfferCreditAction, updateOfferStatusAction } from '../actions';
 import { offerAcceptRecharge } from './offer-accept-recharge';
-import { CONFIRMATION_PROOF_REFUSAL_MESSAGE } from '../../../lib/confirmation-proof-keys';
 
 /**
  * Teklif detayı (#6), design `offerDetail` (ADMIN-DESIGN-001 Faz 3A).
@@ -140,7 +139,7 @@ export default async function OfferDetailPage({ params, searchParams }: OfferDet
   const { id } = await params;
   const search = (await searchParams) ?? {};
   const justRefunded = search.refunded === '1';
-  const refundBlockedByLimit = search.refundError === 'creditBalanceLimit';
+  const refundErrorText = offerRefundErrorMessage(search.refundError);
   const justStatusSaved = search.statusSaved === '1';
   const statusErrorText = offerStatusErrorMessage(search.statusError);
   const activeTab = resolveTab<TabKey>(search.tab, TAB_KEYS, '');
@@ -261,20 +260,9 @@ export default async function OfferDetailPage({ params, searchParams }: OfferDet
           Manuel iade tamamlandı. Kredi hizmet verenin bakiyesine eklendi.
         </div>
       ) : null}
-      {search.refundError === 'confirmationRequired' ? (
-        <div className="notice notice-error detail-notice" role="alert" data-testid="offer-refund-confirmation-error">
-          {CONFIRMATION_PROOF_REFUSAL_MESSAGE}
-        </div>
-      ) : null}
-      {search.refundError === 'reasonRequired' ? (
-        <div className="notice notice-error detail-notice" role="alert" data-testid="offer-refund-reason-error">
-          İade yapılmadı: bir operasyon gerekçesi seçin.
-        </div>
-      ) : null}
-      {refundBlockedByLimit ? (
-        <div className="notice-warning detail-notice" role="alert" data-testid="offer-refund-limit-error">
-          İade yapılmadı: kredi hizmet verenin bakiyesini üst sınırın üzerine çıkaracaktı. Kredi ve kayıtlar
-          değişmedi; bakiye düştükten sonra yeniden deneyin.
+      {refundErrorText ? (
+        <div className="notice notice-error detail-notice" role="alert" data-testid="offer-refund-error">
+          {refundErrorText}
         </div>
       ) : null}
       {justStatusSaved ? (

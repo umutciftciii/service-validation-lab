@@ -415,7 +415,7 @@ test.describe('admin category management', () => {
       await questionForm.locator('select[name="isRouter"]').selectOption('true');
       await questionForm
         .locator('textarea[name="options"]')
-        .fill(JSON.stringify([{ key: 'hedef', label: 'Hedef hizmet' }]));
+        .fill('Hedef hizmet | hedef');
       await questionForm.getByRole('button', { name: 'Soruyu oluştur' }).click();
 
       await expect(admin.page.getByText('cihaz', { exact: false }).first()).toBeVisible();

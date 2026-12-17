@@ -44,6 +44,10 @@ import type { AdminDashboardMetric, AdminMetricTone } from './dashboard-metrics'
 export const DESTINATION_PERMISSIONS: ReadonlyArray<readonly [string, AdminPermission]> = [
   ['/requests/reports', 'REQUEST_REPORTS_READ'],
   ['/showcase/reviews', 'SHOWCASE_REVIEW_READ'],
+  ['/service-incidents', 'SERVICE_INCIDENTS_READ'],
+  ['/package-refunds', 'PACKAGE_REFUND_READ'],
+  ['/promotion-eligibility', 'PROMOTION_ELIGIBILITY_REVIEW'],
+  ['/provider-reviews', 'PROVIDER_REVIEWS_READ'],
   ['/requests', 'REQUESTS_READ'],
   ['/providers', 'PROVIDERS_READ'],
   ['/offers', 'OFFERS_READ'],
@@ -132,6 +136,43 @@ const QUEUE_DEFINITIONS: readonly QueueDefinition[] = [
     title: 'İnceleme bekleyen eşleşmeler',
     description:
       'Üç otomatik eşleşme turu da hizmet aksaklığıyla biten talepler. Liste en eski başta açılır; yeni turu süper yönetici açar.',
+  },
+  // A-06: the decision queues that had a screen but no number here.
+  {
+    metricKey: 'openServiceIncidents',
+    kicker: 'Aksaklık',
+    title: 'Karar bekleyen hizmet aksaklığı',
+    description: 'Müşterinin bildirdiği, henüz karara bağlanmamış aksaklıklar; hizmet verenin yanıtladıkları da sayılır.',
+  },
+  {
+    metricKey: 'waitingPackageRefunds',
+    kicker: 'İade',
+    title: 'Karar bekleyen paket iadesi',
+    description: 'Yeni gelen ve incelemeye alınan paket iadesi istekleri. Onaylanan ya da reddedilen sayılmaz.',
+  },
+  {
+    metricKey: 'openCreditHolds',
+    kicker: 'Ödeme',
+    title: 'Kredisi bekletilen satın alma',
+    description: 'Ödemesi alınmış ama kredisi üst sınır nedeniyle yüklenememiş satın almalar.',
+  },
+  {
+    metricKey: 'openEligibilityHolds',
+    kicker: 'Promosyon',
+    title: 'Bekleyen promosyon incelemesi',
+    description: 'Giriş promosyonu incelemeye alınmış işletmeler. Karar verilene kadar kredi tanımlanmaz.',
+  },
+  {
+    metricKey: 'openReviewReports',
+    kicker: 'Değerlendirme',
+    title: 'Şikayet edilen değerlendirme',
+    description: 'Hizmet verenlerin itiraz ettiği, henüz karara bağlanmamış değerlendirme bildirimleri.',
+  },
+  {
+    metricKey: 'newContactMessages',
+    kicker: 'İletişim',
+    title: 'Yeni iletişim mesajı',
+    description: 'Giriş yapmadan gönderilmiş, henüz ele alınmamış iletişim formu mesajları.',
   },
 ];
 
