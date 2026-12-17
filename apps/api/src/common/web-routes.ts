@@ -77,6 +77,11 @@ export function customerNewRequestUrl(): string {
   return publicWebUrl('/categories');
 }
 
+/** One conversation; both sides open it at the same address. `apps/web/app/mesajlar/[threadId]`. */
+export function messageThreadUrl(threadId: string): string {
+  return publicWebUrl(`/mesajlar/${encodeURIComponent(threadId)}`);
+}
+
 /** The customer's request, with its offers. `apps/web/app/requests/[id]/offers`. */
 export function customerRequestUrl(requestId: string): string {
   return publicWebUrl(`/requests/${encodeURIComponent(requestId)}/offers`);

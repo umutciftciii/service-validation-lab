@@ -22,6 +22,31 @@ are in [docs/release.md](docs/release.md).
 
 ### Added
 
+- N-02: a match in trouble always has a way forward. While service issue
+  reporting is off, or the offer carries no promised days, the request page
+  links to support with the subject already written; a decided incident does the
+  same for the business. The incident screen in admin links to the messages sent
+  about the request. The six reasons are tested from the report through the
+  answer to the decision, with every notice. The switch itself stays off until
+  a person turns it on (`docs/ops/rel-002-runbook.md` §4).
+- N-01: a message left unread for half an hour sends its reader one e-mail with
+  a link to the conversation. It never quotes the message, the same unread
+  streak is written about once, and a conversation sends at most one every four
+  hours. The `notification-delivery` job writes it.
+- N-03: a business that becomes eligible after a request was published is told
+  about it. The hourly `open-request-notice` job (`OPEN_REQUEST_NOTICE_CRON`)
+  uses the publication notice's own key, so nobody is told twice, writes only
+  between 09:00 and 21:00 Istanbul time and at most three a day per business.
+- F4: delivery reports from Resend. `POST /notifications/resend/webhook` checks
+  the Svix signature with `RESEND_WEBHOOK_SECRET` (unset: the endpoint is 404
+  and sending is unchanged) and records delivered, delayed, failed, suppressed,
+  bounced and complained, each event once and without the address or the body.
+  Migration `20261219090000_notification_delivery_events` adds
+  `NotificationDeliveryEvent` and two columns on `NotificationLog`. The admin
+  list filters by the report and the detail shows every one.
+- F5: customer, provider, staff, request and support ticket screens link to
+  their "Bildirim geçmişi" for `NOTIFICATION_LOGS_READ` and warn when an e-mail
+  did not arrive. Every template has a Turkish name and says who it is for.
 - U-11: the panels' top bar works. Both panels get a search page
   (`/requests/ara`, `/providers/[id]/ara`) over what the account can already
   open, and the bell opens a list of what is waiting, with no badge when nothing

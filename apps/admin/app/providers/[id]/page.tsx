@@ -30,6 +30,7 @@ import { AUDIT_SINCE_NOTE, AuditTimeline } from '../../../components/audit-timel
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { DataTable, type DataColumn } from '../../../components/data-table';
 import { DetailHeader } from '../../../components/detail-header';
+import { NotificationHistoryLink } from '../../../components/notification-history-link';
 import { EmptyState } from '../../../components/empty-state';
 import { InfoPopover } from '../../../components/info-popover';
 import { KeyValueList } from '../../../components/key-value-list';
@@ -526,6 +527,7 @@ export default async function ProviderDetailPage({
                 Paket talepleri
               </Link>
             ) : null}
+            {canReadNotifications ? <NotificationHistoryLink subject={{ providerId: provider.id }} /> : null}
           </>
         }
         facts={facts}

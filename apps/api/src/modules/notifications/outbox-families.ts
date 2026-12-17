@@ -8,6 +8,7 @@ import { REVIEW_INVITATION_TEMPLATES } from './review-invitation-outbox.service'
 import { SERVICE_ISSUE_NOTIFICATION_TEMPLATES } from './service-issue-outbox.service';
 import { SHOWCASE_ALLOWANCE_VOID_TEMPLATES } from './showcase-allowance-void-outbox.service';
 import { SHOWCASE_LIFECYCLE_TEMPLATES } from './showcase-lifecycle-outbox.service';
+import { UNREAD_MESSAGE_TEMPLATES } from './unread-message-notice.service';
 import type { TransactionalEmailTemplate } from './templates/transactional-templates';
 
 /**
@@ -26,7 +27,8 @@ export const OUTBOX_FAMILIES = [
     // delivery job when that did not happen. The job sweeps the families below
     // too; they stay judged by the job they have always ridden on.
     job: 'notification-delivery',
-    templates: [...CRITICAL_MAIL_TEMPLATES],
+    // N-01: the same job writes the unread-message notices and sends them.
+    templates: [...CRITICAL_MAIL_TEMPLATES, ...UNREAD_MESSAGE_TEMPLATES],
   },
   {
     // The request lifecycle tick sweeps the publish, review, refund,

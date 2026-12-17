@@ -573,7 +573,7 @@ describe('GET /system-health', () => {
     // The always-on jobs: SEO-004's retention, G11-A's stuck-notification recovery and the delivery job.
     async function seoRanJustNow() {
       await ctx.prisma.schedulerRun.createMany({
-        data: ['seo-not-found-retention', 'notification-stuck-recovery', 'notification-delivery'].map((jobKey) => ({
+        data: ['seo-not-found-retention', 'notification-stuck-recovery', 'notification-delivery', 'open-request-notice'].map((jobKey) => ({
           jobKey,
           status: 'SUCCESS' as const,
           startedAt: ago(30_000),

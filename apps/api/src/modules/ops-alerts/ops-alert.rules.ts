@@ -113,6 +113,7 @@ const JOB_LABELS: Record<RecordedJobKey, string> = {
   'seo-not-found-retention': '404 önerisi temizliği (SEO)',
   'notification-stuck-recovery': 'Takılı bildirim kurtarma',
   'notification-delivery': 'Bildirim teslimi ve yeniden deneme',
+  'open-request-notice': 'Sonradan uygun olana açık talep bildirimi',
 };
 
 const CONDITION_LABELS: Record<OpsAlertCondition, string> = {

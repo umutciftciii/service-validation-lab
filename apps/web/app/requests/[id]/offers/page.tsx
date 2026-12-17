@@ -34,6 +34,7 @@ import { CompleteRequestDialog } from './complete-request-dialog';
 import { PhoneVerificationCard } from './phone-verification-card';
 import { readTurnstileWebConfig } from '../../../../lib/turnstile';
 import { OffersView } from './offers-view';
+import { matchSupportHref } from '../../../../lib/support-subject';
 import { ServiceIssueDialog } from './service-issue-dialog';
 import {
   SERVICE_ISSUE_OUTCOME_MESSAGES,
@@ -282,20 +283,20 @@ export default async function RequestOffersPage({ params, searchParams }: Reques
 
           {/*
             REL-002 Faz 3: the service-issue entry, entirely the API's call —
-            absent while the switch is off, the cancellation-only link before
-            the promised start day, the full form after it, and the support
-            path for a match whose offer carries no promised days.
+            the cancellation-only link before the promised start day and the
+            full form after it. Whenever there is no form — the switch is off,
+            or the offer carries no promised days — the support path stands in
+            for it, so a match in trouble always has somewhere to go (N-02).
           */}
           {summary?.status === 'MATCHED' && summary.serviceIssue?.canReport ? (
             <div style={{ marginTop: 12 }}>
               <ServiceIssueDialog requestId={id} view={summary.serviceIssue} />
             </div>
           ) : null}
-          {summary?.status === 'MATCHED' && summary.serviceIssue?.supportOnly ? (
+          {summary?.status === 'MATCHED' && !summary.serviceIssue?.canReport ? (
             <p className="cdash-offer-sub" style={{ marginTop: 12 }} data-testid="service-issue-support">
               Bu eşleşmeyle ilgili bir sorun yaşıyorsanız{' '}
-              <Link href="/destek/yeni">destek ekibimizle iletişime geçin</Link> ve talep numaranızı ({requestReference})
-              belirtin.
+              <Link href={matchSupportHref(requestReference)}>destek ekibimizle iletişime geçin</Link>.
             </p>
           ) : null}
 

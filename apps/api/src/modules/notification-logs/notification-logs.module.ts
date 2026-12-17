@@ -6,6 +6,9 @@ import { NotificationDeliveryService } from './notification-delivery.service';
 import { NotificationLogController } from './notification-log.controller';
 import { NotificationLogService } from './notification-log.service';
 import { NotificationRetryService } from './notification-retry.service';
+import { OpenRequestNoticeScheduler } from './open-request-notice-scheduler.service';
+import { ResendWebhookController } from './resend-webhook.controller';
+import { ResendWebhookService } from './resend-webhook.service';
 import { NotificationStuckRecoveryService } from './notification-stuck-recovery.service';
 
 /**
@@ -21,7 +24,7 @@ import { NotificationStuckRecoveryService } from './notification-stuck-recovery.
  */
 @Module({
   imports: [PrismaModule, AuthModule, OperationsSettingsModule],
-  controllers: [NotificationLogController],
+  controllers: [NotificationLogController, ResendWebhookController],
   // G11-A: the stuck-row recovery lives on the operator's side, beside the
   // retry, because it holds no transport — it only settles rows.
   providers: [
@@ -29,6 +32,8 @@ import { NotificationStuckRecoveryService } from './notification-stuck-recovery.
     NotificationRetryService,
     NotificationStuckRecoveryService,
     NotificationDeliveryService,
+    OpenRequestNoticeScheduler,
+    ResendWebhookService,
   ],
   exports: [NotificationStuckRecoveryService, NotificationDeliveryService],
 })
