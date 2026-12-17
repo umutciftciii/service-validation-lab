@@ -26,8 +26,9 @@ const cols: Array<{ title: string; links: Array<{ label: string; href: string }>
   {
     title: 'Yardım',
     links: [
-      { label: 'Sık Sorulanlar', href: '/#lp-sss' },
-      { label: 'Nasıl Çalışır', href: '/#nasil-calisir' },
+      { label: 'Müşteri Yardımı', href: '/yardim/musteri' },
+      { label: 'Hizmet Veren Yardımı', href: '/yardim/hizmet-veren' },
+      { label: 'İletişim', href: '/iletisim' },
       { label: 'Giriş Yap', href: '/login' },
       { label: 'Taleplerim', href: '/requests/my' },
     ],

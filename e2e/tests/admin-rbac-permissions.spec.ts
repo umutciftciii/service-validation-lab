@@ -170,7 +170,7 @@ const READ_MATRIX: Array<{ permission: string; rows: string[]; refused: string; 
   { permission: 'OFFERS_READ', rows: ['/offers'], refused: '/requests' },
   { permission: 'PROVIDERS_READ', rows: ['/providers'], refused: '/customers' },
   { permission: 'CUSTOMERS_READ', rows: ['/customers'], refused: '/providers' },
-  { permission: 'SUPPORT_READ', rows: ['/support'], refused: '/customers' },
+  { permission: 'SUPPORT_READ', rows: ['/support', '/support/contact'], refused: '/customers' },
   {
     permission: 'FINANCE_READ',
     rows: ['/finance', '/finance/providers', '/finance/offer-allowances'],

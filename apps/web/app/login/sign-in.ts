@@ -2,6 +2,7 @@ import { safeRedirectPathOrNull } from '@taktic/shared';
 import { persistSessionCookie, type ParsedSessionCookie } from '../session-cookie';
 import { clientForwardingHeaders } from '../../lib/forwarded-for';
 import { pendingDraftPath } from '../../lib/pending-draft';
+import { ACCOUNT_INACTIVE_ERROR } from './activation-hint';
 import { credentialRefusalOf, readTurnstileFormToken, turnstileHeaders } from '../../lib/turnstile';
 
 const apiUrl = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
@@ -54,9 +55,14 @@ export async function signIn(formData: FormData): Promise<string> {
   });
 
   if (!response.ok) {
-    // A refused check or a lock reads as itself; everything else — a wrong
-    // password, an unknown e-mail — is the one neutral "1".
-    const params = new URLSearchParams({ error: (await credentialRefusalOf(response)) ?? '1' });
+    // A refused check or a lock reads as itself, and so does a closed account:
+    // the API says that only after the password matched, so nobody but the
+    // account's owner ever sees it (U-13). Everything else — a wrong password,
+    // an unknown e-mail — is the one neutral "1".
+    const inactive = await isAccountInactive(response.clone());
+    const params = new URLSearchParams({
+      error: inactive ? ACCOUNT_INACTIVE_ERROR : ((await credentialRefusalOf(response)) ?? '1'),
+    });
     if (explicitRedirect) {
       params.set('redirectTo', explicitRedirect);
     }
@@ -82,6 +88,17 @@ export async function signIn(formData: FormData): Promise<string> {
   const session = await persistSessionCookie(response);
 
   return explicitRedirect || (await resolveDefaultRedirect(user, session));
+}
+
+async function isAccountInactive(response: Response): Promise<boolean> {
+  if (response.status !== 403) {
+    return false;
+  }
+  try {
+    return ((await response.json()) as { code?: unknown } | null)?.code === 'ACCOUNT_INACTIVE';
+  } catch {
+    return false;
+  }
 }
 
 async function resolveDefaultRedirect(

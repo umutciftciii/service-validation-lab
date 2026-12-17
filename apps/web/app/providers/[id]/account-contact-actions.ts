@@ -25,11 +25,18 @@ const PHONE_PARAM = 'phone';
 
 export async function sendAccountEmailVerificationAction(providerId: string, turnstileToken: string | null) {
   // SEC-AUTH-ABUSE-001: the resend is behind Turnstile now, like the code send.
-  const result = await callVerificationApi('/auth/email-verification/resend', undefined, {
-    headers: { ...(await clientForwardingHeaders()), ...turnstileHeaders(turnstileToken) },
-  });
+  let sent = true;
+  const result = await callVerificationApi(
+    '/auth/email-verification/resend',
+    undefined,
+    { headers: { ...(await clientForwardingHeaders()), ...turnstileHeaders(turnstileToken) } },
+    // Inside the cooldown the API accepts the call and sends nothing.
+    (answer) => {
+      sent = (answer as { sent?: boolean } | null)?.sent !== false;
+    },
+  );
   const status =
-    result === 'ok' ? 'sent' : result === 'challenge-failed' || result === 'challenge-unavailable' || result === 'rate-limited' ? result : 'failed';
+    result === 'ok' ? (sent ? 'sent' : 'cooldown') : result === 'challenge-failed' || result === 'challenge-unavailable' || result === 'rate-limited' ? result : 'failed';
 
   redirect(profileUrl(providerId, EMAIL_PARAM, status));
 }
@@ -62,13 +69,15 @@ async function callVerificationApi(
   path: string,
   body?: Record<string, string>,
   init: { headers?: Record<string, string> } = {},
+  onAnswer?: (answer: unknown) => void,
 ) {
   try {
-    await apiFetch(path, {
+    const answer = await apiFetch<unknown>(path, {
       method: 'POST',
       headers: init.headers ?? {},
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
+    onAnswer?.(answer);
     return 'ok';
   } catch (error) {
     if (!(error instanceof ApiError)) {

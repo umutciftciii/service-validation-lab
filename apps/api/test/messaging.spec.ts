@@ -793,6 +793,36 @@ describe('the inbox', () => {
     expect(inbox.body[0].request.category.name).toBe(first.category.name);
   });
 
+  it("compares the read mark with the viewer's own last message, not with the thread's", async () => {
+    const { customer, serviceRequest, winner } = await matchedFixture();
+    const threadId = await threadIdFor(customer, serviceRequest.id);
+    const readMark = async (party: { cookie: string }) => {
+      const [detail, page] = await Promise.all([
+        request(ctx.server).get(`/messages/threads/${threadId}`).set('Cookie', party.cookie).expect(200),
+        request(ctx.server).get(`/messages/threads/${threadId}/messages`).set('Cookie', party.cookie).expect(200),
+      ]);
+      // The poll answers the same thing the thread does.
+      expect(page.body.counterpartHasRead).toBe(detail.body.counterpartHasRead);
+      return detail.body.counterpartHasRead;
+    };
+
+    // The provider wrote; the customer has written nothing that could be read.
+    await send(winner.party, threadId, 'Merhaba').expect(201);
+    expect(await readMark(customer)).toBe(false);
+
+    await send(customer, threadId, 'Selam').expect(201);
+    expect(await readMark(customer)).toBe(false);
+    // Writing back is having seen the screen the customer's message is on.
+    await send(winner.party, threadId, 'Ne zaman uygun?').expect(201);
+    expect(await readMark(customer)).toBe(true);
+    // …and the provider's newer message is still unread by the customer.
+    expect(await readMark(winner.party)).toBe(false);
+
+    // A new message of the customer's starts over.
+    await send(customer, threadId, 'Yarın').expect(201);
+    expect(await readMark(customer)).toBe(false);
+  });
+
   it('shows an opened conversation nobody has written in yet', async () => {
     const { customer, serviceRequest } = await matchedFixture();
     await resolveThread(customer, serviceRequest.id);

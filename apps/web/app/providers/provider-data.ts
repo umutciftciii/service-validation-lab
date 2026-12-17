@@ -15,3 +15,16 @@ export async function readCreditBalance(providerId: string): Promise<number | nu
     return null;
   }
 }
+
+/**
+ * A list the dashboard can live without. Null is "could not be read", which is
+ * not "nothing yet": a business told it has no matching requests while the API
+ * was down would simply stop looking (H-11).
+ */
+export async function readListOrNull<T>(path: string): Promise<T[] | null> {
+  try {
+    return await apiFetch<T[]>(path);
+  } catch {
+    return null;
+  }
+}

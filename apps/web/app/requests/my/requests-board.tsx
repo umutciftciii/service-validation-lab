@@ -17,17 +17,34 @@ type RequestsBoardProps = {
   reviewsEnabled?: boolean;
 };
 
+/**
+ * The one tab each status belongs to, so the tabs' counts add up to "Tümü"
+ * (M-07). Every value of the API's enum is here; requests-board.spec.tsx
+ * compares the two. A status this build has not heard of falls into
+ * "İncelemede" rather than out of every tab.
+ */
+export const REQUEST_STATUS_TAB: Readonly<Record<string, 'live' | 'review' | 'matched' | 'done' | 'closed'>> = {
+  DRAFT: 'review',
+  SUBMITTED: 'review',
+  IN_REVIEW: 'review',
+  // The last automatic round failed and staff are looking at it.
+  MATCH_REVIEW: 'review',
+  APPROVED: 'live',
+  MATCHED: 'matched',
+  COMPLETED: 'done',
+  EXPIRED: 'closed',
+  CANCELLED: 'closed',
+  REJECTED: 'closed',
+};
+
 /** The status groups the board filters by, matched against the API's own enum. */
 const TABS: ReadonlyArray<{ key: string; label: string; match: (status: string) => boolean }> = [
   { key: 'all', label: 'Tümü', match: () => true },
-  { key: 'live', label: 'Yayında', match: (s) => s === 'APPROVED' },
-  {
-    key: 'review',
-    label: 'İncelemede',
-    match: (s) => s === 'SUBMITTED' || s === 'IN_REVIEW' || s === 'PENDING_REVIEW',
-  },
-  { key: 'matched', label: 'Eşleşen', match: (s) => s === 'MATCHED' },
-  { key: 'done', label: 'Tamamlanan', match: (s) => s === 'COMPLETED' },
+  { key: 'live', label: 'Yayında', match: (s) => REQUEST_STATUS_TAB[s] === 'live' },
+  { key: 'review', label: 'İncelemede', match: (s) => (REQUEST_STATUS_TAB[s] ?? 'review') === 'review' },
+  { key: 'matched', label: 'Eşleşen', match: (s) => REQUEST_STATUS_TAB[s] === 'matched' },
+  { key: 'done', label: 'Tamamlanan', match: (s) => REQUEST_STATUS_TAB[s] === 'done' },
+  { key: 'closed', label: 'Kapanan', match: (s) => REQUEST_STATUS_TAB[s] === 'closed' },
 ];
 
 export function RequestsBoard({ requests, reviewsEnabled = false }: RequestsBoardProps) {
@@ -73,6 +90,9 @@ export function RequestsBoard({ requests, reviewsEnabled = false }: RequestsBoar
                 onClick={() => setTab(entry.key)}
               >
                 {entry.label}
+                <span className="cdash-tab-count" data-testid={`requests-tab-count-${entry.key}`}>
+                  {requests.filter((request) => entry.match(request.status)).length}
+                </span>
               </button>
             );
           })}

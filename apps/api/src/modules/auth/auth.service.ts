@@ -24,7 +24,12 @@ import { STAFF_ROLES } from './admin-permissions';
 import { AuthUser } from './auth.types';
 import { AccountIdentityConflictException } from './auth.errors';
 import { sessionTouchIntervalSeconds } from './auth.constants';
-import { INVALID_CREDENTIALS_CODE, LoginAttemptService, loginAttemptKeys } from './login-attempts.service';
+import {
+  ACCOUNT_INACTIVE_CODE,
+  INVALID_CREDENTIALS_CODE,
+  LoginAttemptService,
+  loginAttemptKeys,
+} from './login-attempts.service';
 import {
   createSessionForUser,
   effectiveExpiry,
@@ -114,7 +119,12 @@ export class AuthService {
     // inactive. Asked before the password, this answer told anybody that the
     // e-mail belonged to a (deactivated) account.
     if (!user.isActive) {
-      throw new ForbiddenException('User is inactive');
+      throw new ForbiddenException({
+        statusCode: 403,
+        error: 'Forbidden',
+        code: ACCOUNT_INACTIVE_CODE,
+        message: 'User is inactive',
+      });
     }
 
     // Session fixation: the caller arrives with a brand-new session id, and any

@@ -199,6 +199,8 @@ export const TRANSACTIONAL_EMAIL_TEMPLATES = [
   // M-02: refused on the moderation screen, before or after it went live.
   'request-rejected',
   'request-report-new-for-support',
+  // U-09: a visitor wrote from the public contact page. Topic and time only.
+  'contact-message-new-for-support',
   // Reviews: four messages, each to exactly one audience; the comment text is
   // in none of them.
   //
@@ -431,6 +433,8 @@ export function transactionalSubject(
       return withSuffix('Talebiniz onaylanmadı', text(data.requestNumber));
     case 'request-report-new-for-support':
       return withSuffix('Yeni talep bildirimi', text(data.requestNumber));
+    case 'contact-message-new-for-support':
+      return withSuffix('Yeni iletişim mesajı', text(data.topicLabel));
     case 'review-invitation':
       return withSuffix('İşiniz tamamlandı — hizmet vereni değerlendirin', text(data.businessName));
     case 'review-received':
@@ -638,6 +642,8 @@ export function buildDocument(
       return requestRejected(subject, fullName, data);
     case 'request-report-new-for-support':
       return requestReportNewForSupport(subject, fullName, data);
+    case 'contact-message-new-for-support':
+      return contactMessageNewForSupport(subject, fullName, data);
     case 'review-invitation':
       return reviewInvitation(subject, fullName, data);
     case 'review-received':
@@ -2276,6 +2282,28 @@ function requestReportNewForSupport(subject: string, fullName: string, data: Dat
       ]),
       spacer(24),
       cta('Talebi panelde aç', text(data.adminRequestUrl), 'primary'),
+    ]),
+  };
+}
+
+/** U-09 · the public contact page → the support inbox. */
+function contactMessageNewForSupport(subject: string, fullName: string, data: Data): EmailDocument {
+  return {
+    subject,
+    preheader: 'İletişim formundan yeni bir mesaj geldi.',
+    audience: 'DESTEK',
+    kicker: 'Yeni mesaj',
+    heading: 'Yeni iletişim mesajı',
+    fullName,
+    accountUrl: null,
+    blocks: compact([
+      paragraph(
+        'Giriş yapmamış bir ziyaretçi iletişim formundan yazdı. Ad, e-posta ve mesaj yönetim panelindedir.',
+      ),
+      spacer(4),
+      dataTable([row('Konu', text(data.topicLabel)), row('Gönderilme', formatDateTime(data.createdAt))]),
+      spacer(24),
+      cta('Mesajı panelde aç', text(data.contactMessagesUrl), 'primary'),
     ]),
   };
 }
