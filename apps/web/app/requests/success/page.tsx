@@ -65,7 +65,14 @@ export default async function RequestSuccessPage({ searchParams }: RequestSucces
     notFound();
   }
 
-  const user = await getCurrentUser();
+  // The request is already stored. A session lookup that fails must not turn
+  // that into an error page, which would invite a second submission.
+  let user: Awaited<ReturnType<typeof getCurrentUser>>;
+  try {
+    user = await getCurrentUser();
+  } catch {
+    return <PlainReceipt id={id} />;
+  }
 
   if (!user) {
     return <GuestReceipt id={id} />;
@@ -86,6 +93,33 @@ export default async function RequestSuccessPage({ searchParams }: RequestSucces
     : false;
 
   return <CustomerReceipt request={request} autoPublishEnabled={autoPublishEnabled} />;
+}
+
+/** Says only what is certain without knowing who is asking. */
+function PlainReceipt({ id }: { id: string }) {
+  return (
+    <main>
+      <div className="page-narrow">
+        <section data-testid="request-success" data-variant="plain">
+          <span className="kicker">Talep alındı</span>
+          <h1 className="page-title" data-testid="request-success-title">
+            Talebiniz alındı
+          </h1>
+          <p className="page-subtitle">
+            Ayrıntılar şu anda gösterilemiyor. Talebinizi yeniden göndermeniz gerekmez.
+          </p>
+          <p style={{ marginTop: 14 }}>
+            Talep referansı: <code data-testid="request-success-reference">{referenceFromId(id)}</code>
+          </p>
+          <div className="inline-actions" style={{ marginTop: 24 }}>
+            <Link className="btn btn-primary" href="/">
+              Ana sayfaya dön
+            </Link>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
 }
 
 function GuestReceipt({ id }: { id: string }) {

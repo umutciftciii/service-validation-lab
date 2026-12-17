@@ -6,6 +6,7 @@ import {
   resetDatabase,
   serviceRequestPayload,
   type TestContext,
+  storedRequest,
 } from './harness';
 
 /**
@@ -49,7 +50,7 @@ async function issueActivationToken(): Promise<{ token: string; customerId: stri
 
   return {
     token: new URL(url).searchParams.get('token') ?? '',
-    customerId: created.body.customerId as string,
+    customerId: (await storedRequest(ctx.prisma, created)).customerId as string,
   };
 }
 

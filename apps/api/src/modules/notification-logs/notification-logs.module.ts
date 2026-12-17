@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../prisma/prisma.module';
 import { AuthModule } from '../auth/auth.module';
 import { OperationsSettingsModule } from '../operations-settings/operations-settings.module';
+import { NotificationDeliveryService } from './notification-delivery.service';
 import { NotificationLogController } from './notification-log.controller';
 import { NotificationLogService } from './notification-log.service';
 import { NotificationRetryService } from './notification-retry.service';
@@ -23,7 +24,12 @@ import { NotificationStuckRecoveryService } from './notification-stuck-recovery.
   controllers: [NotificationLogController],
   // G11-A: the stuck-row recovery lives on the operator's side, beside the
   // retry, because it holds no transport — it only settles rows.
-  providers: [NotificationLogService, NotificationRetryService, NotificationStuckRecoveryService],
-  exports: [NotificationStuckRecoveryService],
+  providers: [
+    NotificationLogService,
+    NotificationRetryService,
+    NotificationStuckRecoveryService,
+    NotificationDeliveryService,
+  ],
+  exports: [NotificationStuckRecoveryService, NotificationDeliveryService],
 })
 export class NotificationLogsModule {}
