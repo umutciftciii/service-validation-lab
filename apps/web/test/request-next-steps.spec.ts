@@ -28,9 +28,9 @@ import {
  */
 
 const REVIEW_SENTENCE =
-  'Talebiniz ön incelemeden geçtikten sonra bölgenizdeki onaylı hizmet verenlere iletilir ve 14 gün boyunca teklif alır.';
+  'Talebiniz ön incelemeden geçtikten sonra yayına alınır ve 14 gün boyunca teklife açık kalır. Bölgenizde uygun, onaylı hizmet veren varsa talebiniz onlara iletilir; yoksa bunu talep sayfanızda görürsünüz.';
 const INSTANT_SENTENCE =
-  'Talebiniz bölgenizdeki onaylı hizmet verenlere iletilir ve 14 gün boyunca teklif alır.';
+  'Talebiniz hemen yayına alınır ve 14 gün boyunca teklife açık kalır. Bölgenizde uygun, onaylı hizmet veren varsa talebiniz onlara iletilir; yoksa bunu talep sayfanızda görürsünüz.';
 
 function textOf(markup: string): string {
   return markup
@@ -108,8 +108,8 @@ describe('the note as rendered', () => {
  * none to promise.
  */
 const REVIEW_INTRO =
-  'Soruları yanıtla, talebin ön incelemeden geçtikten sonra bölgendeki onaylı ustalara iletilir.';
-const INSTANT_INTRO = 'Soruları yanıtla, talebin bölgendeki uygun hizmet verenlere iletilir.';
+  'Soruları yanıtla; talebin ön incelemeden geçtikten sonra bölgendeki onaylı hizmet verenlerin tekliflerine açılır.';
+const INSTANT_INTRO = 'Soruları yanıtla; talebin bölgendeki uygun hizmet verenlerin tekliflerine açılır.';
 
 describe('the form intro sentence', () => {
   it('promises a review while instant publish is off', () => {

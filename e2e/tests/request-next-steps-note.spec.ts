@@ -37,12 +37,12 @@ import {
 
 const TITLE = 'Sırada ne var?';
 const REVIEW_SENTENCE =
-  'Talebiniz ön incelemeden geçtikten sonra bölgenizdeki onaylı hizmet verenlere iletilir ve 14 gün boyunca teklif alır.';
+  'Talebiniz ön incelemeden geçtikten sonra yayına alınır ve 14 gün boyunca teklife açık kalır. Bölgenizde uygun, onaylı hizmet veren varsa talebiniz onlara iletilir; yoksa bunu talep sayfanızda görürsünüz.';
 const INSTANT_SENTENCE =
-  'Talebiniz bölgenizdeki onaylı hizmet verenlere iletilir ve 14 gün boyunca teklif alır.';
+  'Talebiniz hemen yayına alınır ve 14 gün boyunca teklife açık kalır. Bölgenizde uygun, onaylı hizmet veren varsa talebiniz onlara iletilir; yoksa bunu talep sayfanızda görürsünüz.';
 const REVIEW_INTRO =
-  'Soruları yanıtla, talebin ön incelemeden geçtikten sonra bölgendeki onaylı ustalara iletilir.';
-const INSTANT_INTRO = 'Soruları yanıtla, talebin bölgendeki uygun hizmet verenlere iletilir.';
+  'Soruları yanıtla; talebin ön incelemeden geçtikten sonra bölgendeki onaylı hizmet verenlerin tekliflerine açılır.';
+const INSTANT_INTRO = 'Soruları yanıtla; talebin bölgendeki uygun hizmet verenlerin tekliflerine açılır.';
 const CATEGORY_DESCRIPTION = 'Uçtan uca test kategorisi';
 
 /** The widths the note is measured at: the narrowest phone, a tablet, a desktop. */

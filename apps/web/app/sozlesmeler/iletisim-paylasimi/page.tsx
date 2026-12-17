@@ -37,7 +37,7 @@ export default function ContactSharingDisclosurePage() {
       <p className="kicker">Aydınlatma metni</p>
       <h1 style={{ marginTop: 8 }}>İletişim bilgisi paylaşımı</h1>
       <p className="muted" data-testid="disclosure-version">
-        Sürüm: taktic-2026-08-v1
+        Sürüm: taktic-2026-12-v2
       </p>
 
       <section style={{ marginTop: 28 }}>
@@ -50,6 +50,17 @@ export default function ContactSharingDisclosurePage() {
         </p>
       </section>
 
+      <section style={{ marginTop: 28 }} data-testid="disclosure-before-offer">
+        <h2>Teklif öncesinde ne görünür?</h2>
+        <p>
+          Hizmet verenlerin fiyat verebilmesi için talebinizin <strong>ili, ilçesi ve mahallesi</strong>,
+          iş açıklamanız, sorulara verdiğiniz yanıtlar, bütçeniz ve tercih ettiğiniz tarih, yalnızca bu
+          talebe teklif verebilecek hizmet verenlere gösterilir. Adınız, telefonunuz, e-postanız ve adres
+          notunuz gösterilmez; yalnızca adres notu bıraktığınız belirtilir. Açık adresinizi bu yüzden iş
+          açıklamasına değil, adres notuna yazın.
+        </p>
+      </section>
+
       <section style={{ marginTop: 28 }}>
         <h2>Hangi bilgiler paylaşılır?</h2>
         <p>Kabul ettiğiniz hizmet veren şunları görür:</p>
@@ -57,6 +68,8 @@ export default function ContactSharingDisclosurePage() {
           <li>Talepte belirttiğiniz ad soyad</li>
           <li>Talepte belirttiğiniz telefon numarası</li>
           <li>Talepte belirttiğiniz e-posta adresi</li>
+          <li>Talebinizin ili, ilçesi ve mahallesi</li>
+          <li>Yazdıysanız adres notunuz ve içindeki açık adres</li>
         </ul>
         <p>Siz de kabul ettiğiniz hizmet verenin şu bilgilerini görürsünüz:</p>
         <ul>
@@ -65,8 +78,8 @@ export default function ContactSharingDisclosurePage() {
           <li>İl ve ilçe</li>
         </ul>
         <p>
-          <strong>Paylaşılmayanlar:</strong> açık adresiniz, adres notunuz, mahalleniz, vergi
-          bilgileri ve platform içi kayıt numaraları hiçbir aşamada karşı tarafa gösterilmez.
+          <strong>Paylaşılmayanlar:</strong> vergi bilgileri ve platform içi kayıt numaraları hiçbir
+          aşamada karşı tarafa gösterilmez.
         </p>
       </section>
 
@@ -74,8 +87,8 @@ export default function ContactSharingDisclosurePage() {
         <h2>Kimler göremez?</h2>
         <p>
           Teklif veren ancak seçilmeyen hizmet verenler, teklifini geri çeken veya reddedilen
-          hizmet verenler ve talebinizle ilgisi olmayan kullanıcılar iletişim bilgilerinize hiçbir
-          aşamada erişemez. Erişim, yalnızca kabul ettiğiniz teklifin sahibi ile sınırlıdır.
+          hizmet verenler ve talebinizle ilgisi olmayan kullanıcılar iletişim bilgilerinize ve adres
+          notunuza hiçbir aşamada erişemez. Erişim, yalnızca kabul ettiğiniz teklifin sahibi ile sınırlıdır.
         </p>
       </section>
 
@@ -92,7 +105,8 @@ export default function ContactSharingDisclosurePage() {
         <h2>Onayınız</h2>
         <p>
           Bu metni, bir teklifi kabul etmeden hemen önce onaylarsınız. Onay vermeden teklif kabulü
-          tamamlanmaz. Teklifi kabul etmemeyi seçerseniz hiçbir iletişim bilginiz paylaşılmaz.
+          tamamlanmaz. Teklifi kabul etmemeyi seçerseniz hiçbir iletişim bilginiz ve adres notunuz
+          paylaşılmaz.
         </p>
       </section>
 

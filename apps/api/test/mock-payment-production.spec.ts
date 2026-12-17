@@ -195,6 +195,15 @@ describe('on APP_ENVIRONMENT=production', () => {
     expect(await ctx.prisma.providerCreditTransaction.count()).toBe(0);
   });
 
+  it('tells the screens that nothing can be bought, and only there (H-07)', async () => {
+    const { cookie } = await providerWithPackages();
+    const mode = () => request(ctx.server).get('/payments/mode').set('Cookie', cookie).expect(200);
+
+    expect((await mode()).body.checkoutAvailable).toBe(true);
+    process.env.APP_ENVIRONMENT = 'production';
+    expect((await mode()).body.checkoutAvailable).toBe(false);
+  });
+
   it('opens no credit checkout and hands back no pending one', async () => {
     const { provider, creditPackage, cookie } = await providerWithPackages();
     // A mock checkout left pending from before the deployment declared itself.

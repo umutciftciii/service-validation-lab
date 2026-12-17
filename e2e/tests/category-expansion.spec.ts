@@ -42,6 +42,31 @@ async function sessionCookieHeader(actor: Actor): Promise<string> {
   return `${cookie!.name}=${cookie!.value}`;
 }
 
+test.describe('the catalogue search (U-06)', () => {
+  test('finds a service typed without Turkish letters, and offers only shortcuts that lead somewhere', async ({
+    browser,
+  }) => {
+    const electrician = await createCategory(2, { namePrefix: 'E2E Elektrikçi' });
+    const visitor = await Actor.open(browser, 'web', primaryRuntime);
+    const page = visitor.page;
+
+    try {
+      await visitor.gotoWeb('/categories?q=ELEKTRIKCI');
+      await assertNoErrorScreen(page);
+      await expect(page.locator(`a[href="/categories/${electrician.slug}"]`).first()).toBeVisible();
+
+      const shortcuts = await page.getByTestId('popular-searches').getByRole('link').allInnerTexts();
+      expect(shortcuts).toContain('Elektrikçi');
+      for (const label of shortcuts) {
+        await visitor.gotoWeb(`/categories?q=${encodeURIComponent(label)}`);
+        await expect(page.locator('.cat-page-meta-text'), label).toContainText(/için \d+ kategori/);
+      }
+    } finally {
+      await visitor.close();
+    }
+  });
+});
+
 test.describe('draft categories', () => {
   test('a draft is missing from the catalogue and its page 404s', async ({ browser }) => {
     const live = await createCategory(2, { namePrefix: 'E2E Yayında Hizmet' });
