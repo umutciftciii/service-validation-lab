@@ -5,6 +5,9 @@ import { IconPlus } from '../../landing-icons';
 import { CustomerShell } from '../customer-shell';
 import { loadCustomerRequests, loadReviewsEnabled } from '../customer-panel-data';
 import { RequestsBoard } from './requests-board';
+import { privatePageMetadata } from '../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Taleplerim');
 
 export default async function MyRequestsPage() {
   const user = await getCurrentUser();

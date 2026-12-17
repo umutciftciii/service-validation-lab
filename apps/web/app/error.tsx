@@ -23,7 +23,7 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
   }, [error]);
 
   return (
-    <main>
+    <main id="icerik">
       <div className="page-narrow">
         <span className="kicker">Hata</span>
         <h1 className="page-title">Bir şeyler ters gitti</h1>

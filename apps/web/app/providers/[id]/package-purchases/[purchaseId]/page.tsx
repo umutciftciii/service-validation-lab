@@ -17,6 +17,9 @@ import { ProviderShell } from '../../../provider-shell';
 import { providerStatusBadgeClass } from '../../../provider-ui';
 import { purchaseCreditHoldView } from '../credit-limit';
 import { Notice, noticeForStatus } from '../purchase-notice';
+import { privatePageMetadata } from '../../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Paket satın alma detayı');
 
 type ProviderPackagePurchaseDetailPageProps = {
   params: Promise<{ id: string; purchaseId: string }>;
@@ -259,16 +262,6 @@ export default async function ProviderPackagePurchaseDetailPage({
           Paket Geçmişine Dön
         </Link>
         <div className="pdash-actions">
-          {purchase.status === 'PAID' ? (
-            <span
-              className="pdash-btn pdash-btn-secondary"
-              role="button"
-              aria-disabled="true"
-              title="Yakında"
-            >
-              <span aria-hidden="true">⬇</span> Faturayı İndir
-            </span>
-          ) : null}
           {purchase.status === 'PENDING' && !held ? (
             <Link
               className="pdash-btn pdash-btn-primary"

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function HelpIndexPage() {
   return (
-    <main className="lp-container help-page">
+    <main id="icerik" className="lp-container help-page">
       <p className="kicker">Yardım</p>
       <h1>Size nasıl yardımcı olalım?</h1>
       <div className="help-choices">

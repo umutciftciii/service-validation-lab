@@ -15,6 +15,9 @@ import { IconArrowRight } from '../../landing-icons';
 import { ApplicationForm, ApplicationSubmit, FieldError } from '../application-form';
 import { createProviderAction } from '../actions';
 import { ServiceAreaDeliveryNote } from '../service-area-delivery-note';
+import { privatePageMetadata } from '../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Hizmet veren başvurusu');
 
 const APPROVAL_STEPS = [
   {
@@ -68,7 +71,7 @@ export default async function ProviderApplyPage() {
   const firstCategory = categories[0] ?? null;
 
   return (
-    <div className="provider-apply-shell">
+    <main id="icerik" className="provider-apply-shell">
       <section className="provider-apply-hero">
         <div className="lp-container">
           <nav className="breadcrumbs provider-apply-breadcrumbs" aria-label="Breadcrumb">
@@ -213,6 +216,6 @@ export default async function ProviderApplyPage() {
           </aside>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

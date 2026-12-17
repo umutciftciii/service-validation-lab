@@ -95,7 +95,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     await Promise.all([getRefundPolicy(), getMarketplacePublishPolicy()]);
 
   return (
-    <>
+    <main id="icerik" className="home-main">
       <JsonLd data={structuredOrigin ? organizationSchema(structuredOrigin) : null} />
       <JsonLd data={structuredOrigin ? webSiteSchema(structuredOrigin) : null} />
       <LandingHero
@@ -126,7 +126,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         user={user}
         autoPublishEnabled={autoPublishEnabled}
       />
-    </>
+    </main>
   );
 }
 

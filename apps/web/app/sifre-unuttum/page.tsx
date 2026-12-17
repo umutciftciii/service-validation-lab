@@ -7,6 +7,9 @@ import {
   isCredentialRefusal,
   readTurnstileWebConfig,
 } from '../../lib/turnstile';
+import { privatePageMetadata } from '../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Şifremi unuttum');
 
 type ForgotPasswordPageProps = {
   searchParams: Promise<{ sent?: string; error?: string }>;

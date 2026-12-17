@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { AuthUser } from '../lib/api';
+import { DisclosureMenu } from './disclosure-menu';
 import { IconChevronDown } from './landing-icons';
 import { SiteMenu } from './site-menu';
 import { StartChoiceModal } from './start-choice-modal';
@@ -114,7 +115,7 @@ function UserMenu({ user }: { user: AuthUser }) {
   const initials = getInitials(display);
 
   return (
-    <details className="lp-user">
+    <DisclosureMenu className="lp-user">
       <summary className="lp-user-summary" aria-label="Kullanıcı menüsü">
         <span className="lp-user-avatar" aria-hidden="true">
           {initials}
@@ -124,7 +125,7 @@ function UserMenu({ user }: { user: AuthUser }) {
           <IconChevronDown size={12} />
         </span>
       </summary>
-      <div className="lp-user-menu" role="menu">
+      <div className="lp-user-menu" data-account-menu>
         <div className="lp-user-info">
           <div className="lp-user-info-name">{display}</div>
           {user.email ? <div className="lp-user-info-meta">{user.email}</div> : null}
@@ -132,22 +133,22 @@ function UserMenu({ user }: { user: AuthUser }) {
         </div>
         <div className="lp-user-divider" />
         {user.role === 'CUSTOMER' ? (
-          <Link className="lp-user-link" href="/requests/my" role="menuitem">
+          <Link className="lp-user-link" href="/requests/my">
             Taleplerim
           </Link>
         ) : null}
         {user.role === 'PROVIDER' ? (
-          <Link className="lp-user-link" href="/providers/me" role="menuitem">
+          <Link className="lp-user-link" href="/providers/me">
             Profilim
           </Link>
         ) : null}
         <form action="/logout" method="post">
-          <button type="submit" className="lp-user-link lp-user-logout" role="menuitem">
+          <button type="submit" className="lp-user-link lp-user-logout">
             Çıkış yap
           </button>
         </form>
       </div>
-    </details>
+    </DisclosureMenu>
   );
 }
 

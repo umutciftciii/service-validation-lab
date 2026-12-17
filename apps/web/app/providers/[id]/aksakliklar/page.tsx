@@ -12,6 +12,9 @@ import {
 import { SERVICE_ISSUE_REASON_LABELS } from '../../../../lib/service-issue';
 import { ProviderShell } from '../../provider-shell';
 import { readCreditBalance } from '../../provider-data';
+import { privatePageMetadata } from '../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Hizmet aksaklıkları');
 
 type ProviderIncidentsPageProps = {
   params: Promise<{ id: string }>;
@@ -111,7 +114,7 @@ function IncidentTable({
   showDue: boolean;
 }) {
   return (
-    <div className="pdash-table-scroll" style={{ marginTop: 12 }}>
+    <div className="pdash-table-scroll" role="region" aria-label="Aksaklık kayıtları tablosu" tabIndex={0} style={{ marginTop: 12 }}>
       <table className="pdash-table">
         <thead>
           <tr>

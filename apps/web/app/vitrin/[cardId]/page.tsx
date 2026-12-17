@@ -186,7 +186,7 @@ export default async function ShowcaseCardPublicPage({ params, searchParams }: C
   const formPath = `/vitrin/${cardId}?step=form`;
 
   return (
-    <main className="lp-section">
+    <main id="icerik" className="lp-section">
       <JsonLd data={structuredOrigin ? showcaseServiceSchema(structuredOrigin, card) : null} />
       <div className="lp-container showcase-public">
         <nav className="pdash-crumbs" aria-label="Breadcrumb">
