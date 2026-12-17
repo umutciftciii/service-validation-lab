@@ -208,8 +208,10 @@ export class PaymentsService {
       // The purchase does not linger as an unpayable PENDING row. FAILED is an
       // existing terminal state the screens already render, and the code is one
       // of a closed set — never a provider response body.
-      await this.prisma.packagePurchase.update({
-        where: { id: purchase.id },
+      // Only while it is still PENDING (A-03): a timed-out call may have opened
+      // the checkout after all, and a payment it took is never written over.
+      await this.prisma.packagePurchase.updateMany({
+        where: { id: purchase.id, status: PackagePurchaseStatus.PENDING },
         data: {
           status: PackagePurchaseStatus.FAILED,
           failedAt: new Date(),

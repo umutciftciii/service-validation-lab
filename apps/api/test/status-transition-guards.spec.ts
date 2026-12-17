@@ -874,6 +874,7 @@ describe('moderation status — only IN_REVIEW, APPROVED and REJECTED are target
       const response = await patchStatus(serviceRequest.id, cookie, {
         status: target,
         moderationNote: 'deneme',
+        rejectionCode: 'OTHER',
         rejectionReason: 'deneme',
       });
 
@@ -988,6 +989,7 @@ describe('moderation status — only IN_REVIEW, APPROVED and REJECTED are target
       }
       const rejected = await patchStatus(serviceRequest.id, cookie, {
         status: ServiceRequestStatus.REJECTED,
+        rejectionCode: 'OTHER',
         rejectionReason: 'Kaldırıldı',
       });
       expect(rejected.status).toBe(409);
@@ -1014,6 +1016,7 @@ describe('moderation status — only IN_REVIEW, APPROVED and REJECTED are target
 
     const rejected = await patchStatus(serviceRequest.id, cookie, {
       status: ServiceRequestStatus.REJECTED,
+      rejectionCode: 'OTHER',
       rejectionReason: 'Kaldırıldı',
     });
     expect(rejected.status).toBe(409);
@@ -1055,6 +1058,7 @@ describe('moderation status — only IN_REVIEW, APPROVED and REJECTED are target
 
     const response = await patchStatus(serviceRequest.id, await superAdminCookie(), {
       status: ServiceRequestStatus.REJECTED,
+      rejectionCode: 'OTHER',
       rejectionReason: 'Uygunsuz içerik',
     });
     expect(response.status).toBe(200);

@@ -289,7 +289,7 @@ describe('the offer credit refund', () => {
     const response = await request(ctx.server)
       .patch(`/service-requests/${serviceRequest.id}/status`)
       .set('Cookie', await adminCookie())
-      .send({ status: 'REJECTED', rejectionReason: 'Sahte talep' });
+      .send({ status: 'REJECTED', rejectionCode: 'OTHER', rejectionReason: 'Sahte talep' });
 
     expect(response.status).toBe(400);
     expect(response.body.code).toBe(LIMIT_CODE);

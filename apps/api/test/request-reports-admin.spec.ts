@@ -186,6 +186,7 @@ describe('admin report queue and decisions', () => {
     let row = await ctx.prisma.serviceRequest.findUniqueOrThrow({ where: { id: req.id } });
     expect(row.status).toBe('REJECTED');
     expect(row.rejectionReason).toBe('Bildirim: Talep metninde iletişim bilgisi paylaşımı');
+    expect(row.rejectionCode).toBe('CONTAINS_CONTACT_INFO');
     expect(row.moderationNote).toBe('Gizli operatör notu');
 
     const mail = ctx.notifications.sent.find((m) => m.template === 'request-removed');
@@ -206,6 +207,7 @@ describe('admin report queue and decisions', () => {
     row = await ctx.prisma.serviceRequest.findUniqueOrThrow({ where: { id: req.id } });
     expect(row.status).toBe('APPROVED');
     expect(row.rejectionReason).toBeNull();
+    expect(row.rejectionCode).toBeNull();
     expect(row.approvedAt).not.toBeNull();
 
     // The reports are append-only: the decision stays on them.
@@ -304,7 +306,7 @@ describe('admin report queue and decisions', () => {
     await request(ctx.server)
       .patch(`/service-requests/${req.id}/status`)
       .set('Cookie', cookie)
-      .send({ status: 'REJECTED', rejectionReason: 'x' })
+      .send({ status: 'REJECTED', rejectionCode: 'OTHER', rejectionReason: 'x' })
       .expect(200);
     const res = await request(ctx.server)
       .post(`/service-requests/${req.id}/reopen`)

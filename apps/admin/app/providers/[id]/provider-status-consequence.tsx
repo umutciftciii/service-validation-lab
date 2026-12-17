@@ -42,7 +42,10 @@ export function providerStatusConsequence(from: ProviderStatus, to: ProviderStat
   return (
     <>
       {to === 'REJECTED' ? (
-        <p>Başvuru reddedilir; yazdığınız ret gerekçesi kayda geçer.</p>
+        <p>
+          Başvuru reddedilir. Seçtiğiniz standart gerekçe kayda geçer; başvuru sahibi bilgilerini düzeltip başvurusunu
+          yeniden incelemeye gönderebilir.
+        </p>
       ) : to === 'SUSPENDED' ? (
         <p>İşletme askıya alınır; yazdığınız askı gerekçesi kayda geçer.</p>
       ) : (
@@ -62,14 +65,17 @@ export function providerStatusConsequence(from: ProviderStatus, to: ProviderStat
         </p>
       ) : null}
       <p>
-        Gerekçe ve moderasyon notu yalnız yönetici ekranlarında ve durum geçmişinde görünür; hizmet verene
-        gösterilmez.
+        {to === 'REJECTED'
+          ? 'Moderasyon notu yalnız yönetici ekranlarında ve durum geçmişinde görünür; hizmet verene gösterilmez.'
+          : 'Gerekçe ve moderasyon notu yalnız yönetici ekranlarında ve durum geçmişinde görünür; hizmet verene gösterilmez.'}
       </p>
       <p>
         Mevcut teklifleri, kredisi ve geçmişi silinmez.{' '}
-        {to === 'REJECTED' || to === 'SUSPENDED'
-          ? 'İşletmeye gerekçe içermeyen, genel bir bilgilendirme e-postası ve destek yolu gider.'
-          : 'İşletmeye otomatik e-posta gitmez.'}{' '}
+        {to === 'REJECTED'
+          ? 'İşletmeye seçtiğiniz gerekçeyi ve sonraki adımı anlatan bir e-posta gider.'
+          : to === 'SUSPENDED'
+            ? 'İşletmeye gerekçe içermeyen, genel bir bilgilendirme e-postası ve destek yolu gider.'
+            : 'İşletmeye otomatik e-posta gitmez.'}{' '}
         Durum sonradan yine buradan değiştirilebilir
         {leavesApproval ? '; yeniden onay, vitrin yayınlarını sürdürür.' : '.'}
       </p>

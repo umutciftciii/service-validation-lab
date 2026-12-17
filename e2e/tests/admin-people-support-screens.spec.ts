@@ -461,17 +461,18 @@ test.describe('ADMIN-DESIGN-001 Faz 3B — kişiler ve destek', () => {
 
       // Reject from the status form: the reason is required, the move confirmed.
       await page.locator('#provider-status-select').selectOption('REJECTED');
-      await page.locator('#provider-rejection-reason').fill('Faz 3B E2E: belgeler eksik.');
+      await page.locator('#provider-rejection-reason').selectOption('INCOMPLETE_INFORMATION');
       await page.getByTestId('provider-status-save').click();
       const reject = page.getByTestId('provider-status-save-dialog');
-      await expect(reject).toContainText('ret gerekçesi kayda geçer');
+      await expect(reject).toContainText('standart gerekçe kayda geçer');
       await reject.getByRole('button', { name: 'Vazgeç' }).click();
       expect(await statusOf()).toBe('APPROVED');
       await page.getByTestId('provider-status-save').click();
       await reject.getByRole('button', { name: 'Evet, reddet' }).click();
       await expect(page.getByTestId('provider-status')).toHaveText('Reddedildi');
       const rejected = await prisma().providerProfile.findUniqueOrThrow({ where: { id: provider.id } });
-      expect(rejected.rejectionReason).toBe('Faz 3B E2E: belgeler eksik.');
+      expect(rejected.rejectionCode).toBe('INCOMPLETE_INFORMATION');
+      expect(rejected.rejectionReason).toBe('İşletme bilgileri eksik ya da hatalı');
 
       // Unbinding a category asks; cancelling keeps the binding.
       const bound = () =>

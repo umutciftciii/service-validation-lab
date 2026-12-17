@@ -22,6 +22,20 @@ are in [docs/release.md](docs/release.md).
 
 ### Added
 
+- M-06, H-05: "Hizmet tamamlandı" asks for a confirmation first, and a second
+  attempt is told the job is already marked done. The provider who won it is
+  mailed once and sees the completion date on the offer and in the offer list.
+- D3, H-04, M-02: a refusal names a standard reason chosen from a list
+  (`packages/shared/rejection-reasons.json`), with the next step, in the e-mail
+  and on the panel; what an operator writes stays on the admin screens. The
+  status endpoints now require `rejectionCode`. A refused request mails its
+  customer (`request-rejected`). A refused provider corrects the application
+  and sends it back for review; the refusal stays in the status history.
+  Migration: nullable `rejectionCode` on three tables; older refusals show no
+  reason.
+- H-03: the provider application, invited application and profile forms keep
+  everything entered when a submission is refused, and say what is wrong under
+  the field.
 - ADMIN-MFA-001: every staff sign-in asks for a code from an authenticator
   app after the password, and the first one sets the app up with ten
   single-use recovery codes, after a code mailed to the account.
@@ -55,6 +69,11 @@ are in [docs/release.md](docs/release.md).
 
 ### Fixed
 
+- A-03: an operator closing a package purchase in the moment its payment
+  arrives can no longer turn a paid purchase into a cancelled one. The check
+  and the write are one serializable transaction, only a PENDING purchase
+  moves, and the operator who lost reads so on the page. A hosted checkout
+  that fails to open marks only a PENDING purchase FAILED.
 - U-05: the seven founding categories, their questions and their options read
   as proper Turkish. The migration corrects only text that is still exactly the
   seeded one; slugs, question keys and option keys do not change.

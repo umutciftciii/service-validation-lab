@@ -21,7 +21,10 @@ import { ProviderStatusNotice } from '../provider-status-notice';
 import { providerOfferStatusLabel, providerStatusBadgeClass } from '../provider-ui';
 import { DeliveryModeBadge } from '../../request-fields/delivery-mode-badge';
 
-export default async function MyProviderPage() {
+type MyProviderPageProps = { searchParams: Promise<{ application?: string }> };
+
+export default async function MyProviderPage({ searchParams }: MyProviderPageProps) {
+  const { application } = await searchParams;
   const user = await getCurrentUser();
   if (!user || user.role !== 'PROVIDER') {
     redirect('/login?redirectTo=/providers/me');
@@ -112,7 +115,16 @@ export default async function MyProviderPage() {
         </div>
       </header>
 
-      <ProviderStatusNotice status={provider.status} />
+      {application === 'resubmitted' && provider.status === 'PENDING_REVIEW' ? (
+        <div className="pdash-notice" role="status" data-testid="application-resubmitted">
+          Başvurunuz yeniden gönderildi. Sonuç e-posta adresinize bildirilir.
+        </div>
+      ) : null}
+      <ProviderStatusNotice
+        status={provider.status}
+        rejection={provider.rejection}
+        correctHref={`/providers/${provider.id}/edit`}
+      />
 
       <section className="metric-strip" aria-label="Özet">
         <div className="metric-cell">

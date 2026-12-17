@@ -1,5 +1,6 @@
 import { ProviderStatus } from '@prisma/client';
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsIn, IsOptional, IsString } from 'class-validator';
+import { rejectionCodes } from '../../../common/rejection-reasons';
 
 export class UpdateProviderStatusDto {
   @IsEnum(ProviderStatus)
@@ -10,7 +11,12 @@ export class UpdateProviderStatusDto {
   @IsString()
   moderationNote?: string | null;
 
-  /** Required when `status` is REJECTED. Operator-only (PROVIDER-STATUS-001). */
+  /** Required when `status` is REJECTED: the standard reason the applicant is shown (D3). */
+  @IsOptional()
+  @IsIn(rejectionCodes('provider'))
+  rejectionCode?: string | null;
+
+  /** The operator's own wording; the standard label when absent. Operator-only (PROVIDER-STATUS-001). */
   @IsOptional()
   @IsString()
   rejectionReason?: string | null;

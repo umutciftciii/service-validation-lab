@@ -1,3 +1,4 @@
+import { waitForHydration } from '../src/confirm-dialog';
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -360,6 +361,24 @@ test.describe('ADMIN-DESIGN-001 Faz 3D — finance, packages and refunds', () =>
       const expired = await prisma().packagePurchase.findUniqueOrThrow({ where: { id: second.id } });
       expect(expired).toMatchObject({ status: 'EXPIRED', cancelledAt: null, adminNote: null });
       expect(expired.expiredAt).not.toBeNull();
+
+      // A-03: paid while the page stood open. Nothing is written, and the
+      // operator reads why beside the status it has now.
+      const third = await pendingPurchase(provider.id, 'E2E Faz3D Yarış');
+      await writer.actor.gotoAdmin(`/package-purchases/${third.id}`);
+      await waitForHydration(page.getByTestId('purchase-mark-cancelled'));
+      await prisma().packagePurchase.update({ where: { id: third.id }, data: { status: 'PAID', paidAt: new Date() } });
+      await page.getByTestId('purchase-mark-cancelled').click();
+      await page
+        .getByTestId('purchase-mark-cancelled-dialog')
+        .getByRole('button', { name: 'Evet, iptal olarak işaretle' })
+        .click();
+      await expect(page.getByTestId('purchase-status-error')).toContainText('işleminiz uygulanmadı');
+      await expect(page.getByTestId('purchase-status')).toHaveText('Ödendi');
+      expect(await prisma().packagePurchase.findUniqueOrThrow({ where: { id: third.id } })).toMatchObject({
+        status: 'PAID',
+        cancelledAt: null,
+      });
     } finally {
       await reader.actor.close();
       await writer.actor.close();

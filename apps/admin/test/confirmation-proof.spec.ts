@@ -431,7 +431,7 @@ const CASES: Case[] = [
     key: 'request.reject',
     run: async (proof) => {
       const { updateRequestStatusAction } = await import('../app/requests/actions');
-      return updateRequestStatusAction(form({ id: 'rq-1', status: 'REJECTED', rejectionReason: 'Spam' }, proof));
+      return updateRequestStatusAction(form({ id: 'rq-1', status: 'REJECTED', rejectionCode: 'SPAM' }, proof));
     },
     refused: refusedRedirect('/requests/rq-1?statusError=confirmationRequired'),
   },

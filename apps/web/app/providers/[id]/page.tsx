@@ -208,7 +208,11 @@ export default async function ProviderPreviewPage({ params, searchParams }: Prov
           </section>
 
           {provider.status === 'REJECTED' || provider.status === 'SUSPENDED' ? (
-            <ProviderStatusNotice status={provider.status} />
+            <ProviderStatusNotice
+              status={provider.status}
+              rejection={provider.rejection}
+              correctHref={`/providers/${provider.id}/edit`}
+            />
           ) : null}
         </div>
 

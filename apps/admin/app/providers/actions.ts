@@ -43,7 +43,7 @@ export async function updateProviderStatusAction(formData: FormData) {
       body: JSON.stringify({
         status,
         moderationNote: readOptionalFormString(formData, 'moderationNote'),
-        rejectionReason: readOptionalFormString(formData, 'rejectionReason'),
+        rejectionCode: readOptionalFormString(formData, 'rejectionCode'),
         suspensionReason: readOptionalFormString(formData, 'suspensionReason'),
       }),
     });

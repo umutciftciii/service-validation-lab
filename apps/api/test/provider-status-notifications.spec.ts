@@ -74,7 +74,7 @@ function setStatus(cookie: string, providerId: string, body: Record<string, unkn
 }
 
 const suspendBody = { status: ProviderStatus.SUSPENDED, suspensionReason: SUSPENSION_REASON, moderationNote: MODERATION_NOTE };
-const rejectBody = { status: ProviderStatus.REJECTED, rejectionReason: REJECTION_REASON, moderationNote: MODERATION_NOTE };
+const rejectBody = { status: ProviderStatus.REJECTED, rejectionCode: 'REGISTRATION_UNVERIFIED', rejectionReason: REJECTION_REASON, moderationNote: MODERATION_NOTE };
 
 function sent(template: NotificationMessage['template']) {
   return ctx.notifications.ofTemplate(template);
@@ -85,7 +85,12 @@ function expectNoModeration(message: NotificationMessage) {
   const rendered = renderEmail(message, BRANDING);
   const everything = [JSON.stringify(message.data), message.subject, rendered.html, rendered.text].join('\n');
   for (const secret of SECRETS) expect(everything).not.toContain(secret);
-  expect(Object.keys(message.data ?? {}).sort()).toEqual(['accountUrl', 'businessName', 'fullName', 'requestsUrl', 'supportUrl']);
+  const keys = ['accountUrl', 'businessName', 'fullName', 'requestsUrl', 'supportUrl'];
+  // D3: the rejection also carries the standard reason and where to correct it.
+  const rejectionKeys = ['correctUrl', 'nextStep', 'reapplyUrl', 'reasonLabel'];
+  expect(Object.keys(message.data ?? {}).sort()).toEqual(
+    (message.template === 'provider-application-rejected' ? [...keys, ...rejectionKeys] : keys).sort(),
+  );
   // General and neutral: no accusation, no finding.
   expect(everything).not.toMatch(/ihlal|suç|dolandır|sahte|şikâyet|Sebep:/i);
   expect(rendered.html).toContain('/destek');
@@ -109,7 +114,7 @@ describe('the three status notices', () => {
     expect(html).toContain('Kabul edilmiş işler ve mesajlar');
   });
 
-  it('rejection: one notice, neutral, no reason or note — the guest application’s own address when there is no account', async () => {
+  it('rejection: one notice with the standard reason, and no operator words — the guest application’s own address when there is no account', async () => {
     const root = await rootCookie();
     const provider = await createProviderProfile(ctx.prisma, { status: ProviderStatus.PENDING_REVIEW });
 
@@ -120,7 +125,12 @@ describe('the three status notices', () => {
     expect(notices).toHaveLength(1);
     expect(notices[0]!.to).toBe(provider.email);
     expectNoModeration(notices[0]!);
-    expect(renderEmail(notices[0]!, BRANDING).html).toContain('şu aşamada onaylanmadı');
+    const { html } = renderEmail(notices[0]!, BRANDING);
+    expect(html).toContain('şu aşamada onaylanmadı');
+    expect(html).toContain('İşletme kaydı doğrulanamadı');
+    // No account to correct it from: the way back is a new application.
+    expect(html).toContain('/providers/register');
+    expect(html).not.toContain(`/providers/${provider.id}/edit`);
   });
 
   it('re-activation: its own notice, and no second "application approved"', async () => {

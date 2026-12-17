@@ -11,25 +11,21 @@ import type { ProvinceWithDistricts } from '../../../../lib/locations';
 import { CityDistrictFields } from '../../city-district-fields';
 import { ServiceAreaFields } from '../../service-area-fields';
 import { NEIGHBORHOOD_SCOPE_MATCHING_HINT } from '../../service-area-matching-hint';
-import {
-  BUSINESS_REGISTRATION_ERROR_MESSAGES,
-  describeBusinessRegistration,
-  isBusinessRegistrationErrorKey,
-} from '../../../../lib/business-registration';
+import { describeBusinessRegistration } from '../../../../lib/business-registration';
 import { BusinessRegistrationFields } from '../../business-registration-fields';
 import { updateBusinessRegistrationAction, updateProviderAction } from '../../actions';
+import { ApplicationForm, ApplicationSubmit, FieldError } from '../../application-form';
+import { ProviderStatusNotice } from '../../provider-status-notice';
 import { ProviderShell } from '../../provider-shell';
 import { readCreditBalance } from '../../provider-data';
 import { ServiceAreaDeliveryNote } from '../../service-area-delivery-note';
 
 type ProviderEditPageProps = {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ registrationError?: string }>;
 };
 
-export default async function ProviderEditPage({ params, searchParams }: ProviderEditPageProps) {
+export default async function ProviderEditPage({ params }: ProviderEditPageProps) {
   const { id } = await params;
-  const registrationError = (await searchParams)?.registrationError;
   const user = await getCurrentUser();
   if (!user) {
     redirect(`/login?redirectTo=/providers/${id}/edit`);
@@ -54,6 +50,8 @@ export default async function ProviderEditPage({ params, searchParams }: Provide
   // Only a claimed application carries a vouched-for address, and only that
   // address is frozen — see ensureContactEmailStable on the API side.
   const emailLocked = Boolean(provider.claimedAt);
+  // H-04: the owner of a refused application corrects it here and sends it back.
+  const resubmits = provider.visibility === 'owner' && provider.status === 'REJECTED';
   // Both lists, because this form replaces the whole selection. A draft the
   // provider signed up for lives in `upcomingServiceCategories` — leaving it
   // unticked here would drop it on the next save without anybody asking for it.
@@ -91,12 +89,15 @@ export default async function ProviderEditPage({ params, searchParams }: Provide
 
       <header className="pdash-page-head">
         <span className="kicker">İşletme profili</span>
-        <h1 className="pdash-page-title">Profili düzenle</h1>
+        <h1 className="pdash-page-title">{resubmits ? 'Başvurunuzu düzeltin' : 'Profili düzenle'}</h1>
         <p className="pdash-page-sub">İşletme bilgilerinizi ve hizmet kapsamınızı güncelleyin.</p>
       </header>
 
-      <form action={updateProviderAction} className="pdash-detail-card pdash-form">
+      {resubmits ? <ProviderStatusNotice status={provider.status} rejection={provider.rejection} /> : null}
+
+      <ApplicationForm action={updateProviderAction} className="pdash-detail-card pdash-form">
         <input type="hidden" name="id" value={provider.id} />
+        {resubmits ? <input type="hidden" name="resubmit" value="1" /> : null}
 
         <section className="pdash-form-section">
           <h2>İşletme Bilgileri</h2>
@@ -104,15 +105,18 @@ export default async function ProviderEditPage({ params, searchParams }: Provide
             <label className="pdash-form-row">
               <span>İşletme adı *</span>
               <input name="businessName" required defaultValue={provider.businessName} />
+              <FieldError name="businessName" />
             </label>
             <label className="pdash-form-row">
               <span>Yetkili kişi *</span>
               <input name="contactName" required defaultValue={provider.contactName} />
+              <FieldError name="contactName" />
             </label>
           </div>
           <label className="pdash-form-row">
             <span>Açıklama</span>
             <textarea name="description" defaultValue={provider.description ?? ''} />
+            <FieldError name="description" />
           </label>
         </section>
 
@@ -122,6 +126,7 @@ export default async function ProviderEditPage({ params, searchParams }: Provide
             <label className="pdash-form-row">
               <span>Telefon *</span>
               <input name="phone" required defaultValue={provider.phone} />
+              <FieldError name="phone" />
             </label>
             <label className="pdash-form-row">
               <span>E-posta</span>
@@ -140,6 +145,7 @@ export default async function ProviderEditPage({ params, searchParams }: Provide
                 defaultValue={provider.email ?? ''}
                 readOnly={emailLocked}
               />
+              <FieldError name="email" />
               {emailLocked ? (
                 <span className="muted" style={{ fontSize: 12 }}>
                   Başvuruyu sahiplenirken doğrulanan e-posta adresi değiştirilemez.
@@ -159,11 +165,14 @@ export default async function ProviderEditPage({ params, searchParams }: Provide
               defaultCity={provider.city}
               defaultDistrict={provider.district}
               labels={{ city: 'İl *', district: 'İlçe *' }}
+              cityError={<FieldError name="city" />}
+              districtError={<FieldError name="district" />}
             />
           </div>
           <label className="pdash-form-row">
             <span>Adres notu</span>
             <textarea name="addressNote" defaultValue={provider.addressNote ?? ''} />
+            <FieldError name="addressNote" />
           </label>
         </section>
 
@@ -185,6 +194,7 @@ export default async function ProviderEditPage({ params, searchParams }: Provide
               </label>
             ))}
           </div>
+          <FieldError name="categoryIds" />
         </section>
 
         <section className="pdash-form-section">
@@ -203,33 +213,34 @@ export default async function ProviderEditPage({ params, searchParams }: Provide
               application form: leaving a level out is how a provider says "the
               whole province" or "the whole district". */}
           <ServiceAreaFields provinces={provinces} defaultAreas={currentAreas} />
+          <FieldError name="serviceAreas" />
         </section>
 
         <div className="pdash-form-foot">
           <Link className="pdash-btn pdash-btn-secondary" href={`/providers/${provider.id}`}>
             Vazgeç
           </Link>
-          <button className="pdash-btn pdash-btn-primary" type="submit">
-            Profili Kaydet
-          </button>
+          <ApplicationSubmit className="pdash-btn pdash-btn-primary">
+            {resubmits ? 'Kaydet ve yeniden gönder' : 'Profili Kaydet'}
+          </ApplicationSubmit>
         </div>
-      </form>
+      </ApplicationForm>
 
       {/* CMP-006 PR-C. The owner only: an operator has no write route here. */}
       {provider.visibility === 'owner' ? (
-        <form action={updateBusinessRegistrationAction} className="pdash-detail-card pdash-form" id="isletme-kaydi">
+        <ApplicationForm
+          action={updateBusinessRegistrationAction}
+          className="pdash-detail-card pdash-form"
+          id="isletme-kaydi"
+        >
           <input type="hidden" name="id" value={provider.id} />
           <section className="pdash-form-section">
             <h2>İşletme kaydı</h2>
             <p className="pdash-form-hint">
               Kayıtlı: <strong>{describeBusinessRegistration(provider.businessRegistration)}</strong>. Değiştirmek için
               türü seçip numarayı yeniden girin; numara yalnızca son iki hanesiyle gösterilir.
+              {resubmits ? ' Bu bölüm ayrı kaydedilir; başvurunuzu yeniden göndermeden önce kaydedin.' : ''}
             </p>
-            {isBusinessRegistrationErrorKey(registrationError) ? (
-              <p className="pdash-form-hint" role="alert">
-                {BUSINESS_REGISTRATION_ERROR_MESSAGES[registrationError]}
-              </p>
-            ) : null}
             <div className="pdash-form-grid">
               <BusinessRegistrationFields
                 defaultType={provider.businessRegistration?.type ?? null}
@@ -238,11 +249,9 @@ export default async function ProviderEditPage({ params, searchParams }: Provide
             </div>
           </section>
           <div className="pdash-form-foot">
-            <button className="pdash-btn pdash-btn-primary" type="submit">
-              İşletme kaydını kaydet
-            </button>
+            <ApplicationSubmit className="pdash-btn pdash-btn-primary">İşletme kaydını kaydet</ApplicationSubmit>
           </div>
-        </form>
+        </ApplicationForm>
       ) : null}
     </ProviderShell>
   );
