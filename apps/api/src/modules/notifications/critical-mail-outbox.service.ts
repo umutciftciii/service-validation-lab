@@ -1,11 +1,13 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   CreditTransactionType,
+  MatchRoundStatus,
   OfferPackageType,
   OfferStatus,
   PackagePurchaseKind,
   PackagePurchaseStatus,
   Prisma,
+  ServiceRequestStatus,
   ShowcasePlacementStatus,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -38,6 +40,8 @@ export const CRITICAL_MAIL_TEMPLATES = [
   'match-customer',
   'offer-accepted',
   'offer-not-selected',
+  'job-completed-provider',
+  'request-rejected',
   'credit-refunded',
   'package-purchase-confirmation',
   'showcase-placement-activated',
@@ -149,6 +153,65 @@ export async function enqueueOfferNotSelected(tx: Tx, offerIds: readonly string[
       providerIntent('offer-not-selected', `offer-not-selected:${offer.id}`, offer.provider, offer.requestId),
     ),
   );
+}
+
+/**
+ * request.completed → the provider whose offer won the round that completed
+ * (H-05). Read after the round has moved, inside the same transaction; one
+ * offer wins one round, so the key needs nothing else.
+ */
+export async function enqueueJobCompleted(
+  tx: Tx & Pick<Prisma.TransactionClient, 'serviceRequestMatchRound'>,
+  roundId: string,
+): Promise<string[]> {
+  const round = await tx.serviceRequestMatchRound.findUnique({
+    where: { id: roundId },
+    select: {
+      status: true,
+      requestId: true,
+      matchedOffer: { select: { id: true, provider: { select: providerRecipientSelect } } },
+    },
+  });
+  if (round?.status !== MatchRoundStatus.COMPLETED || !round.matchedOffer) return [];
+
+  return writeIntents(
+    tx,
+    providerIntent(
+      'job-completed-provider',
+      `job-completed-provider:${round.matchedOffer.id}`,
+      round.matchedOffer.provider,
+      round.requestId,
+    ),
+  );
+}
+
+/**
+ * request.rejected → the customer (M-02), for a refusal made on the moderation
+ * screen. A report's removal has its own message, `request-removed`.
+ * `moderatedAt` is in the key, so a request refused again later is told again.
+ */
+export async function enqueueRequestRejected(
+  tx: Tx & Pick<Prisma.TransactionClient, 'serviceRequest'>,
+  requestId: string,
+  rejectedAt: Date,
+): Promise<string[]> {
+  const request = await tx.serviceRequest.findUnique({
+    where: { id: requestId },
+    select: { status: true, customerId: true, customerEmail: true },
+  });
+  const to = request?.customerEmail?.trim();
+  if (request?.status !== ServiceRequestStatus.REJECTED || !to) return [];
+
+  return writeIntents(tx, [
+    intentRow({
+      template: 'request-rejected',
+      to,
+      dedupeKey: `request-rejected:${requestId}:${rejectedAt.toISOString()}`,
+      requestId,
+      userId: request.customerId,
+      providerId: null,
+    }),
+  ]);
 }
 
 /** credit.refunded → the provider. `offerId` is the offer the credit was spent on. */

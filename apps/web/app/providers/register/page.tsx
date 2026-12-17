@@ -7,18 +7,14 @@ import {
   ProviderDashboard,
   ProviderEnrollmentCategory,
 } from '../../../lib/api';
-import { BUSINESS_REGISTRATION_ERROR_MESSAGES, isBusinessRegistrationErrorKey } from '../../../lib/business-registration';
 import type { ProvinceWithDistricts } from '../../../lib/locations';
 import { ProviderApplicationFields } from '../provider-application-fields';
 import { CategoryVisual } from '../../category-visual';
 import { isProviderClaimEnabled } from '../../../lib/provider-claim';
 import { IconArrowRight } from '../../landing-icons';
+import { ApplicationForm, ApplicationSubmit, FieldError } from '../application-form';
 import { createProviderAction } from '../actions';
 import { ServiceAreaDeliveryNote } from '../service-area-delivery-note';
-
-type ProviderRegisterPageProps = {
-  searchParams: Promise<{ error?: string }>;
-};
 
 const APPROVAL_STEPS = [
   {
@@ -35,9 +31,8 @@ const APPROVAL_STEPS = [
   },
 ];
 
-export default async function ProviderApplyPage({ searchParams }: ProviderRegisterPageProps) {
-  const [{ error }, categories, user, provinces, refundPolicy] = await Promise.all([
-    searchParams,
+export default async function ProviderApplyPage() {
+  const [categories, user, provinces, refundPolicy] = await Promise.all([
     // The enrollment catalogue, not the customer one. It carries the services
     // an operator has opened to applications — including ones the marketplace
     // has not released yet, which is the whole reason a repairer whose trade is
@@ -91,30 +86,6 @@ export default async function ProviderApplyPage({ searchParams }: ProviderRegist
       </section>
 
       <div className="provider-apply-container">
-        {error === 'email' ? (
-          <div className="provider-apply-notice is-warning" role="alert">
-            <span className="provider-apply-notice-icon" aria-hidden="true">!</span>
-            <span>Geçerli bir e-posta adresi girin; başvurunuzu bu adrese bağlayacağız.</span>
-          </div>
-        ) : null}
-
-        {isBusinessRegistrationErrorKey(error) ? (
-          <div className="provider-apply-notice is-warning" role="alert">
-            <span className="provider-apply-notice-icon" aria-hidden="true">!</span>
-            <span>{BUSINESS_REGISTRATION_ERROR_MESSAGES[error]}</span>
-          </div>
-        ) : null}
-
-        {error === 'role-conflict' ? (
-          <div className="provider-apply-notice is-warning" role="alert">
-            <span className="provider-apply-notice-icon" aria-hidden="true">!</span>
-            <span>
-              Bu e-posta başka türde bir hesap için kullanılıyor. Başvurunuz için farklı bir
-              e-posta adresi girin.
-            </span>
-          </div>
-        ) : null}
-
         {!user ? (
           <div className="provider-apply-notice" role="status">
             <span className="provider-apply-notice-icon" aria-hidden="true">i</span>
@@ -149,7 +120,7 @@ export default async function ProviderApplyPage({ searchParams }: ProviderRegist
         ) : null}
 
         <div className="provider-apply-body">
-          <form action={createProviderAction} className="provider-apply-form">
+          <ApplicationForm action={createProviderAction} className="provider-apply-form">
             <ProviderApplicationFields
               emailRequired={emailRequired}
               provinces={provinces}
@@ -189,21 +160,22 @@ export default async function ProviderApplyPage({ searchParams }: ProviderRegist
                       ))}
                     </div>
                   )}
+                  <FieldError name="categoryIds" />
                 </section>
               }
             />
 
             <div className="provider-apply-actions">
-              <button className="provider-apply-submit" type="submit">
+              <ApplicationSubmit className="provider-apply-submit">
                 Başvuruyu Gönder
                 <IconArrowRight />
-              </button>
+              </ApplicationSubmit>
               <Link className="provider-apply-cancel" href="/">
                 Vazgeç
               </Link>
               <span className="provider-apply-required-note">* zorunlu alanlar</span>
             </div>
-          </form>
+          </ApplicationForm>
 
           <aside className="provider-apply-rail" aria-label="Başvuru bilgilendirmesi">
             {firstCategory ? (

@@ -68,6 +68,8 @@ export type RequestLifecycleView = {
   approvedAt?: string | null;
   /** When an operator last moderated it; null on a request nobody moderated. */
   moderatedAt?: string | null;
+  /** The standard reason, while REJECTED. */
+  rejection?: { label: string; nextStep: string } | null;
   /** Only the single-request read carries it; absent reads as "unknown". */
   reach?: { state: RequestReachState } | null;
   /** The current round's offer window, from the single-request read. */
@@ -186,7 +188,11 @@ export function requestSummaryBody(
   }
 
   if (summary.status === 'REJECTED') {
-    return 'Bu talep yayına alınmadı ve teklif almıyor.';
+    // D3 / M-02: the standard reason and what to do next, the same two
+    // sentences the e-mail carries.
+    return summary.rejection
+      ? `Talebiniz onaylanmadı ve teklif almıyor. Gerekçe: ${summary.rejection.label}. ${summary.rejection.nextStep}`
+      : 'Talebiniz onaylanmadı ve teklif almıyor. Bilgileri düzelterek yeni bir talep oluşturabilir ya da destek ekibimize yazabilirsiniz.';
   }
 
   // A vitrin lead keeps the sentence its own flow always had (G-10 leaves
@@ -298,7 +304,7 @@ export function noOffersYetText(summary: RequestLifecycleView | null): string {
   }
 
   if (summary.status === 'REJECTED') {
-    return 'Bu talep yayına alınmadı ve teklif almıyor.';
+    return 'Bu talep onaylanmadı ve teklif almıyor.';
   }
 
   if (summary.status === 'APPROVED' && isHeldShowcaseLead(summary)) {

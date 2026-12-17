@@ -14,6 +14,9 @@ type CityDistrictFieldsProps = {
   defaultCity?: string;
   defaultDistrict?: string;
   classNames?: { field?: string; label?: string; select?: string };
+  /** What the last submission was refused with, drawn under each select. */
+  cityError?: ReactNode;
+  districtError?: ReactNode;
   /** Told when a value changed, for a form that watches its own fields. */
   onChange?: () => void;
 };
@@ -45,6 +48,8 @@ export function CityDistrictFields({
   defaultCity = '',
   defaultDistrict = '',
   classNames,
+  cityError = null,
+  districtError = null,
   onChange,
 }: CityDistrictFieldsProps) {
   const [city, setCity] = useState(defaultCity);
@@ -88,6 +93,7 @@ export function CityDistrictFields({
             </option>
           ))}
         </select>
+        {cityError}
       </label>
 
       <label className={fieldClass}>
@@ -110,6 +116,7 @@ export function CityDistrictFields({
             </option>
           ))}
         </select>
+        {districtError}
       </label>
     </>
   );

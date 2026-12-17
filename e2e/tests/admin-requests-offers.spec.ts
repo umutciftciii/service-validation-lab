@@ -244,7 +244,7 @@ test.describe('requests and offers (ADMIN-DESIGN-001 Faz 3A)', () => {
       await reject.click();
       await expect(rejectDialog).toBeHidden();
 
-      await page.getByLabel('Ret gerekçesi (zorunlu)').fill('Test amaçlı açılmış bir talep.');
+      await page.locator('#request-rejection-reason').selectOption('FAKE_OR_TEST');
       await reject.click();
       await expect(rejectDialog).toBeVisible();
       await expect(rejectDialog).toContainText('açık teklifler');
@@ -1106,7 +1106,7 @@ test.describe('Faz 3A: API refusals land on the screen, not the error boundary',
     try {
       await admin.gotoAdmin(`/requests/${scene.request.id}`);
       await page.locator('details.status-reject-block > summary').click();
-      await page.getByLabel('Ret gerekçesi (zorunlu)').fill('Test amaçlı açılmış bir talep.');
+      await page.locator('#request-rejection-reason').selectOption('FAKE_OR_TEST');
       // The customer accepts the offer while the operator is typing.
       await prisma().offer.update({ where: { id: scene.offer.id }, data: { status: 'ACCEPTED', acceptedAt: new Date() } });
       await prisma().serviceRequest.update({

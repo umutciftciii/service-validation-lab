@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ProvinceWithDistricts } from '../../lib/locations';
+import { FieldError } from './application-form';
 import { BusinessRegistrationFields } from './business-registration-fields';
 import { CityDistrictFields } from './city-district-fields';
 import { ServiceAreaFields } from './service-area-fields';
@@ -41,7 +42,8 @@ type ProviderApplicationFieldsProps = {
  * form cannot drift from the form this marketplace has been taking applications
  * with all along.
  *
- * Nothing here validates anything. Every rule these fields exist to satisfy —
+ * Nothing here validates anything; what the API refuses is shown under the
+ * field it is about ({@link FieldError}, H-03). Every rule these fields exist to satisfy —
  * that the province and district are a real pair, that at least one service
  * area is given, that a guest application carries a reachable address — is
  * enforced by the API against the stored data, and is enforced identically for
@@ -74,6 +76,7 @@ export function ProviderApplicationFields({
               required
               placeholder="Örn. Yıldız Klima"
             />
+            <FieldError name="businessName" />
           </label>
           <label className="provider-apply-field">
             <span className="provider-apply-label">
@@ -85,6 +88,7 @@ export function ProviderApplicationFields({
               required
               placeholder="Ad Soyad"
             />
+            <FieldError name="contactName" />
           </label>
           {/* CMP-006 PR-C: the canonical business registration. */}
           <BusinessRegistrationFields
@@ -103,6 +107,7 @@ export function ProviderApplicationFields({
               name="description"
               placeholder="Müşterilerinize işletmenizden kısaca bahsedin."
             />
+            <FieldError name="description" />
           </label>
         </div>
       </section>
@@ -128,6 +133,7 @@ export function ProviderApplicationFields({
               required
               placeholder="05XX XXX XX XX"
             />
+            <FieldError name="phone" />
           </label>
           <label className="provider-apply-field">
             <span className="provider-apply-label">
@@ -141,6 +147,7 @@ export function ProviderApplicationFields({
               required={emailRequired}
               placeholder="ornek@firma.com"
             />
+            <FieldError name="email" />
             {emailRequired ? (
               <span className="provider-apply-help">
                 Başvuruyu hesabınıza bağlayan bağlantıyı bu adrese göndereceğiz.
@@ -163,6 +170,8 @@ export function ProviderApplicationFields({
             provinces={provinces}
             cityName="city"
             districtName="district"
+            cityError={<FieldError name="city" />}
+            districtError={<FieldError name="district" />}
             labels={{
               city: (
                 <>
@@ -188,6 +197,7 @@ export function ProviderApplicationFields({
               name="addressNote"
               placeholder="Müşterilerin sizi bulması için ek bilgi"
             />
+            <FieldError name="addressNote" />
           </label>
         </div>
       </section>
@@ -226,6 +236,7 @@ export function ProviderApplicationFields({
             select: 'sel',
           }}
         />
+        <FieldError name="serviceAreas" />
       </section>
     </>
   );
