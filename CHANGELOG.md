@@ -6,6 +6,20 @@ are in [docs/release.md](docs/release.md).
 
 ## Unreleased
 
+### Security
+
+- U-01: a customer's address note reaches only the provider whose offer was
+  accepted, through the contact-sharing reveal. Before an offer, eligible
+  providers see city, district, neighbourhood and that a note exists. The
+  disclosure page says the same and moves to `taktic-2026-12-v2`, so an open
+  request accepted under v1 asks its customer once more; a match made under v1
+  keeps the note closed. A deployment with its own disclosure text must state
+  this too.
+- U-07: "Çıkış yap" in the session-expiry warning (web and admin) ends the
+  session on the server; it used to leave the screen with the cookie still valid.
+- A-01: switching a customer or staff account off, or back on, ends all of its
+  sessions, so an old cookie cannot return with a reactivated account.
+
 ### Added
 
 - ADMIN-MFA-001: every staff sign-in asks for a code from an authenticator

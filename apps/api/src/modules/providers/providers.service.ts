@@ -3352,7 +3352,11 @@ function toProviderRequestDetail(
     city: request.city,
     district: request.district,
     neighborhood: request.neighborhood,
-    addressNote: request.addressNote,
+    // U-01: the address note is not here. Every eligible provider reads this
+    // before offering, and the note can say exactly where the customer lives.
+    // Only its existence is told; the text opens to the accepted offer's owner
+    // in the contact-sharing payload (ContactSharingService).
+    hasAddressNote: Boolean(request.addressNote?.trim()),
     deliveryMode: request.deliveryMode,
     budgetMin: request.budgetMin,
     budgetMax: request.budgetMax,

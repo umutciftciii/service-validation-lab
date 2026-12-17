@@ -2,6 +2,7 @@
 
 import { safeRedirectPathOrNull } from '@taktic/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { LogoutButton } from './logout-button';
 import { announceSessionEnded, onSessionEnded } from './session-channel';
 
 /**
@@ -83,6 +84,7 @@ export function SessionGuard({
   const endedRef = useRef(false);
   const lastTouchRef = useRef<number>(-Infinity);
 
+  /** Leaves the screen of a session the server has already ended. Revokes nothing. */
   const endSession = useCallback(() => {
     if (endedRef.current) {
       return;
@@ -300,14 +302,23 @@ export function SessionGuard({
           >
             {extending ? 'Sürdürülüyor…' : 'Oturuma devam et'}
           </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            data-testid="session-warning-logout"
-            onClick={endSession}
+          {/*
+            U-07: a real sign-out, through the same `POST /logout` as the menu.
+            `endSession` only leaves the screen: it is for a session the server
+            has already ended, and this one is still alive. The ref stops a poll
+            that lands mid-submit from replacing this navigation.
+          */}
+          <form
+            method="post"
+            action="/logout"
+            onSubmit={() => {
+              endedRef.current = true;
+            }}
           >
-            Çıkış yap
-          </button>
+            <LogoutButton className="btn btn-secondary" testId="session-warning-logout">
+              Çıkış yap
+            </LogoutButton>
+          </form>
         </div>
       </div>
     </div>
