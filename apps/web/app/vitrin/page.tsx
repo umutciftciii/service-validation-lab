@@ -64,7 +64,7 @@ export default async function ShowcaseDirectoryPage({ searchParams }: ShowcaseDi
   const selectedProvince = provinces.find((province) => province.name === city) ?? null;
 
   return (
-    <main className="lp-section">
+    <main id="icerik" className="lp-section">
       <div className="lp-container">
         <nav className="pdash-crumbs" aria-label="Breadcrumb">
           <Link href="/">Ana sayfa</Link>

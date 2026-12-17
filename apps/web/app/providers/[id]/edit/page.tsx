@@ -19,6 +19,9 @@ import { ProviderStatusNotice } from '../../provider-status-notice';
 import { ProviderShell } from '../../provider-shell';
 import { readCreditBalance } from '../../provider-data';
 import { ServiceAreaDeliveryNote } from '../../service-area-delivery-note';
+import { privatePageMetadata } from '../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Profili düzenle');
 
 type ProviderEditPageProps = {
   params: Promise<{ id: string }>;

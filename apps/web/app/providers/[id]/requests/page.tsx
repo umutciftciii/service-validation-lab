@@ -27,6 +27,9 @@ import {
   RequestListRefusalNotice,
   type RequestListRefusal,
 } from '../../request-list-refusal';
+import { privatePageMetadata } from '../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Uygun talepler');
 
 type ProviderRequestsPageProps = {
   params: Promise<{ id: string }>;

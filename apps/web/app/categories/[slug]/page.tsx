@@ -154,7 +154,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   const formPath = `/categories/${slug}${formQuery ? `?${formQuery}` : ''}`;
 
   return (
-    <main className="req-page">
+    <main id="icerik" className="req-page">
       <JsonLd data={structuredOrigin ? categoryServiceSchema(structuredOrigin, category) : null} />
       <JsonLd
         data={

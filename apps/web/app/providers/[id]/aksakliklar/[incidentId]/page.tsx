@@ -13,6 +13,9 @@ import { SERVICE_ISSUE_REASON_LABELS } from '../../../../../lib/service-issue';
 import { ProviderShell } from '../../../provider-shell';
 import { readCreditBalance } from '../../../provider-data';
 import { IncidentResponseForm } from './response-form';
+import { privatePageMetadata } from '../../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Aksaklık kaydı');
 
 type ProviderIncidentDetailPageProps = {
   params: Promise<{ id: string; incidentId: string }>;

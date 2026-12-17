@@ -129,6 +129,7 @@ const FAMILIES: Record<string, TransactionalEmailTemplate[]> = {
   ],
   'review/moderasyon': [
     'review-invitation',
+    'message-unread',
     'review-received',
     'review-removed',
     'review-report-new-for-support',

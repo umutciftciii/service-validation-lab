@@ -5,11 +5,13 @@ import {
   loadUnreadMessageCount,
   type AuthUser,
   type ProviderStatus,
+  type ShowcaseProviderLead,
   type ShowcasePublicationList,
 } from '../../lib/api';
+import { providerAlerts } from '../../lib/panel-alerts';
+import type { ProviderIncidentList } from '../../lib/provider-incidents';
 import { statusLabel } from '../../lib/request-formatters';
 import {
-  IconBell,
   IconChevronDown,
   IconCoins,
   IconCompass,
@@ -18,13 +20,14 @@ import {
   IconPackage,
   IconMessage,
   IconProfile,
-  IconSearch,
   IconSend,
   IconShield,
   IconStar,
   IconStore,
 } from '../landing-icons';
+import { DisclosureMenu } from '../disclosure-menu';
 import { PanelDrawer } from '../panel-drawer';
+import { PanelBell, PanelSearch, PanelSearchLink } from '../panel-topbar';
 import { LogoutButton } from '../session/logout-button';
 import { SessionGuard } from '../session/session-guard';
 
@@ -41,7 +44,8 @@ type ProviderShellActive =
   | 'credits'
   | 'subscriptions'
   | 'packages'
-  | 'profile';
+  | 'profile'
+  | 'search';
 
 type ProviderShellProps = {
   user: AuthUser;
@@ -100,6 +104,7 @@ export async function ProviderShell({
   const showcaseHref = providerId ? `/providers/${providerId}/vitrin` : null;
   const showcaseLeadsHref = providerId ? `/providers/${providerId}/vitrin/talepler` : null;
   const profileHref = providerId ? `/providers/${providerId}` : null;
+  const searchHref = providerId ? `/providers/${providerId}/ara` : null;
   const unread = await loadUnreadMessageCount();
   /*
    * Asked here rather than passed in by twelve screens, for the reason the
@@ -110,6 +115,22 @@ export async function ProviderShell({
    */
   const showcaseLeadsVisible =
     hasShowcaseHistory ?? (providerId ? await loadShowcaseHistory(providerId) : false);
+  // The bell's two other lists. Null is "could not be read"; a business with no
+  // vitrin history has no leads to ask about.
+  const [leads, incidents] = await Promise.all([
+    providerId && showcaseLeadsVisible
+      ? apiFetch<{ leads: ShowcaseProviderLead[] }>(`/providers/${providerId}/showcase/leads`).then(
+          (result) => result.leads,
+          () => null,
+        )
+      : null,
+    providerId
+      ? apiFetch<ProviderIncidentList>(`/providers/${providerId}/incidents`).then(
+          (result) => result.items,
+          () => null,
+        )
+      : null,
+  ]);
 
   const navItems: ReadonlyArray<{
     key: ProviderShellActive;
@@ -289,25 +310,16 @@ export async function ProviderShell({
 
   const topbar = (
     <>
-      <div className="pdash-topbar-search" role="search" aria-label="Genel arama (yakında)">
-        <IconSearch size={16} />
-        <input
-          type="search"
-          placeholder="Talep, teklif veya referans no..."
-          disabled
-          aria-disabled="true"
-        />
-      </div>
+      {searchHref ? (
+        <PanelSearch prefix="pdash" action={searchHref} placeholder="Talep, teklif veya referans no..." />
+      ) : null}
       <div className="pdash-topbar-actions">
-        <span
-          className="pdash-icon-btn"
-          role="button"
-          aria-label="Bildirimler (yakında)"
-          aria-disabled="true"
-          title="Yakında"
-        >
-          <IconBell size={16} />
-        </span>
+        {searchHref ? <PanelSearchLink prefix="pdash" action={searchHref} /> : null}
+        <PanelBell
+          prefix="pdash"
+          alerts={providerAlerts({ providerId: providerId ?? null, unreadMessages: unread?.total ?? null, leads, incidents })}
+          unavailable={unread === null || (Boolean(providerId) && incidents === null)}
+        />
         <ProviderUserMenu
           user={user}
           display={display}
@@ -353,7 +365,7 @@ function ProviderUserMenu({
   profileHref,
 }: ProviderUserMenuProps) {
   return (
-    <details className="pdash-user">
+    <DisclosureMenu className="pdash-user">
       <summary className="pdash-user-summary" aria-label="Kullanıcı menüsü">
         <span className="pdash-avatar" aria-hidden="true">
           {initials}
@@ -363,18 +375,18 @@ function ProviderUserMenu({
           <IconChevronDown size={12} />
         </span>
       </summary>
-      <div className="pdash-user-menu" role="menu">
+      <div className="pdash-user-menu" data-account-menu>
         <div className="pdash-user-info">
           <div className="pdash-user-info-name">{display}</div>
           {user.email ? <div className="pdash-user-info-meta">{user.email}</div> : null}
           <div className="pdash-user-info-role">Hizmet Veren</div>
         </div>
         <div className="pdash-user-divider" />
-        <Link className="pdash-user-link" href={profileHref ?? '/providers/me'} role="menuitem">
+        <Link className="pdash-user-link" href={profileHref ?? '/providers/me'}>
           Profilim
         </Link>
         {creditsHref ? (
-          <Link className="pdash-user-link" href={creditsHref} role="menuitem">
+          <Link className="pdash-user-link" href={creditsHref}>
             Kredilerim
           </Link>
         ) : null}
@@ -390,7 +402,7 @@ function ProviderUserMenu({
           </LogoutButton>
         </form>
       </div>
-    </details>
+    </DisclosureMenu>
   );
 }
 

@@ -36,6 +36,9 @@ import { ReportDialog } from './report-dialog';
 import { DeliveryModeBadge } from '../../../../request-fields/delivery-mode-badge';
 import { DistrictWideLocationTag } from '../../../../request-fields/district-wide-location-tag';
 import { DiscardOfferDraft, OfferFormDraft } from '../../../offer-form-draft';
+import { privatePageMetadata } from '../../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Talep detayı');
 
 type ProviderRequestDetailPageProps = {
   params: Promise<{ id: string; requestId: string }>;
@@ -189,7 +192,7 @@ export default async function ProviderRequestDetailPage({
               <div className="pdash-table-head">
                 <h2>Kategori soruları</h2>
               </div>
-              <div className="pdash-table-scroll">
+              <div className="pdash-table-scroll" role="region" aria-label="Talep bilgileri tablosu" tabIndex={0}>
                 <table className="pdash-table">
                   <tbody>
                     {request.answers.map((answer) => (
@@ -239,7 +242,7 @@ export default async function ProviderRequestDetailPage({
             <div className="pdash-table-head">
               <h2>Kalite kırılımı</h2>
             </div>
-            <div className="pdash-table-scroll">
+            <div className="pdash-table-scroll" role="region" aria-label="Talep bilgileri tablosu" tabIndex={0}>
               <table className="pdash-table">
                 <thead>
                   <tr>

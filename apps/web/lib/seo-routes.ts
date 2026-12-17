@@ -47,7 +47,7 @@ export type IndexableRoute = (typeof INDEXABLE_ROUTES)[number];
  */
 const FUNCTIONAL_QUERY: Record<IndexableRoute, readonly string[]> = {
   '/': [],
-  '/categories': ['q'],
+  '/categories': ['q', 'sekil'],
   '/categories/:slug': ['entry', 'r'],
   '/isletme/:id': ['cursor'],
   '/vitrin': ['il', 'ilce'],

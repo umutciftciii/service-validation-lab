@@ -40,6 +40,9 @@ import {
   SERVICE_ISSUE_REASON_LABELS,
 } from '../../../../lib/service-issue';
 import type { CustomerMatchRoundHistory } from '../../../../lib/api';
+import { privatePageMetadata } from '../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Gelen teklifler');
 
 type RequestOffersPageProps = {
   params: Promise<{ id: string }>;
@@ -190,7 +193,7 @@ export default async function RequestOffersPage({ params, searchParams }: Reques
             <span className="cdash-offer-sub">{requestReference}</span>
           </div>
 
-          <h2 className="cdash-summary-title">{summary?.category?.name ?? 'Talep detayı'}</h2>
+          <h1 className="cdash-summary-title">{summary?.category?.name ?? 'Talep detayı'}</h1>
 
           <div className="cdash-summary-meta">
             <span>

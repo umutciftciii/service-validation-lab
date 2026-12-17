@@ -14,6 +14,9 @@ import { readCreditBalance } from '../../../provider-data';
 import { SALES_CLOSED_TEXT } from '../../package-purchases/sales-closed';
 import { SHOWCASE_ERROR_MESSAGES } from '../showcase-errors';
 import { PackagePicker } from './package-picker';
+import { privatePageMetadata } from '../../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Vitrin paketi al');
 
 type Props = {
   params: Promise<{ id: string }>;

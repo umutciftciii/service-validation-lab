@@ -35,6 +35,7 @@ const TRUNCATED_TABLES = [
   'SupportTicket',
   'PaymentWebhookEvent',
   'ContactRevealEvent',
+  'NotificationDeliveryEvent',
   'NotificationLog',
   'PhoneVerification',
   'ProviderCreditTransaction',

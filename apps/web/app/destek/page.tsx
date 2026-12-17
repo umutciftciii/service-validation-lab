@@ -10,6 +10,9 @@ import {
 } from '../../lib/api';
 import { IconArrowRight, IconPlus } from '../landing-icons';
 import { PanelShell } from '../panel-shell';
+import { privatePageMetadata } from '../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Destek taleplerim');
 
 type SupportPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

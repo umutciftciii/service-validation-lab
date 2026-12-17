@@ -44,6 +44,7 @@ import { CancelRequestForm, type CancelOfferCounts } from './cancel-request-form
 import { requestDeliveryItems } from './request-delivery';
 import { DataTable, type DataColumn } from '../../../components/data-table';
 import { DetailHeader } from '../../../components/detail-header';
+import { NotificationHistoryLink } from '../../../components/notification-history-link';
 import { EmptyState } from '../../../components/empty-state';
 import { InfoPopover } from '../../../components/info-popover';
 import { KeyValueList } from '../../../components/key-value-list';
@@ -384,8 +385,9 @@ export default async function RequestDetailPage({ params, searchParams }: Reques
       : []),
   ];
 
+  const canReadNotifications = can('NOTIFICATION_LOGS_READ');
   const headerActions =
-    canReadOffers || canRecalculateQuality || request.customerPhone ? (
+    canReadOffers || canRecalculateQuality || canReadNotifications || request.customerPhone ? (
       <>
         {request.customerPhone ? (
           <a className="btn btn-secondary btn-sm" href={`tel:${request.customerPhone}`}>
@@ -397,6 +399,7 @@ export default async function RequestDetailPage({ params, searchParams }: Reques
             Teklifleri görüntüle
           </Link>
         ) : null}
+        {canReadNotifications ? <NotificationHistoryLink subject={{ requestId: request.id }} /> : null}
         {canRecalculateQuality ? (
           <form action={recalculateRequestQualityAction}>
             <input type="hidden" name="id" value={request.id} />

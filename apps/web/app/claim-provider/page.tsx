@@ -2,6 +2,9 @@ import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { CLAIM_TOKEN_COOKIE, isProviderClaimEnabled } from '../../lib/provider-claim';
 import { PasswordFields } from '../password-criteria';
+import { privatePageMetadata } from '../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('İşletme başvurusunu bağla');
 
 const apiUrl =
   process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
@@ -195,7 +198,7 @@ export default async function ClaimProviderPage({ searchParams }: ClaimPageProps
 
 function ClaimShell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <main>
+    <main id="icerik">
       <div className="page-narrow">
         <section className="card" style={{ margin: 0, padding: 32 }}>
           <h1 className="page-title" style={{ marginTop: 0 }}>

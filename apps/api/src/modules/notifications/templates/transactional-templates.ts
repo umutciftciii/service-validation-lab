@@ -213,6 +213,9 @@ export const TRANSACTIONAL_EMAIL_TEMPLATES = [
   // its own session; a mail that quoted it would put a customer's words in a
   // provider's inbox and a reporter's words next to the review they reported.
   'review-invitation',
+  // N-01: messages the recipient has not read for a while. Who wrote and where
+  // to read it; never a word of the message.
+  'message-unread',
   'review-received',
   'review-report-new-for-support',
   'review-removed',
@@ -437,6 +440,8 @@ export function transactionalSubject(
       return withSuffix('Yeni iletişim mesajı', text(data.topicLabel));
     case 'review-invitation':
       return withSuffix('İşiniz tamamlandı — hizmet vereni değerlendirin', text(data.businessName));
+    case 'message-unread':
+      return withSuffix('Okunmamış mesajınız var', text(data.requestNumber));
     case 'review-received':
       return withSuffix('Yeni değerlendirme aldınız', text(data.requestNumber));
     case 'review-report-new-for-support':
@@ -646,6 +651,8 @@ export function buildDocument(
       return contactMessageNewForSupport(subject, fullName, data);
     case 'review-invitation':
       return reviewInvitation(subject, fullName, data);
+    case 'message-unread':
+      return messageUnread(subject, fullName, data);
     case 'review-received':
       return reviewReceived(subject, fullName, data);
     case 'review-report-new-for-support':
@@ -2351,6 +2358,39 @@ function reviewInvitation(subject: string, fullName: string, data: Data): EmailD
       ),
       spacer(24),
       cta('Değerlendir', text(data.reviewUrl), 'primary'),
+    ]),
+  };
+}
+
+// ────────────── N-01 · an unread message → the one who has not read it ───────
+
+/** Who wrote, about which request, and where to read it. The text stays in the conversation. */
+function messageUnread(subject: string, fullName: string, data: Data): EmailDocument {
+  const senderName = text(data.senderName) ?? 'Karşı taraf';
+
+  return {
+    subject,
+    preheader: `${senderName} size mesaj yazdı.`,
+    audience: data.side === 'PROVIDER' ? 'HİZMET VEREN' : 'HİZMET ALAN',
+    kicker: 'Mesajlar',
+    heading: 'Okunmamış mesajınız var',
+    fullName,
+    accountUrl: text(data.accountUrl),
+    blocks: compact([
+      paragraph(
+        `${senderName}, eşleşen işinizle ilgili size mesaj yazdı ve henüz okumadınız. ` +
+          'Mesajı okumak ve yanıtlamak için konuşmayı açın.',
+      ),
+      spacer(4),
+      dataTable([
+        row('Talep', text(data.requestNumber)),
+        row('Hizmet', text(data.categoryName)),
+        row('Yazan', senderName),
+      ]),
+      spacer(24),
+      cta('Mesajı oku', text(data.threadUrl), 'primary'),
+      spacer(16),
+      paragraph('Konuşmayı açana kadar bu mesajlar için yeniden e-posta göndermeyiz.'),
     ]),
   };
 }

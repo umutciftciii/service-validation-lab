@@ -12,12 +12,23 @@ import {
   formatDate,
   formatTime,
 } from '../../../../lib/api';
+import {
+  filterPurchases,
+  isPurchaseFilterActive,
+  purchaseFilterQuery,
+  PURCHASE_STATUSES,
+  readPurchaseFilter,
+  type PurchaseFilterQuery,
+} from '../../../../lib/purchase-filter';
 import { ProviderShell } from '../../provider-shell';
 import { providerStatusBadgeClass } from '../../provider-ui';
+import { privatePageMetadata } from '../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Paket geçmişim');
 
 type ProviderPackagePurchasesPageProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<PurchaseFilterQuery>;
 };
 
 export default async function ProviderPackagePurchasesPage({
@@ -25,7 +36,7 @@ export default async function ProviderPackagePurchasesPage({
   searchParams,
 }: ProviderPackagePurchasesPageProps) {
   const { id } = await params;
-  const { q } = await searchParams;
+  const filter = readPurchaseFilter(await searchParams);
   const user = await getCurrentUser();
   if (!user) {
     redirect(`/login?redirectTo=/providers/${id}/package-purchases`);
@@ -55,21 +66,9 @@ export default async function ProviderPackagePurchasesPage({
 
   const credits = creditsResult.status === 'fulfilled' ? creditsResult.value : null;
 
-  const allPurchases = [...purchases].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-  const searchQuery = (q ?? '').trim().toLocaleLowerCase('tr-TR');
-  const filteredPurchases = searchQuery
-    ? allPurchases.filter((p) => {
-        const haystack = [
-          p.packageNameSnapshot,
-          p.purchaseNumber ?? '',
-          p.mockPaymentReference ?? '',
-        ]
-          .join(' ')
-          .toLocaleLowerCase('tr-TR');
-        return haystack.includes(searchQuery);
-      })
-    : allPurchases;
+  const allPurchases = purchases;
+  const filteredPurchases = filterPurchases(purchases, filter);
+  const filtering = isPurchaseFilterActive(filter);
 
   const paidPurchases = allPurchases.filter((p) => p.status === 'PAID');
   const totalCreditsLoaded = paidPurchases.reduce((sum, p) => sum + p.creditAmountSnapshot, 0);
@@ -117,14 +116,17 @@ export default async function ProviderPackagePurchasesPage({
             Önceki paket satın alımlarınızı ve ödeme detaylarınızı buradan görüntüleyin.
           </p>
         </div>
-        <span
-          className="pdash-btn pdash-btn-secondary"
-          role="button"
-          aria-disabled="true"
-          title="Yakında"
-        >
-          <span aria-hidden="true">⬇</span> Tümünü İndir
-        </span>
+        {filteredPurchases.length > 0 ? (
+          // A plain link, not next/link: the target is a file, not a screen.
+          <a
+            className="pdash-btn pdash-btn-secondary"
+            href={`/providers/${id}/package-purchases/disa-aktar${purchaseFilterQuery(filter)}`}
+            download
+            data-testid="purchases-export"
+          >
+            <span aria-hidden="true">⬇</span> {filtering ? 'Listeyi indir (CSV)' : 'Tümünü indir (CSV)'}
+          </a>
+        ) : null}
       </header>
 
       <section className="pdash-stat-grid" aria-label="Paket geçmişi özetleri">
@@ -147,78 +149,39 @@ export default async function ProviderPackagePurchasesPage({
         </div>
       </section>
 
-      <form
-        method="get"
-        role="search"
-        aria-label="Paket geçmişi araması"
-        style={{
-          display: 'flex',
-          gap: 12,
-          alignItems: 'center',
-          background: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: 12,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            flex: 1,
-            minWidth: 220,
-            background: 'var(--color-surface)',
-            border: '1px solid var(--color-divider)',
-            padding: '10px 14px',
-            color: 'var(--color-neutral-700)',
-            fontSize: 13,
-          }}
-        >
-          <input
-            name="q"
-            defaultValue={q ?? ''}
-            placeholder="Referans no veya paket ara..."
-            style={{
-              flex: 1,
-              border: 0,
-              background: 'transparent',
-              font: 'inherit',
-              color: 'var(--text)',
-              outline: 'none',
-              minWidth: 0,
-            }}
-          />
-        </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {searchQuery ? (
-            <Link
-              className="pdash-btn pdash-btn-ghost pdash-btn-sm"
-              href={`/providers/${id}/package-purchases`}
-            >
+      <form className="pdash-filters" method="get" role="search" aria-label="Paket geçmişi filtreleri">
+        <label className="pdash-filter-field">
+          <span>Ara</span>
+          <input type="search" name="q" defaultValue={filter.q} placeholder="Referans no veya paket" />
+        </label>
+        <label className="pdash-filter-field">
+          <span>Durum</span>
+          <select name="durum" defaultValue={filter.status ?? ''}>
+            <option value="">Tümü</option>
+            {PURCHASE_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {statusLabel(status)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="pdash-filter-field">
+          <span>Başlangıç</span>
+          <input type="date" name="bas" defaultValue={filter.from ?? ''} />
+        </label>
+        <label className="pdash-filter-field">
+          <span>Bitiş</span>
+          <input type="date" name="son" defaultValue={filter.to ?? ''} />
+        </label>
+        <div className="pdash-filter-actions">
+          {filtering ? (
+            <Link className="pdash-btn pdash-btn-secondary pdash-btn-sm" href={`/providers/${id}/package-purchases`}>
               Temizle
             </Link>
           ) : null}
           <button className="pdash-btn pdash-btn-primary pdash-btn-sm" type="submit">
-            Ara
-          </button>
-          <span
-            className="pdash-btn pdash-btn-secondary pdash-btn-sm"
-            role="button"
-            aria-disabled="true"
-            title="Yakında"
-          >
             Filtrele
-          </span>
-          <span
-            className="pdash-btn pdash-btn-secondary pdash-btn-sm"
-            role="button"
-            aria-disabled="true"
-            title="Yakında"
-          >
-            Tarih
-          </span>
+          </button>
         </div>
       </form>
 
@@ -232,7 +195,7 @@ export default async function ProviderPackagePurchasesPage({
         </div>
       ) : (
         <section className="pdash-table-card">
-          <div className="pdash-table-scroll">
+          <div className="pdash-table-scroll" role="region" aria-label="Satın almalar tablosu" tabIndex={0}>
             <table className="pdash-table">
               <thead>
                 <tr>
@@ -251,7 +214,7 @@ export default async function ProviderPackagePurchasesPage({
                       colSpan={6}
                       style={{ textAlign: 'center', color: 'var(--muted)', padding: 32 }}
                     >
-                      Arama kriterinize uyan satın alma yok.
+                      Bu filtreye uyan satın alma yok.
                     </td>
                   </tr>
                 ) : (
@@ -322,8 +285,9 @@ export default async function ProviderPackagePurchasesPage({
               fontSize: 13,
             }}
           >
-            Toplam {filteredPurchases.length} kayıttan 1 - {filteredPurchases.length} arası
-            gösteriliyor
+            {filtering
+              ? `${allPurchases.length} kayıttan ${filteredPurchases.length} tanesi gösteriliyor`
+              : `${allPurchases.length} kayıt`}
           </div>
         </section>
       )}

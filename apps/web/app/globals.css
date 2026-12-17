@@ -37,7 +37,14 @@
   --color-bg: #f3f2f2;
   --color-surface: #eae9e9;
   --color-text: #201e1d;
-  --color-accent: #ec3013;
+  --color-white: #ffffff;
+  /*
+   * The brand red, one step deeper than the logo's #ec3013 (U-12). It carries
+   * small text — button labels, links, kickers — and the logo's value reaches
+   * only 3.76:1 against --color-bg where 4.5:1 is the line. This one clears it
+   * against both grounds, as text and under text.
+   */
+  --color-accent: #c4240a;
   --color-accent-2: #e15b47;
   --color-divider: color-mix(in srgb, #201e1d 40%, transparent);
 
@@ -107,7 +114,7 @@
   --text: var(--color-text);
   --text-2: var(--color-neutral-800);
   --muted: var(--color-neutral-700);
-  --muted-2: var(--color-neutral-600);
+  --muted-2: var(--color-neutral-700);
   --border: var(--color-divider);
   --border-2: var(--color-neutral-300);
   --primary: var(--color-accent);
@@ -197,6 +204,16 @@ a:hover {
   text-decoration: underline;
 }
 
+/*
+ * A link inside a sentence is underlined: its colour alone does not stand out
+ * enough from the words around it (U-12). Breadcrumbs and menus are lists of
+ * links, where nothing has to be told apart.
+ */
+:is(p, dd, small):not(.pdash-crumbs) a:not([class]),
+:is(.pdash-notice, .cdash-notice, .notice, .provider-apply-notice, .checkbox-line) a:not([class]) {
+  text-decoration: underline;
+}
+
 img {
   display: block;
   max-width: 100%;
@@ -235,7 +252,7 @@ main {
  * Screens that were not part of the handoff (success, activation, claim) keep
  * this generic page frame; it now speaks Modernist rather than the old card UI.
  */
-main:not(.auth-screen):not(.cat-page):not(.req-page) {
+main:not(.auth-screen):not(.cat-page):not(.req-page):not(.panel-main):not(.home-main):not(.provider-apply-shell) {
   max-width: var(--wrap);
   margin: 0 auto;
   padding: var(--space-8) var(--wrap-pad) 64px;
@@ -277,7 +294,7 @@ main:not(.auth-screen):not(.cat-page):not(.req-page) {
  */
 .brand-word { text-transform: none; }
 
-.lp-eyebrow-light { color: var(--color-accent-300); }
+.lp-eyebrow-light { color: var(--color-accent-200); }
 
 .hr,
 .cdash-summary-divider,
@@ -382,7 +399,7 @@ main:not(.auth-screen):not(.cat-page):not(.req-page) {
 .provider-apply-submit:hover,
 .cat-page-empty-cta:hover,
 .start-choice-continue:hover {
-  background: var(--color-accent-600);
+  background: var(--color-accent-700);
   border-color: var(--color-accent-600);
   color: var(--color-bg);
 }
@@ -1414,6 +1431,9 @@ input[readonly] {
 .provider-apply-breadcrumbs a {
   color: var(--color-neutral-700);
 }
+
+.provider-apply-hero .breadcrumbs,
+.provider-apply-hero .breadcrumbs a { color: var(--color-neutral-300); }
 
 .breadcrumbs a:hover,
 .pdash-crumbs a:hover,
@@ -2923,7 +2943,7 @@ input[readonly] {
 
 .lp-comp-card:last-child { border-right: 0; }
 
-.lp-comp-legacy { color: var(--color-neutral-600); }
+.lp-comp-legacy { color: var(--color-neutral-700); }
 
 .lp-comp-head {
   display: flex;
@@ -3305,13 +3325,13 @@ input[readonly] {
   border-right: 1px solid var(--color-divider);
   border-bottom: 3px solid transparent;
   cursor: pointer;
-  opacity: 0.45;
+  color: var(--color-neutral-700);
 }
 
 .step-tab:last-child { border-right: 0; }
 
 .step-tab.is-active {
-  opacity: 1;
+  color: var(--color-text);
   border-bottom-color: var(--color-accent);
 }
 
@@ -4174,7 +4194,7 @@ input[readonly] {
 }
 
 .cdash-cta:hover,
-.pdash-cta:hover { background: var(--color-accent-600); color: var(--color-bg); text-decoration: none; }
+.pdash-cta:hover { background: var(--color-accent-700); color: var(--color-bg); text-decoration: none; }
 
 /* Provider credit box. */
 .pdash-credit-box {
@@ -4242,7 +4262,7 @@ input[readonly] {
 
 .cdash-nav-item.is-disabled,
 .pdash-nav-item.is-disabled {
-  color: var(--color-neutral-600);
+  color: var(--color-neutral-700);
   cursor: not-allowed;
 }
 
@@ -4359,32 +4379,158 @@ input[readonly] {
   height: 34px;
   border: 1px solid var(--color-divider);
   color: var(--color-neutral-700);
-  cursor: default;
+  cursor: pointer;
+  list-style: none;
 }
 
-.cdash-icon-dot,
-.pdash-icon-dot {
+.cdash-icon-btn::-webkit-details-marker,
+.pdash-icon-btn::-webkit-details-marker { display: none; }
+
+.cdash-icon-btn:hover,
+.pdash-icon-btn:hover { color: var(--color-text); border-color: var(--color-text); }
+
+.panel-search-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-right: calc(-1 * var(--space-2));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-neutral-700);
+  cursor: pointer;
+}
+
+.panel-search-submit:hover { color: var(--color-text); }
+
+/* Below 1024px only, where the field itself is not in the bar. */
+.cdash-icon-btn.panel-search-link,
+.pdash-icon-btn.panel-search-link { display: none; }
+
+.panel-bell { position: relative; }
+
+.panel-bell-count {
   position: absolute;
-  top: -3px;
-  right: -3px;
-  width: 7px;
-  height: 7px;
+  top: -7px;
+  right: -7px;
+  min-width: 18px;
+  padding: 0 4px;
   background: var(--color-accent);
+  color: var(--color-white);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
 }
 
-.cdash-main > *:not(.cdash-topbar),
-.pdash-main > *:not(.pdash-topbar) {
+.panel-bell-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  width: min(300px, calc(100vw - 32px));
+  padding: var(--space-3);
+  background: var(--color-bg);
+  border: 2px solid var(--color-text);
+  box-shadow: var(--shadow-md);
+}
+
+.panel-bell-title {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-heading);
+  font-weight: var(--font-heading-weight);
+  font-size: 14px;
+}
+
+.panel-bell-empty { margin: 0; font-size: 13px; color: var(--color-neutral-700); }
+
+.panel-bell-list { list-style: none; margin: 0; padding: 0; }
+
+.panel-bell-list li + li { border-top: 1px solid var(--color-divider); }
+
+.panel-bell-list a {
+  display: block;
+  padding: 10px 0;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--color-text);
+}
+
+.panel-search-form { max-width: 640px; }
+
+.panel-search-row { display: flex; gap: var(--space-2); margin-top: 6px; }
+
+.panel-search-row .inp { flex: 1; min-width: 0; }
+
+.panel-search-heading { margin-top: var(--space-6); font-size: 20px; }
+
+/* The meta line wraps under the title on a phone; it starts where the title does. */
+@media (max-width: 640px) {
+  .panel-search-heading + .cdash-history .cdash-history-time { width: 100%; margin-left: 0; text-align: left; }
+}
+
+.cat-rail-list { list-style: none; margin: 0; padding: 0; }
+
+.cat-rail-list a { display: block; padding: 6px 0; font-size: 14px; color: var(--color-text); }
+
+.cat-rail-list a[aria-current] {
+  font-family: var(--font-heading);
+  font-weight: var(--font-heading-weight);
+  text-decoration: underline;
+}
+
+/*
+ * "Ana içeriğe geç" (U-12): out of sight until the keyboard reaches it, then a
+ * plain ink chip above everything.
+ */
+.skip-link {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skip-link:focus {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 10px 14px;
+  overflow: visible;
+  clip: auto;
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-weight: 700;
+}
+
+/* Focus lands here only to move the reading point; the whole page is no target. */
+main:focus { outline: none; }
+
+.panel-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.panel-main > * {
   margin-left: var(--space-8);
   margin-right: var(--space-8);
 }
 
-.cdash-main > *:nth-child(2),
-.pdash-main > *:nth-child(2) {
+.panel-main > *:first-child {
   margin-top: var(--space-8);
 }
 
-.cdash-main > *:last-child,
-.pdash-main > *:last-child { margin-bottom: 64px; }
+.panel-main > *:last-child { margin-bottom: 64px; }
 
 .cdash-page-back {
   display: inline-flex;
@@ -5410,7 +5556,8 @@ input[readonly] {
   font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  background: color-mix(in srgb, #f3f2f2 25%, transparent);
+  /* An outline, not a tint: lightening the red under 10px text loses the contrast. */
+  border: 1px solid currentColor;
 }
 
 .pkg-body { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
@@ -6132,16 +6279,20 @@ body.has-drawer-open {
     font-size: 15px;
   }
 
-  /*
-   * Both are disabled placeholders ("yakında") on every screen. On a phone they
-   * are nothing but width, so the compact bar is the hamburger, the panel name
-   * and the account menu.
-   */
+  /* The bar has no room for the field; the link beside the bell replaces it. */
   .cdash-topbar-search,
-  .pdash-topbar-search,
-  .cdash-icon-btn,
-  .pdash-icon-btn {
+  .pdash-topbar-search {
     display: none;
+  }
+
+  .cdash-icon-btn.panel-search-link,
+  .pdash-icon-btn.panel-search-link {
+    display: inline-flex;
+  }
+
+  .cdash-topbar-actions,
+  .pdash-topbar-actions {
+    gap: var(--space-2);
   }
 
   .cdash-topbar,
@@ -6162,8 +6313,7 @@ body.has-drawer-open {
     display: none;
   }
 
-  .cdash-main > *:not(.cdash-topbar),
-  .pdash-main > *:not(.pdash-topbar) {
+  .panel-main > * {
     margin-left: var(--space-4);
     margin-right: var(--space-4);
   }
@@ -6888,7 +7038,7 @@ body.has-drawer-open {
 .vitrin-choice input:checked { background: var(--color-accent); box-shadow: inset 0 0 0 2px var(--color-bg); }
 .vitrin-choice:has(input:checked) { border-color: var(--color-text); }
 .vitrin-choice:has(input:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-.vitrin-choice:has(input:disabled) { cursor: default; color: var(--color-neutral-600); }
+.vitrin-choice:has(input:disabled) { cursor: default; color: var(--color-neutral-700); }
 
 .vitrin-form-foot {
   display: flex;
