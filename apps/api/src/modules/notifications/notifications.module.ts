@@ -5,6 +5,7 @@ import { ConsoleSmsAdapter } from './console-sms.adapter';
 import { FileOutboxNotificationAdapter } from './file-outbox-notification.adapter';
 import { FileOutboxSmsAdapter } from './file-outbox-sms.adapter';
 import { EmailBrandingService } from './email-branding.service';
+import { CriticalMailOutbox } from './critical-mail-outbox.service';
 import { NotificationDispatcher } from './notification-dispatcher.service';
 import { NotificationPort } from './notification.port';
 import { RequestExpiryOutbox } from './request-expiry-outbox.service';
@@ -61,6 +62,7 @@ const smsAdapter = resolveSmsTransportKind() === 'file-outbox' ? FileOutboxSmsAd
     EmailBrandingService,
     NotificationDispatcher,
     TransactionalMailService,
+    CriticalMailOutbox,
     // The durable half of the request-expiry notice. Provided here, beside the
     // dispatcher and the mail service it is built from, so the request
     // lifecycle module reaches it the way it reaches everything else in this
@@ -92,6 +94,7 @@ const smsAdapter = resolveSmsTransportKind() === 'file-outbox' ? FileOutboxSmsAd
     EmailBrandingService,
     NotificationDispatcher,
     TransactionalMailService,
+    CriticalMailOutbox,
     RequestExpiryOutbox,
     ShowcaseLifecycleOutbox,
     RequestPublishOutbox,

@@ -51,7 +51,23 @@ export type IntentDeliveryResult = {
   failed: number;
   /** Claimed rows whose source could no longer be composed. Also FAILED. */
   unavailable: number;
+  /** The provider was refusing everybody: the rest was left owed for a later sweep. */
+  halted?: true;
 };
+
+/**
+ * MAIL-RELIABILITY-001. Whether a sweep should stop instead of spending the
+ * next message's attempt on the same refusal: at once when the provider says
+ * "slow down" or "quota", and on the second refusal in a row when it cannot be
+ * reached or does not accept this deployment.
+ */
+export function refusalCounter(): (errorCode: string | null) => boolean {
+  let unavailable = 0;
+  return (errorCode) => {
+    unavailable = errorCode === 'TRANSPORT_UNAVAILABLE' ? unavailable + 1 : 0;
+    return errorCode === 'RATE_LIMITED' || unavailable >= 2;
+  };
+}
 
 /**
  * One un-attempted intent.
@@ -145,14 +161,19 @@ export async function deliverPendingIntents(input: {
   mail: Pick<TransactionalMailService, 'composeRetryMessage'>;
   logger: Logger;
   templates: readonly TransactionalEmailTemplate[];
+  /** Only these transitions; every owed intent of the templates when absent. */
+  dedupeKeys?: readonly string[];
+  /** A pause between two sends, for a sweep that has time (the provider limits requests per second). */
+  paceMs?: number;
   limit: number;
   label: string;
 }): Promise<IntentDeliveryResult> {
-  const { prisma, dispatcher, mail, logger, templates, limit, label } = input;
+  const { prisma, dispatcher, mail, logger, templates, dedupeKeys, paceMs = 0, limit, label } = input;
   const result: IntentDeliveryResult = { claimed: 0, sent: 0, failed: 0, unavailable: 0 };
+  const providerRefuses = refusalCounter();
 
   const candidates = await prisma.notificationLog.findMany({
-    where: claimablePredicate(templates, new Date()),
+    where: { ...claimablePredicate(templates, new Date()), ...(dedupeKeys ? { dedupeKey: { in: [...dedupeKeys] } } : {}) },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     take: limit,
     select: { id: true, template: true, dedupeKey: true, maskedRecipient: true, firstSubmittedAt: true },
@@ -221,12 +242,18 @@ export async function deliverPendingIntents(input: {
     } else {
       result.failed += 1;
     }
+
+    if (providerRefuses(outcome.errorCode)) {
+      result.halted = true;
+      break;
+    }
+    if (paceMs > 0) await new Promise((resolve) => setTimeout(resolve, paceMs));
   }
 
   if (result.claimed > 0) {
     logger.log(
       `${label} outbox claimed=${result.claimed} sent=${result.sent} ` +
-        `failed=${result.failed} unavailable=${result.unavailable}`,
+        `failed=${result.failed} unavailable=${result.unavailable}${result.halted ? ' halted' : ''}`,
     );
   }
 

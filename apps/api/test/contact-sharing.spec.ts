@@ -545,8 +545,9 @@ describe('contact sharing — on, and what it demands first', () => {
     });
     expect(stored.contactDisclosureVersion).toBe(DISCLOSURE_VERSION);
     expect(stored.contactDisclosureAcceptedAt).not.toBeNull();
-    // The stored version comes from configuration, never from the client.
-    expect(created.body.contactDisclosureVersion).toBe(DISCLOSURE_VERSION);
+    // The stored version comes from configuration, never from the client, and
+    // the public answer does not repeat it.
+    expect(created.body).not.toHaveProperty('contactDisclosureVersion');
   });
 
   it('writes one complete audit event when the accept succeeds', async () => {

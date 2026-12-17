@@ -36,7 +36,7 @@ import {
 import { resolvePaymentProviderKind } from '../payments/payment-provider.config';
 import { CampaignEngineHooks } from '../campaigns/engine/campaign-engine.hooks';
 import { CreditsService } from '../credits/credits.service';
-import { TransactionalMailService } from '../notifications/transactional-mail.service';
+import { CriticalMailOutbox, enqueuePurchaseNotice } from '../notifications/critical-mail-outbox.service';
 import { NumberingService } from '../numbering/numbering.service';
 import type { AuthUser } from '../auth/auth.types';
 import { mayEmbed } from '../auth/embedded-permissions';
@@ -88,7 +88,7 @@ export class PackagePurchasesService implements OnModuleInit {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(CreditsService) private readonly creditsService: CreditsService,
     @Inject(NumberingService) private readonly numbering: NumberingService,
-    @Inject(TransactionalMailService) private readonly mail: TransactionalMailService,
+    @Inject(CriticalMailOutbox) private readonly criticalMail: CriticalMailOutbox,
     @Inject(ShowcasePlacementService) private readonly placements: ShowcasePlacementService,
     @Inject(ShowcaseEntitlementService)
     private readonly entitlements: ShowcaseEntitlementService,
@@ -285,9 +285,11 @@ export class PackagePurchasesService implements OnModuleInit {
     const payment = normalizeMockPayment(dto);
     const now = new Date();
 
+    let notices: string[] = [];
     const settled = await runSerializable(
       this.prisma,
       async (tx) => {
+        notices = [];
         const purchase = await tx.packagePurchase.findFirst({
           where: { id: purchaseId, providerId },
           include: packagePurchaseInclude,
@@ -315,7 +317,7 @@ export class PackagePurchasesService implements OnModuleInit {
         }
 
         if (payment.shouldFail) {
-          return tx.packagePurchase.update({
+          const declined = await tx.packagePurchase.update({
             where: { id: purchase.id },
             data: {
               status: PackagePurchaseStatus.FAILED,
@@ -325,6 +327,8 @@ export class PackagePurchasesService implements OnModuleInit {
             include: packagePurchaseInclude,
             omit: packagePurchaseOmit,
           });
+          notices = await enqueuePurchaseNotice(tx, purchase.id);
+          return declined;
         }
 
         /*
@@ -414,6 +418,7 @@ export class PackagePurchasesService implements OnModuleInit {
             omit: packagePurchaseOmit,
           });
           await this.campaignHooks.packagePaymentSucceeded(tx, purchase.providerId, purchase.id);
+          notices = await enqueuePurchaseNotice(tx, purchase.id);
           return paidShowcase;
         }
 
@@ -480,53 +485,26 @@ export class PackagePurchasesService implements OnModuleInit {
         // durable PENDING event, evaluated later by the worker.
         await this.campaignHooks.packagePaymentSucceeded(tx, purchase.providerId, purchase.id);
 
+        notices = await enqueuePurchaseNotice(tx, purchase.id);
         return paid;
       },
       { label: 'packagePurchases.mockPayProviderPurchase' },
     );
 
-    // After the commit, never inside it. A declined card returns FAILED and
-    // gets no receipt; a transaction that rolled back never reaches this line,
-    // so there is no message and no NotificationLog row for a settlement that
-    // did not happen. The service re-reads the committed rows and swallows its
-    // own transport failures, so nothing here can turn a loaded balance into a
-    // failed HTTP response.
-    if (settled.status === PackagePurchaseStatus.PAID) {
-      // The same two-receipts rule the webhook applies, for the same reason: a
-      // vitrin purchase's notice is about the placement being on the air, not
-      // about a balance that never moved. A package-first purchase produced no
-      // placement — it granted a right — and there is no receipt for that; the
-      // return screen tells the provider.
-      if (settled.kind === PackagePurchaseKind.SHOWCASE_PACKAGE) {
-        const placement = await this.prisma.showcasePlacement.findUnique({
-          where: { purchaseId: settled.id },
-          select: { id: true, offerAllowanceGrant: { select: { quotaTotal: true } } },
-        });
-
-        if (placement) {
-          if (placement.offerAllowanceGrant) {
-            logShowcaseAllowanceGranted(placement.id, placement.offerAllowanceGrant.quotaTotal);
-          }
-          await this.mail.sendShowcasePlacementActivated(placement.id);
-        } else {
-          // Package-first: the right's own notice. The method re-reads the
-          // committed rows and refuses anything but a PAID vitrin purchase
-          // with a right behind it.
-          await this.mail.sendShowcasePackagePaymentSucceeded(settled.id);
-        }
-      } else {
-        await this.mail.sendPackagePurchaseConfirmation(settled.id);
+    if (settled.status === PackagePurchaseStatus.PAID && settled.kind === PackagePurchaseKind.SHOWCASE_PACKAGE) {
+      const placement = await this.prisma.showcasePlacement.findUnique({
+        where: { purchaseId: settled.id },
+        select: { id: true, offerAllowanceGrant: { select: { quotaTotal: true } } },
+      });
+      if (placement?.offerAllowanceGrant) {
+        logShowcaseAllowanceGranted(placement.id, placement.offerAllowanceGrant.quotaTotal);
       }
-    } else if (
-      settled.status === PackagePurchaseStatus.FAILED &&
-      settled.kind === PackagePurchaseKind.SHOWCASE_PACKAGE
-    ) {
-      // The declined card. A real payment failure, so the provider is told —
-      // without the card, the reason or anything else about the attempt. The
-      // method itself refuses a purchase that failed before any payment page
-      // opened, which is this deployment's problem rather than the buyer's.
-      await this.mail.sendShowcasePackagePaymentFailed(settled.id);
     }
+
+    // After the commit, never inside it: a transaction that rolled back booked
+    // nothing, and a transport failure cannot turn a loaded balance into a
+    // failed HTTP response.
+    await this.criticalMail.deliverNow(notices);
 
     return settled;
   }
@@ -790,28 +768,25 @@ export class PackagePurchasesService implements OnModuleInit {
     }
 
     const now = new Date();
-    const updated = await this.prisma.packagePurchase.update({
-      where: { id },
-      data: {
-        status,
-        adminNote: normalizeNullableString(dto.adminNote),
-        ...(status === PackagePurchaseStatus.CANCELLED ? { cancelledAt: now } : {}),
-        ...(status === PackagePurchaseStatus.EXPIRED ? { expiredAt: now } : {}),
-      },
-      include: adminPurchaseInclude,
-      omit: packagePurchaseOmit,
+    // Booked with the write. Only a vitrin purchase an operator cancelled owes a
+    // message: the provider's checkout is not going to complete. An expiry
+    // simply lapsed. The admin note never travels.
+    const { updated, notices } = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.packagePurchase.update({
+        where: { id },
+        data: {
+          status,
+          adminNote: normalizeNullableString(dto.adminNote),
+          ...(status === PackagePurchaseStatus.CANCELLED ? { cancelledAt: now } : {}),
+          ...(status === PackagePurchaseStatus.EXPIRED ? { expiredAt: now } : {}),
+        },
+        include: adminPurchaseInclude,
+        omit: packagePurchaseOmit,
+      });
+      return { updated, notices: await enqueuePurchaseNotice(tx, id) };
     });
 
-    // After the write, and only for a vitrin purchase an operator cancelled:
-    // the provider's checkout is not going to complete, and they are told so.
-    // An expiry is not a failure — the checkout simply lapsed — and gets no
-    // message. The admin note never travels; the method does not select it.
-    if (
-      updated.status === PackagePurchaseStatus.CANCELLED &&
-      updated.kind === PackagePurchaseKind.SHOWCASE_PACKAGE
-    ) {
-      await this.mail.sendShowcasePackagePaymentFailed(updated.id);
-    }
+    await this.criticalMail.deliverNow(notices);
 
     return toAdminPurchase(updated, adminPurchaseEmbedScope(viewer), now);
   }

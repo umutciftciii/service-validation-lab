@@ -390,7 +390,7 @@ describe('two simultaneous cross-role registrations cannot both win', () => {
     ] as const)('%s with the violation reported on the phone index: still EMAIL_ROLE_CONFLICT', async (_label, winnerRole, loserRegisters) => {
       const { auth } = spyOnContactCheck();
       const contactSpy = vi.spyOn(auth, 'assertContactFree').mockImplementationOnce(async () => {});
-      const createSpy = vi.spyOn(ctx.prisma.user, 'create').mockImplementationOnce((async () => {
+      const writeSpy = vi.spyOn(ctx.prisma, '$transaction').mockImplementationOnce((async () => {
         await createUser(ctx.prisma, { role: winnerRole, email: CONTESTED, phone: '05553330001' });
         throw new Prisma.PrismaClientKnownRequestError('Unique constraint failed on the fields: (`phone`)', {
           code: 'P2002',
@@ -402,11 +402,11 @@ describe('two simultaneous cross-role registrations cannot both win', () => {
         const loser = await loserRegisters(CONTESTED, { phone: TAKEN_PHONE });
         expect(loser.status).toBe(409);
         expect(loser.body.code).toBe(CROSS_ROLE_EMAIL_CONFLICT_CODE);
-        // Twice: the forced insert, and the winner it commits inside it.
-        expect(createSpy).toHaveBeenCalledTimes(2);
+        // The registration's one write, which the forced violation stood in for.
+        expect(writeSpy).toHaveBeenCalledTimes(1);
         expect(await countUsersFor(CONTESTED)).toBe(1);
       } finally {
-        createSpy.mockRestore();
+        writeSpy.mockRestore();
         contactSpy.mockRestore();
       }
     });

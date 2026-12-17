@@ -22,6 +22,7 @@ import { after, describe, it } from 'node:test';
 
 // CI's ops job runs this file; archive-images.sh has its own fake docker and suite.
 import './archive-images.test.mjs';
+import './offsite-backup.test.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const workspaces = [];

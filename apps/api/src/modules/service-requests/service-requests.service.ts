@@ -2335,16 +2335,25 @@ export function customerQualityView(request: {
 }
 
 /**
- * What the public create endpoint answers. The form reads only `id` and
- * `status`, and the caller may be a guest: the row goes out without its quality
- * working, with the customer's view of it instead.
+ * What the public create endpoint answers, key by key. The caller may be a
+ * guest, so the row itself never goes out: not its account id, not the contact
+ * details it was stored with, not a column added later. The form reads `id`
+ * and `status`; the number is the reference to quote, and the quality view is
+ * what the customer may improve.
  */
-export function toCreatedServiceRequestResponse<
-  T extends { qualityScore: number; qualityScoreVersion: number; qualityScoreBreakdown: unknown },
->({ qualityScore, qualityScoreVersion, qualityScoreBreakdown, ...request }: T) {
+export function toCreatedServiceRequestResponse(request: {
+  id: string;
+  requestNumber: string | null;
+  status: ServiceRequestStatus;
+  qualityScore: number;
+  qualityScoreVersion: number;
+  qualityScoreBreakdown: unknown;
+}) {
   return {
-    ...request,
-    ...customerQualityView({ qualityScore, qualityScoreVersion, qualityScoreBreakdown }),
+    id: request.id,
+    requestNumber: request.requestNumber,
+    status: request.status,
+    ...customerQualityView(request),
   };
 }
 

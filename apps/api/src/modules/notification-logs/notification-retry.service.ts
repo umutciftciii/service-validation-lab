@@ -20,10 +20,10 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthUser } from '../auth/auth.types';
 import { staffActorSelect } from '../auth/embedded-permissions';
-import { maskEmail } from '../notifications/mask';
 import { NotificationDispatcher } from '../notifications/notification-dispatcher.service';
 import { deliveryCertainty, normalizeStoredErrorCode } from '../notifications/notification-errors';
 import { TransactionalMailService } from '../notifications/transactional-mail.service';
+import { resendClaimedRow } from './notification-resend';
 import {
   notificationLogSelect,
   toSafeNotificationLog,
@@ -66,8 +66,8 @@ import {
  *    an attempt whose outcome is unknown — the dispatcher's pre-send gate only
  *    lets a byte-identical request through, inside the safe window.
  *
- * There is no queue and no scheduler behind this. It runs once, when an
- * operator asks.
+ * It runs once, when an operator asks. The failures that pass on their own are
+ * repeated by {@link NotificationDeliveryService}, under the same rules.
  */
 @Injectable()
 export class NotificationRetryService {
@@ -174,29 +174,11 @@ export class NotificationRetryService {
       );
     }
 
-    const message = await this.mail.composeRetryMessage(row.template, row.dedupeKey);
-
-    // The rebuilt address has to be the recorded one. The raw address was never
-    // stored, but the mask is a strong enough statement: a message that would
-    // now go to a different person is not a retry of this row, and a source
-    // whose recipient changed hands is exactly the case this must refuse. (For
-    // an uncertain attempt the gate's digest check is the stronger guard: the
-    // address is part of what it hashes.)
-    if (!message || maskEmail(message.to) !== row.maskedRecipient) {
-      this.logger.warn(`[${row.template}] retry refused for ${row.maskedRecipient}: SOURCE_UNAVAILABLE`);
-      await this.prisma.notificationLog.updateMany({
-        where: { id, status: NotificationStatus.PENDING, lastAttemptAt: claimedAt },
-        data: {
-          status: NotificationStatus.FAILED,
-          failedAt: new Date(),
-          errorCode: 'SOURCE_UNAVAILABLE',
-          // A source that went away does not make an uncertain attempt unsent.
-          ...(prior === 'UNCERTAIN' ? { deliveryUncertainSince: new Date() } : {}),
-        },
-      });
-    } else {
-      await this.dispatcher.resendExistingEmail(id, message, row.maskedRecipient, { claimedAt, prior });
-    }
+    await resendClaimedRow(
+      { prisma: this.prisma, dispatcher: this.dispatcher, mail: this.mail, logger: this.logger },
+      row,
+      { claimedAt, prior },
+    );
 
     const after = await this.reload(id);
     await this.recordCompleted(retryRunId, id, actor.id, attemptNumber, after);

@@ -12,6 +12,7 @@ import {
 } from './showcase.constants';
 import {
   getCurrentRoundOrThrow,
+  lockRequestRowForSystemUpdate,
   transitionRoundToCancelled,
 } from '../match-rounds/match-round-transitions';
 
@@ -177,6 +178,9 @@ export class ShowcaseLeadSlaService {
 
     for (const candidate of candidates) {
       const outcome = await this.prisma.$transaction(async (tx) => {
+        // Request first, then its lead: the order a cancel writes in (see
+        // `lockRequestRowForUpdate`).
+        await lockRequestRowForSystemUpdate(tx, candidate.requestId);
         const moved = await tx.showcaseLead.updateMany({
           where: {
             id: candidate.id,

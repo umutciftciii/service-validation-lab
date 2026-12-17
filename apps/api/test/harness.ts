@@ -4,7 +4,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { ModulesContainer } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
-import { AdminPermission, BusinessRegistrationType, CategoryDeliveryModel, CreditTransactionType, CustomerOrigin, OfferPackageType, PrismaClient, ProviderServiceAreaScope, ProviderStatus, ProviderEntitlementStatus, RequestDeliveryMode, ServiceCategoryKind, ServiceCategoryStatus, ServiceRequestStatus, ShowcaseCardKind, SourceChannel, UserRole } from '@prisma/client';
+import { AdminPermission, BusinessRegistrationType, CategoryDeliveryModel, CreditTransactionType, CustomerOrigin, OfferPackageType, Prisma, PrismaClient, ProviderServiceAreaScope, ProviderStatus, ProviderEntitlementStatus, RequestDeliveryMode, ServiceCategoryKind, ServiceCategoryStatus, ServiceRequestStatus, ShowcaseCardKind, SourceChannel, UserRole } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import type { Server } from 'node:http';
 import { AppModule } from '../src/app.module';
@@ -31,6 +31,7 @@ import {
 import { ShowcaseEntitlementService } from '../src/modules/showcase/showcase-entitlement.service';
 import { ShowcasePlacementService } from '../src/modules/showcase/showcase-placement.service';
 import { toShowcaseAreaRow } from '../src/common/showcase-area-key';
+import { CriticalMailOutbox } from '../src/modules/notifications/critical-mail-outbox.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { listNeighborhoods } from '../src/modules/locations/turkey-locations';
 import { addIsoDays, todayIsoDay } from '../src/common/date-only';
@@ -1657,4 +1658,22 @@ export async function makePromotionEligible(prisma: PrismaClient, providerId: st
     });
   }
   await declareBusinessRegistration(prisma, providerId);
+}
+
+/**
+ * The stored row of a request the public endpoint has just created. Its answer
+ * names the request and no more, so what was written is asserted here.
+ */
+export function storedRequest(prisma: PrismaClient, response: { body: { id: string } }) {
+  return prisma.serviceRequest.findUniqueOrThrow({ where: { id: response.body.id } });
+}
+
+/** Books critical mail in a transaction of its own and delivers it, as a commit's caller does. */
+export async function bookAndDeliver(
+  ctx: Pick<TestContext, 'app' | 'prisma'>,
+  book: (tx: Prisma.TransactionClient) => Promise<string[]>,
+): Promise<string[]> {
+  const keys = await ctx.prisma.$transaction(book);
+  await ctx.app.get(CriticalMailOutbox).deliverNow(keys);
+  return keys;
 }

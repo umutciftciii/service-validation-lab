@@ -105,13 +105,13 @@ export class RequestReminderService {
 
       // The claim is the round's; the request's column is written beside it as
       // a compatibility mirror, conditional on the request still being the
-      // APPROVED owner of this round — a request that moved on (matched,
-      // cancelled, expired) rolls the claim back and is skipped.
+      // APPROVED owner of this round. A request that moved on (matched,
+      // cancelled, expired) is skipped, and a round somebody else claimed
+      // rolls the mirror back.
       const claimed = await this.prisma.$transaction(async (tx) => {
         const now = new Date();
-        if (!(await claimRoundReminder(tx, { roundId: candidate.roundId, cutoff, now }))) {
-          return false;
-        }
+        // Request first, then round: the order the cancel, the completion and
+        // the expiry write in (see `lockRequestRowForUpdate`).
         const mirrored = await tx.serviceRequest.updateMany({
           where: {
             id: candidate.id,
@@ -121,6 +121,9 @@ export class RequestReminderService {
           data: { reminderSentAt: now },
         });
         if (mirrored.count !== 1) {
+          return false;
+        }
+        if (!(await claimRoundReminder(tx, { roundId: candidate.roundId, cutoff, now }))) {
           throw new ReminderClaimAbandoned();
         }
         return true;
@@ -176,7 +179,7 @@ export class RequestReminderService {
   }
 }
 
-/** The request moved on between the round claim and its mirror: roll back, skip. */
+/** The round was already claimed or closed: roll the request's mirror back, skip. */
 class ReminderClaimAbandoned extends Error {}
 
 /**

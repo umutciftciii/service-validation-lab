@@ -35,8 +35,14 @@ export type SchedulerJobKey = (typeof SCHEDULER_JOB_KEYS)[number];
  *   notification-stuck-recovery  G11-A: settles notification rows whose attempt
  *                                stopped mid-way. Sends nothing; switching it
  *                                off would only leave rows unresolved.
+ *   notification-delivery        MAIL-RELIABILITY-001: sends the messages still
+ *                                owed and repeats failures that pass on their own.
  */
-export const RECORDED_ONLY_JOB_KEYS = ['seo-not-found-retention', 'notification-stuck-recovery'] as const;
+export const RECORDED_ONLY_JOB_KEYS = [
+  'seo-not-found-retention',
+  'notification-stuck-recovery',
+  'notification-delivery',
+] as const;
 export type RecordedOnlyJobKey = (typeof RECORDED_ONLY_JOB_KEYS)[number];
 
 /** Every job key a `SchedulerRun` row may carry. */

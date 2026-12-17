@@ -3,7 +3,9 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { TransactionalMailService } from '../src/modules/notifications/transactional-mail.service';
 import { ShowcasePlacementExpiryService } from '../src/modules/showcase/showcase-placement-expiry.service';
+import { enqueuePurchaseNotice } from '../src/modules/notifications/critical-mail-outbox.service';
 import {
+  bookAndDeliver,
   createApprovedShowcaseCard,
   createCategory,
   createDiscoverableProvider,
@@ -524,7 +526,7 @@ describe('the money', () => {
       },
     });
 
-    await mail.sendShowcasePackagePaymentFailed(purchase.id);
+    await bookAndDeliver(ctx, (tx) => enqueuePurchaseNotice(tx, purchase.id));
 
     expect(ctx.notifications.sent).toHaveLength(0);
     expect(await ctx.prisma.notificationLog.count()).toBe(0);
@@ -566,7 +568,7 @@ describe('the money', () => {
     // The operator's note stays with the operator.
     expect(JSON.stringify(ctx.notifications.sent[0])).not.toContain('Yanlış paket');
 
-    await mail.sendShowcasePackagePaymentFailed(purchase.id);
+    await bookAndDeliver(ctx, (tx) => enqueuePurchaseNotice(tx, purchase.id));
     expect(ctx.notifications.sent).toHaveLength(1);
     expect(await logRows('showcase-package-payment-failed')).toHaveLength(1);
   });
@@ -579,8 +581,8 @@ describe('the money', () => {
       packageId: pkg.id,
     });
 
-    await mail.sendShowcasePackagePaymentSucceeded(purchase.id);
-    await mail.sendShowcasePackagePaymentSucceeded(purchase.id);
+    await bookAndDeliver(ctx, (tx) => enqueuePurchaseNotice(tx, purchase.id));
+    await bookAndDeliver(ctx, (tx) => enqueuePurchaseNotice(tx, purchase.id));
 
     expect(templatesSent()).toEqual(['showcase-package-payment-succeeded']);
     const message = ctx.notifications.sent[0]!;
