@@ -17,6 +17,9 @@ import { updateShowcaseCardAction } from '../../actions';
 import { SHOWCASE_ERROR_MESSAGES } from '../../showcase-errors';
 import { editableVersion } from '../../showcase-ui';
 import { EditShowcaseCardForm } from '../edit-card-form';
+import { privatePageMetadata } from '../../../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Vitrin kartını düzenle');
 
 type EditShowcaseCardPageProps = {
   params: Promise<{ id: string; cardId: string }>;

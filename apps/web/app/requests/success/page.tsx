@@ -15,6 +15,9 @@ import {
   VERIFY_PHONE_TITLE,
 } from '../../../lib/request-lifecycle';
 import { GuestActivationNote } from './activation-note';
+import { privatePageMetadata } from '../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Talebiniz alındı');
 
 type RequestSuccessPageProps = {
   searchParams: Promise<{ id?: string }>;
@@ -98,7 +101,7 @@ export default async function RequestSuccessPage({ searchParams }: RequestSucces
 /** Says only what is certain without knowing who is asking. */
 function PlainReceipt({ id }: { id: string }) {
   return (
-    <main>
+    <main id="icerik">
       <div className="page-narrow">
         <section data-testid="request-success" data-variant="plain">
           <span className="kicker">Talep alındı</span>
@@ -124,7 +127,7 @@ function PlainReceipt({ id }: { id: string }) {
 
 function GuestReceipt({ id }: { id: string }) {
   return (
-    <main>
+    <main id="icerik">
       <div className="page-narrow">
         <section data-testid="request-success" data-variant="guest">
           <span className="kicker">Talep alındı</span>
@@ -173,7 +176,7 @@ function CustomerReceipt({
         : 'review';
 
   return (
-    <main>
+    <main id="icerik">
       <div className="page-narrow">
         <section data-testid="request-success" data-variant={variant}>
           {variant === 'targeted' && lead ? (

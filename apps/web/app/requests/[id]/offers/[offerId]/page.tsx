@@ -16,6 +16,9 @@ import {
 import { CustomerShell } from '../../../customer-shell';
 import { IconArrowLeft } from '../../../../landing-icons';
 import { customerOfferAction } from './actions';
+import { privatePageMetadata } from '../../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Teklif detayı');
 
 type RequestOfferDetailPageProps = {
   params: Promise<{ id: string; offerId: string }>;

@@ -6,6 +6,9 @@ import { RoleSwitch } from '../role-switch';
 import { registerErrorMessage } from '../error-message';
 import { RegisterDuplicateActions } from '../duplicate-actions';
 import { PasswordFields } from '../../password-criteria';
+import { privatePageMetadata } from '../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Hizmet veren hesabı oluştur');
 
 type ProviderRegisterPageProps = {
   searchParams: Promise<{ error?: string }>;

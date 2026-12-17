@@ -7,7 +7,7 @@ import { CategoryVisual } from '../category-visual';
 import { IconArrowRight } from '../landing-icons';
 
 type CategoriesPageProps = {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; sekil?: string }>;
 };
 
 /**
@@ -54,17 +54,49 @@ async function popularSearchesWithResults(): Promise<string[]> {
   return POPULAR_SEARCHES.filter((_, index) => answers[index]);
 }
 
+/**
+ * How a service can be taken (MATCH-001). A hybrid category is offered both
+ * ways, so it is in both lists. A category older than the field reads ON_SITE.
+ *
+ * There is no city filter here: which businesses work where is decided when a
+ * request is matched, and the catalogue does not say — the vitrin does filter
+ * by place, because a card names its own.
+ */
+const DELIVERY_FILTERS = [
+  {
+    value: 'yerinde',
+    label: 'Yerinde',
+    matches: (category: Category) => (category.deliveryModel ?? 'ON_SITE') !== 'REMOTE',
+  },
+  {
+    value: 'uzaktan',
+    label: 'Uzaktan',
+    matches: (category: Category) => category.deliveryModel === 'REMOTE' || category.deliveryModel === 'HYBRID',
+  },
+] as const;
+
 export default async function CategoriesPage({ searchParams }: CategoriesPageProps) {
-  const { q } = await searchParams;
+  const { q, sekil } = await searchParams;
   const term = q?.trim() ?? '';
   const path = term ? `/categories?q=${encodeURIComponent(term)}` : '/categories';
-  const [categories, popular] = await Promise.all([apiFetch<Category[]>(path), popularSearchesWithResults()]);
+  const [listed, popular] = await Promise.all([apiFetch<Category[]>(path), popularSearchesWithResults()]);
+
+  // A filter over what is listed, offered only for ways of working that are.
+  const offered = DELIVERY_FILTERS.filter((filter) => listed.some((category) => filter.matches(category)));
+  const delivery = offered.length > 1 ? (offered.find((filter) => filter.value === sekil) ?? null) : null;
+  const categories = delivery ? listed.filter(delivery.matches) : listed;
+  const listHref = (value: string | null) => {
+    const query = new URLSearchParams();
+    if (term) query.set('q', term);
+    if (value) query.set('sekil', value);
+    return query.size > 0 ? `/categories?${query.toString()}` : '/categories';
+  };
 
   const hasSearch = term.length > 0;
   const isEmpty = categories.length === 0;
 
   return (
-    <main className="cat-page">
+    <main id="icerik" className="cat-page">
       <div className="cat-page-shell">
         <nav className="breadcrumbs" aria-label="Breadcrumb">
           <Link href="/">Ana sayfa</Link>
@@ -110,17 +142,27 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
               </p>
             </div>
 
-            {/*
-              Bölge ve grup kırılımı için API tarafında bir uç yok; alan sahte
-              sonuç üretmemek adına pasif "Yakında" olarak duruyor.
-            */}
-            <div className="cat-rail-group">
-              <span className="cat-rail-title">Şehir</span>
-              <select className="sel" aria-label="Şehir (yakında)" disabled defaultValue="">
-                <option value="">Tümü</option>
-              </select>
-              <span className="help-text">Bölgeye göre filtreleme yakında.</span>
-            </div>
+            {offered.length > 1 ? (
+              <nav className="cat-rail-group" aria-labelledby="sekil-baslik" data-testid="delivery-filter">
+                <span className="cat-rail-title" id="sekil-baslik">
+                  Hizmet şekli
+                </span>
+                <ul className="cat-rail-list">
+                  <li>
+                    <Link href={listHref(null)} aria-current={delivery ? undefined : 'true'}>
+                      Tümü
+                    </Link>
+                  </li>
+                  {offered.map((filter) => (
+                    <li key={filter.value}>
+                      <Link href={listHref(filter.value)} aria-current={delivery === filter ? 'true' : undefined}>
+                        {filter.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ) : null}
 
             <div className="cat-rail-cta">
               <p className="lp-muted" style={{ fontSize: 13 }}>

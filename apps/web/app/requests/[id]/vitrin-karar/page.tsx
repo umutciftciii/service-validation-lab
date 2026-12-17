@@ -14,6 +14,9 @@ import {
 import { CustomerShell } from '../../customer-shell';
 import { IconArrowLeft } from '../../../landing-icons';
 import { decideShowcaseFallbackAction } from './actions';
+import { privatePageMetadata } from '../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Talebiniz için kararınız');
 
 type FallbackPageProps = {
   params: Promise<{ id: string }>;

@@ -18,6 +18,9 @@ import { createShowcaseCardAction } from '../actions';
 import { NewShowcaseCardForm } from './new-card-form';
 import { SHOWCASE_ERROR_MESSAGES } from '../showcase-errors';
 import { freeOfferCountText } from '../../../../../lib/showcase-free-offers';
+import { privatePageMetadata } from '../../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Yeni vitrin kartı');
 
 type NewShowcaseCardPageProps = {
   params: Promise<{ id: string }>;
