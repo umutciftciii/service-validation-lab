@@ -23,6 +23,8 @@ export function RequestField({
   /** The API's refusal of this answer — contact details in the text — shown under it. */
   error?: string | null;
 }) {
+  if (question.type === 'IMAGE') return null;
+
   return (
     <label className="form-row">
       <span>
@@ -113,14 +115,8 @@ function renderInput(question: Question, defaultValue?: unknown, invalid = false
     case 'DATE':
       return <input name={name} type="date" required={question.isRequired} defaultValue={textDefault} />;
     case 'IMAGE':
-      return (
-        <input
-          name={name}
-          placeholder="Dosya yükleme sonraki fazda"
-          required={question.isRequired}
-          defaultValue={textDefault}
-        />
-      );
+      // Never reached from the API's public form (M-01): there is no upload yet.
+      return null;
   }
 }
 

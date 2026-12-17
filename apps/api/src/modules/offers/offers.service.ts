@@ -54,6 +54,9 @@ import {
   isAdminSettableOfferStatus,
   offerAcceptInsufficientCreditException,
   offerActionNotAllowedException,
+  offerClosedException,
+  offerExpiredException,
+  requestNotAcceptingException,
   offerStatusNotSettableException,
 } from './offer-transitions';
 import { OFFER_IMPRESSIONS_MAX, stampCustomerViews, viewStampableWhere } from './offer-view';
@@ -625,7 +628,8 @@ export class OffersService {
     // An offer a request cascade closed (removal or cancel) lost a race with
     // that cascade, or is read from a stale screen: a state conflict, 409 —
     // the same answer the loser of an acceptance/cancel race gets from the
-    // conditional writes below. Withdrawn and expired offers keep their 400.
+    // conditional writes below. So is one that expired with its request.
+    // A withdrawn offer keeps its 400.
     if (existingOffer.status === OfferStatus.CANCELLED) {
       throw new ConflictException({
         statusCode: HttpStatus.CONFLICT,
@@ -634,8 +638,11 @@ export class OffersService {
         message: 'Bu teklif, talep kapatıldığı için kapatıldı; işlem yapılamaz.',
       });
     }
+    if (existingOffer.status === OfferStatus.EXPIRED) {
+      throw offerExpiredException();
+    }
     if (isCustomerUnactionable(existingOffer.status)) {
-      throw new BadRequestException('This offer cannot be acted on');
+      throw new BadRequestException('Bu teklif geri çekildi; işlem yapılamaz.');
     }
 
     const status = customerActionToStatus(dto.action);
@@ -799,7 +806,7 @@ export class OffersService {
         throw offerActionNotAllowedException(current.status);
       }
 
-      throw new ConflictException('This offer can no longer be acted on');
+      throw current?.status === OfferStatus.EXPIRED ? offerExpiredException() : offerClosedException();
     }
 
     const offer = await this.prisma.offer.findUniqueOrThrow({
@@ -947,7 +954,7 @@ export class OffersService {
         });
 
         if (matched.count !== 1) {
-          throw new ConflictException('This request already has an accepted offer');
+          throw requestNotAcceptingException(current.status, current.matchedOfferId !== null);
         }
 
         // The round matches in the same transaction, with the same offer and
@@ -991,7 +998,7 @@ export class OffersService {
           if (current?.status === OfferStatus.ACCEPTED || current?.status === OfferStatus.REJECTED) {
             throw offerActionNotAllowedException(current.status);
           }
-          throw new ConflictException('This offer can no longer be accepted');
+          throw current?.status === OfferStatus.EXPIRED ? offerExpiredException() : offerClosedException();
         }
 
         // The customer's acceptance implies having read the offer. Its own

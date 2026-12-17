@@ -55,7 +55,7 @@ export default async function RequestOfferDetailPage({
   }
 
   // Closed by the platform with its request: nothing left to accept or reject.
-  const closed = offer.status === 'CANCELLED';
+  const closed = offer.status === 'CANCELLED' || offer.status === 'EXPIRED';
   const actionable =
     !closed &&
     offer.status !== 'ACCEPTED' &&
@@ -168,23 +168,23 @@ export default async function RequestOfferDetailPage({
           */}
           {closed ? (
             <div className="cdash-notice" role="status" data-testid="offer-closed-note">
-              {CLOSED_OFFER_TEXT}
+              {offer.status === 'EXPIRED' ? EXPIRED_OFFER_TEXT : CLOSED_OFFER_TEXT}
+            </div>
+          ) : null}
+
+          {/*
+            Outside the actions card on purpose: a refusal usually means the
+            offer closed meanwhile, and then that card is gone.
+          */}
+          {acceptOutcome === 'error' ? (
+            <div className="cdash-notice cdash-notice-error" role="alert" data-testid="offer-accept-error">
+              {acceptMessage || 'İşlem tamamlanamadı. Lütfen tekrar deneyin.'}
             </div>
           ) : null}
 
           {actionable ? (
             <section className="cdash-detail-card">
               <h2>Aksiyonlar</h2>
-              {acceptOutcome === 'error' ? (
-                <div
-                  className="cdash-notice cdash-notice-error"
-                  role="alert"
-                  data-testid="offer-accept-error"
-                  style={{ marginBottom: 12 }}
-                >
-                  {acceptMessage || 'Teklif kabul edilemedi. Lütfen tekrar deneyin.'}
-                </div>
-              ) : null}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="offer-actions">
                 <AcceptForm requestId={id} offerId={offerId} disclosure={disclosure} />
                 <ActionButton
@@ -223,7 +223,7 @@ export default async function RequestOfferDetailPage({
           {closed ? null : (
             <div className="cdash-notice">
               {disclosure.enabled
-                ? 'Teklifi kabul ettiğinizde eşleşme tamamlanır ve iletişim bilgileriniz yalnızca kabul ettiğiniz hizmet verenle karşılıklı olarak paylaşılır.'
+                ? 'Teklifi kabul ettiğinizde eşleşme tamamlanır ve iletişim bilgileriniz yalnızca kabul ettiğiniz hizmet verenle karşılıklı olarak paylaşılır. Yazdıysanız adres notunuz da yalnız ona açılır.'
                 : 'Teklifi kabul ettiğinizde hizmet veren bilgilendirilir.'}
             </div>
           )}
@@ -335,6 +335,7 @@ function ActionButton({
 
 /** The same sentence the offers list uses, so the two screens agree. */
 const CLOSED_OFFER_TEXT = 'Talep kapandığı için kapatıldı.';
+const EXPIRED_OFFER_TEXT = 'Talebin süresi dolduğu için bu teklif artık kabul edilemez veya reddedilemez.';
 
 /**
  * "Kapatıldı" rather than the generic "İptal": the customer did not cancel

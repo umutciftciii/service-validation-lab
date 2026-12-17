@@ -148,6 +148,8 @@ test.describe('contact sharing', () => {
       );
 
       const requestId = await createRequest(customer, category, values);
+      const addressNote = 'Moda Cad. 12, arka blok';
+      await prisma().serviceRequest.update({ where: { id: requestId }, data: { addressNote } });
       const stored = await prisma().serviceRequest.findUniqueOrThrow({ where: { id: requestId } });
       expect(stored.contactDisclosureVersion).toBe(E2E_DISCLOSURE_VERSION);
       expect(stored.contactDisclosureAcceptedAt).not.toBeNull();
@@ -171,6 +173,16 @@ test.describe('contact sharing', () => {
         priceAmount: '1800,00',
         message: 'Aynı gün montaj yapabiliriz.',
       });
+
+      // U-01: before the acceptance both know a note exists, and neither reads it.
+      for (const [reader, readerId] of [
+        [winner, winnerAccount.id],
+        [loser, loserAccount.id],
+      ] as const) {
+        await reader.gotoWeb(`/providers/${readerId}/requests/${requestId}`);
+        await expect(reader.page.getByTestId('address-note-withheld')).toBeVisible();
+        expect(await reader.page.content()).not.toContain(addressNote);
+      }
 
       const winningOfferId = await readProviderOfferId(winner, winnerAccount.id, requestId);
       const losingOfferId = await readProviderOfferId(loser, loserAccount.id, requestId);
@@ -218,6 +230,7 @@ test.describe('contact sharing', () => {
       await expect(winnerCard.getByTestId('matched-contact-phone')).toHaveText(
         storedPhone(values.customerPhone),
       );
+      await expect(winnerCard.getByTestId('matched-contact-address-note')).toHaveText(addressNote);
       await assertNoErrorScreen(winner.page);
 
       // ---- and the losing provider sees nothing at all -------------------
@@ -226,6 +239,7 @@ test.describe('contact sharing', () => {
       const loserBody = await loser.page.locator('body').innerText();
       expect(loserBody).not.toContain(values.customerPhone);
       expect(loserBody).not.toContain(values.customerEmail);
+      expect(await loser.page.content()).not.toContain(addressNote);
       expect(loserBody).not.toContain(winnerAccount.businessName);
       await assertNoErrorScreen(loser.page);
 

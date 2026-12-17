@@ -10,9 +10,13 @@ type CategoriesPageProps = {
   searchParams: Promise<{ q?: string }>;
 };
 
-/** The sentence under the heading — also the page's description for a search result. */
+/**
+ * The sentence under the heading — also the page's description for a search
+ * result. True whether or not a request is reviewed first (U-08): the page's
+ * metadata is static text, so it makes no claim that a setting can undo.
+ */
 const CATALOGUE_INTRO =
-  'Kategoriyi seç, o kategoriye özel soruları yanıtla. Talebin incelendikten sonra bölgendeki onaylı hizmet verenlere iletilir.';
+  'Kategoriyi seç, o kategoriye özel soruları yanıtla; bölgendeki onaylı hizmet verenlerden teklif iste.';
 
 /**
  * The catalogue is indexable on its clean path only. `?q=` is the same page
@@ -34,11 +38,27 @@ export async function generateMetadata({ searchParams }: CategoriesPageProps): P
 /** Free-text shortcuts; each one really performs the `?q=` search below. */
 const POPULAR_SEARCHES = ['Klima', 'Kombi', 'Elektrikçi', 'Su tesisatı', 'Boya badana', 'Ev temizliği'];
 
+/**
+ * The shortcuts that lead somewhere (U-06): the search itself is asked, so one
+ * whose category is not on sale — or whose question failed — is not offered.
+ */
+async function popularSearchesWithResults(): Promise<string[]> {
+  const answers = await Promise.all(
+    POPULAR_SEARCHES.map((label) =>
+      apiFetch<Category[]>(`/categories?q=${encodeURIComponent(label)}&limit=1`).then(
+        (hits) => hits.length > 0,
+        () => false,
+      ),
+    ),
+  );
+  return POPULAR_SEARCHES.filter((_, index) => answers[index]);
+}
+
 export default async function CategoriesPage({ searchParams }: CategoriesPageProps) {
   const { q } = await searchParams;
   const term = q?.trim() ?? '';
   const path = term ? `/categories?q=${encodeURIComponent(term)}` : '/categories';
-  const categories = await apiFetch<Category[]>(path);
+  const [categories, popular] = await Promise.all([apiFetch<Category[]>(path), popularSearchesWithResults()]);
 
   const hasSearch = term.length > 0;
   const isEmpty = categories.length === 0;
@@ -64,18 +84,16 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
           />
         </div>
 
-        <div className="cat-page-popular">
-          <span className="cat-page-popular-label">Popüler aramalar:</span>
-          {POPULAR_SEARCHES.map((label) => (
-            <Link
-              className="tag-outline"
-              key={label}
-              href={`/categories?q=${encodeURIComponent(label)}`}
-            >
-              {label}
-            </Link>
-          ))}
-        </div>
+        {popular.length > 0 ? (
+          <div className="cat-page-popular" data-testid="popular-searches">
+            <span className="cat-page-popular-label">Popüler aramalar:</span>
+            {popular.map((label) => (
+              <Link className="tag-outline" key={label} href={`/categories?q=${encodeURIComponent(label)}`}>
+                {label}
+              </Link>
+            ))}
+          </div>
+        ) : null}
 
         <div className="cat-page-body">
           <aside className="cat-page-rail" aria-label="Kategori filtreleri">
