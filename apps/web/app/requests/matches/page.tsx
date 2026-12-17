@@ -9,6 +9,9 @@ import {
 import { IconArrowRight, IconPlus } from '../../landing-icons';
 import { CustomerShell } from '../customer-shell';
 import { loadCustomerMatches, loadCustomerRequests } from '../customer-panel-data';
+import { privatePageMetadata } from '../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Eşleşmelerim');
 
 /**
  * The customer's matched jobs.

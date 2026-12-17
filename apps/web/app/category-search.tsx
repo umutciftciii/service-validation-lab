@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconSearch } from './landing-icons';
 
@@ -32,6 +32,7 @@ export function CategorySearch({
   const [loading, setLoading] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
   const abortRef = useRef<AbortController | null>(null);
 
   const fetchHits = useCallback(async (term: string) => {
@@ -138,6 +139,9 @@ export function CategorySearch({
   }
 
   const showDropdown = open && (loading || results.length > 0 || (query.trim().length > 0 && !loading));
+  // The options alone are the list box; "searching" and "not found" are messages
+  // beside it, and a list box holding either would be announced as empty.
+  const listShown = showDropdown && !loading && results.length > 0;
 
   return (
     <div ref={wrapperRef} className={`category-search category-search-${variant}`}>
@@ -159,9 +163,12 @@ export function CategorySearch({
             setOpen(true);
           }}
           onKeyDown={onKeyDown}
+          role="combobox"
           aria-label="Hizmet kategorisi ara"
           aria-autocomplete="list"
-          aria-expanded={showDropdown}
+          aria-expanded={listShown}
+          aria-controls={listShown ? listId : undefined}
+          aria-activedescendant={listShown && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
         />
         {variant === 'hero' ? (
           <button
@@ -182,15 +189,20 @@ export function CategorySearch({
       </div>
 
       {showDropdown ? (
-        <div className="category-search-dropdown" role="listbox">
+        <div className="category-search-dropdown">
           {loading ? (
-            <div className="category-search-status">Aranıyor…</div>
+            <div className="category-search-status" role="status">
+              Aranıyor…
+            </div>
           ) : results.length > 0 ? (
             <>
-              <ul className="category-search-list">
+              <ul className="category-search-list" role="listbox" id={listId} aria-label="Kategoriler">
                 {results.map((hit, index) => (
-                  <li key={hit.id}>
+                  <li key={hit.id} role="presentation">
                     <button
+                      id={`${listId}-${index}`}
+                      // The arrow keys move between options; Tab goes past them.
+                      tabIndex={-1}
                       type="button"
                       className={`category-search-item${index === activeIndex ? ' is-active' : ''}`}
                       role="option"
@@ -211,7 +223,7 @@ export function CategorySearch({
               </button>
             </>
           ) : (
-            <div className="category-search-status category-search-empty">
+            <div className="category-search-status category-search-empty" role="status">
               <strong>“{query}”</strong> ile eşleşen kategori bulunamadı.
               <button type="button" className="category-search-all" onClick={submitFreeText}>
                 Yine de tüm kategorilerde ara

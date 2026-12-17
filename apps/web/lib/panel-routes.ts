@@ -40,6 +40,7 @@ const PANEL_ROUTES = [
   '/mesajlar/talep/:requestId',
   '/providers/me',
   '/providers/:id',
+  '/providers/:id/ara',
   '/providers/:id/edit',
   '/providers/:id/credits',
   '/providers/:id/subscriptions',
@@ -71,6 +72,7 @@ const PANEL_ROUTES = [
   // before `:cardId` would ever be consulted for it.
   '/providers/:id/vitrin/talepler',
   '/providers/:id/vitrin/talepler/:leadId',
+  '/requests/ara',
   '/requests/my',
   '/requests/offers',
   '/requests/matches',

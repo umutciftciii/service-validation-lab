@@ -25,6 +25,7 @@ import {
   ShowcaseVersionReview,
   SupportTicketAuthorRole,
   SupportTicketRequesterRole,
+  MessageSenderRole,
 } from '@prisma/client';
 import contactMessageTopics from '@taktic/shared/contact-message-topics.json';
 import { publicRejection } from '../../common/rejection-reasons';
@@ -37,6 +38,7 @@ import {
   adminContactMessagesUrl,
   adminSupportTicketUrl,
   customerAccountUrl,
+  messageThreadUrl,
   customerNewRequestUrl,
   customerRequestUrl,
   customerReviewUrl,
@@ -1730,6 +1732,13 @@ export class TransactionalMailService {
         };
       }
 
+      case 'message-unread': {
+        // Sent only while it is still true: the message is there, its thread is
+        // the request's live match, and the recipient has not read it since.
+        const message = await loadUnreadMessage(this.prisma, source.ids[0], source.ids[1]);
+        return message ? { to: message.to, data: message.data } : null;
+      }
+
       case 'review-received': {
         const review = await loadReview(this.prisma, source.ids[0]);
         if (!review || review.removedAt) {
@@ -2554,6 +2563,69 @@ function reviewInvitationData(
     windowEndsAt: formatDate(reviewWindowEndsAt(completedAt)),
     reviewUrl: customerReviewUrl(request.id),
     accountUrl: customerAccountUrl(),
+  };
+}
+
+/** N-01. The unread message a notice is about, or null once the notice would no longer be true. */
+async function loadUnreadMessage(
+  prisma: PrismaService,
+  threadId: string,
+  messageId: string | undefined,
+): Promise<{ to: string; data: MailData } | null> {
+  if (!messageId) return null;
+  const message = await prisma.message.findFirst({
+    where: { id: messageId, threadId },
+    select: {
+      createdAt: true,
+      senderRole: true,
+      thread: {
+        select: {
+          offerId: true,
+          roundId: true,
+          customerUserId: true,
+          customerLastReadAt: true,
+          providerLastReadAt: true,
+          customer: { select: { name: true, email: true, isActive: true } },
+          provider: { select: { businessName: true, contactName: true } },
+          providerUser: { select: { email: true, isActive: true } },
+          request: {
+            select: {
+              requestNumber: true,
+              customerId: true,
+              category: { select: { name: true } },
+              ...MATCH_CHAIN_REQUEST_SELECT,
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!message) return null;
+
+  const { thread } = message;
+  const { request } = thread;
+  const live =
+    request.currentRoundId === thread.roundId &&
+    currentMatchedOfferId(request) === thread.offerId &&
+    request.customerId === thread.customerUserId;
+  const toProvider = message.senderRole === MessageSenderRole.CUSTOMER;
+  const readAt = toProvider ? thread.providerLastReadAt : thread.customerLastReadAt;
+  const reader = toProvider ? thread.providerUser : thread.customer;
+  if (!live || (readAt && readAt >= message.createdAt) || !reader.isActive || !reader.email) {
+    return null;
+  }
+
+  return {
+    to: reader.email,
+    data: {
+      fullName: toProvider ? thread.provider.contactName : thread.customer.name,
+      senderName: toProvider ? thread.customer.name : thread.provider.businessName,
+      side: toProvider ? 'PROVIDER' : 'CUSTOMER',
+      requestNumber: request.requestNumber,
+      categoryName: request.category.name,
+      threadUrl: messageThreadUrl(threadId),
+      accountUrl: toProvider ? providerAccountUrl() : customerAccountUrl(),
+    },
   };
 }
 
@@ -3409,6 +3481,7 @@ const RETRY_DEDUPE_PREFIXES = {
   // The provider's notice and the support notice are keyed on rows this
   // product never deletes.
   'review-invitation': 'review-invitation',
+  'message-unread': 'message-unread',
   'review-received': 'review-received',
   'review-report-new-for-support': 'review-report-new',
   'review-removed': 'review-removed',
@@ -3523,6 +3596,8 @@ const RETRY_SOURCE_ID_COUNT: Record<RetryableTransactionalTemplate, number> = {
   'request-report-new-for-support': 1,
   'contact-message-new-for-support': 1,
   'review-invitation': 1,
+  /** The thread and the oldest unread message in it. */
+  'message-unread': 2,
   'review-received': 1,
   'review-report-new-for-support': 1,
   /** The review only; the ISO timestamp after it is ignored, as for request-removed. */

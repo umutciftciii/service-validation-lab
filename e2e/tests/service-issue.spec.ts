@@ -425,10 +425,27 @@ test.describe('customer service issue (REL-002 Faz 3)', () => {
       await customer.gotoWeb(`/requests/${requestId}/offers`);
       await expect(customer.page.getByRole('button', { name: 'Hizmet tamamlandı' })).toBeVisible();
       await expect(customer.page.getByTestId('service-issue-entry')).toHaveCount(0);
-      await expect(customer.page.getByTestId('service-issue-support')).toHaveCount(0);
+
+      // No form, but still somewhere to go: the support form, already titled.
+      const { requestNumber } = await prisma().serviceRequest.findUniqueOrThrow({
+        where: { id: requestId },
+        select: { requestNumber: true },
+      });
+      await customer.page.getByTestId('service-issue-support').getByRole('link').click();
+      const subject = customer.page.getByTestId('support-new-form').locator('[name=subject]');
+      await expect(subject).toHaveValue(`Eşleşmeyle ilgili sorun: ${requestNumber}`);
+      await customer.page.getByTestId('support-message-input').fill('Hizmet veren randevuya gelmedi.');
+      await customer.page.getByTestId('support-submit').click();
+      await expect(customer.page).toHaveURL(/\/destek\/(?!yeni)[^/]+$/);
+      expect(
+        await prisma().supportTicket.count({
+          where: { requesterId: customerAccount.id, subject: { contains: requestNumber ?? '' } },
+        }),
+      ).toBe(1);
 
       await setServiceIssues(true);
       await customer.gotoWeb(`/requests/${requestId}/offers`);
+      await expect(customer.page.getByTestId('service-issue-support')).toHaveCount(0);
       await expect(customer.page.getByTestId('service-issue-open')).toHaveText('Hizmetle ilgili sorun bildir');
     } finally {
       await customer.close();

@@ -2,26 +2,27 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { AuthUser } from '../../lib/api';
 import {
-  IconBell,
   IconChevronDown,
   IconClipList,
   IconCompare,
   IconHelp,
   IconMessage,
   IconPlus,
-  IconSearch,
   IconSettings,
   IconUsers,
 } from '../landing-icons';
+import { DisclosureMenu } from '../disclosure-menu';
 import { PanelDrawer } from '../panel-drawer';
+import { PanelBell, PanelSearch, PanelSearchLink } from '../panel-topbar';
 import { loadUnreadMessageCount } from '../../lib/api';
+import { customerAlerts } from '../../lib/panel-alerts';
 import { LogoutButton } from '../session/logout-button';
 import { SessionGuard } from '../session/session-guard';
-import { loadCustomerPanelCounts } from './customer-panel-data';
+import { loadCustomerPanelCounts, loadCustomerRequests } from './customer-panel-data';
 
 type CustomerShellProps = {
   user: AuthUser;
-  active?: 'requests' | 'offers' | 'compare' | 'matches' | 'messages' | 'settings' | 'support';
+  active?: 'requests' | 'offers' | 'compare' | 'matches' | 'messages' | 'settings' | 'support' | 'search';
   children: ReactNode;
 };
 
@@ -46,9 +47,10 @@ export async function CustomerShell({
   // were: they describe the account, not the screen, and a sidebar that only
   // knew them on one route showed every other route a panel with the numbers
   // missing.
-  const [counts, unread] = await Promise.all([
+  const [counts, unread, requests] = await Promise.all([
     loadCustomerPanelCounts(),
     loadUnreadMessageCount(),
+    loadCustomerRequests().catch(() => null),
   ]);
 
   const navItems: ReadonlyArray<{
@@ -175,20 +177,14 @@ export async function CustomerShell({
 
   const topbar = (
     <>
-      <div className="cdash-topbar-search" role="search" aria-label="Genel arama (yakında)">
-        <IconSearch size={16} />
-        <input type="search" placeholder="Talep, teklif veya işletme ara..." disabled aria-disabled="true" />
-      </div>
+      <PanelSearch prefix="cdash" action="/requests/ara" placeholder="Talep, teklif veya işletme ara..." />
       <div className="cdash-topbar-actions">
-        <span
-          className="cdash-icon-btn"
-          role="button"
-          aria-label="Bildirimler (yakında)"
-          aria-disabled="true"
-          title="Yakında"
-        >
-          <IconBell size={16} />
-        </span>
+        <PanelSearchLink prefix="cdash" action="/requests/ara" />
+        <PanelBell
+          prefix="cdash"
+          alerts={customerAlerts({ requests, unreadMessages: unread?.total ?? null })}
+          unavailable={requests === null || unread === null}
+        />
         <CustomerUserMenu user={user} display={display} initials={initials} />
       </div>
     </>
@@ -225,7 +221,7 @@ type CustomerUserMenuProps = {
 
 function CustomerUserMenu({ user, display, initials }: CustomerUserMenuProps) {
   return (
-    <details className="cdash-user">
+    <DisclosureMenu className="cdash-user">
       <summary className="cdash-user-summary" aria-label="Kullanıcı menüsü">
         <span className="cdash-avatar" aria-hidden="true">
           {initials}
@@ -235,17 +231,17 @@ function CustomerUserMenu({ user, display, initials }: CustomerUserMenuProps) {
           <IconChevronDown size={12} />
         </span>
       </summary>
-      <div className="cdash-user-menu" role="menu">
+      <div className="cdash-user-menu" data-account-menu>
         <div className="cdash-user-info">
           <div className="cdash-user-info-name">{display}</div>
           {user.email ? <div className="cdash-user-info-meta">{user.email}</div> : null}
           <div className="cdash-user-info-role">Müşteri</div>
         </div>
         <div className="cdash-user-divider" />
-        <Link className="cdash-user-link" href="/account/profile" role="menuitem">
+        <Link className="cdash-user-link" href="/account/profile">
           Profil Bilgileri
         </Link>
-        <Link className="cdash-user-link" href="/account/password" role="menuitem">
+        <Link className="cdash-user-link" href="/account/password">
           Şifre Değiştir
         </Link>
         <form action="/logout" method="post">
@@ -261,7 +257,7 @@ function CustomerUserMenu({ user, display, initials }: CustomerUserMenuProps) {
           </LogoutButton>
         </form>
       </div>
-    </details>
+    </DisclosureMenu>
   );
 }
 

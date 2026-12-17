@@ -430,6 +430,15 @@ const FULL_DATA: Record<TransactionalEmailTemplate, Record<string, string | null
     reviewUrl: `${WEB}/requests/req_1/degerlendir`,
     accountUrl: `${WEB}/account/profile`,
   },
+  'message-unread': {
+    fullName: 'Ayşe Yılmaz',
+    senderName: 'Usta Klima',
+    side: 'CUSTOMER',
+    requestNumber: 'TR-2026-000123',
+    categoryName: 'Klima servisi',
+    threadUrl: `${WEB}/mesajlar/thread_1`,
+    accountUrl: `${WEB}/account/profile`,
+  },
   'review-received': {
     fullName: 'Mehmet Usta',
     rating: '5',
@@ -803,8 +812,8 @@ describe('transactional e-mail rendering', () => {
     // SHOWCASE-ALLOWANCE-004 adds the provider's free-offer void notice.
     // PROVIDER-STATUS-001 adds the rejection, suspension and re-activation notices.
     // OBS-ALERT-001 adds the operations alert; H-05 the completed job;
-    // U-09 the public contact form.
-    expect(TRANSACTIONAL_EMAIL_TEMPLATES).toHaveLength(70);
+    // U-09 the public contact form; N-01 the unread message.
+    expect(TRANSACTIONAL_EMAIL_TEMPLATES).toHaveLength(71);
     expect(Object.keys(FULL_DATA).sort()).toEqual([...TRANSACTIONAL_EMAIL_TEMPLATES].sort());
   });
 
@@ -1060,6 +1069,7 @@ describe('transactional e-mail rendering', () => {
       'request-report-new-for-support': 'Yeni talep bildirimi — #T-90412',
       'contact-message-new-for-support': 'Yeni iletişim mesajı — Hesabıma giremiyorum',
       'review-invitation': 'İşiniz tamamlandı — hizmet vereni değerlendirin — Usta Klima',
+      'message-unread': 'Okunmamış mesajınız var — TR-2026-000123',
       'review-received': 'Yeni değerlendirme aldınız — TR-2026-000123',
       'review-report-new-for-support': 'Yeni değerlendirme bildirimi',
       'review-removed': 'Yorumunuz kaldırıldı — TR-2026-000123',

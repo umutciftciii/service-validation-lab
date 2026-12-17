@@ -22,6 +22,9 @@ import { withdrawPackageRefundAction } from '../actions';
 import { IconArrowLeft } from '../../landing-icons';
 import { PanelShell } from '../../panel-shell';
 import { ReplyForm } from '../reply-form';
+import { privatePageMetadata } from '../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Destek talebi');
 
 type SupportTicketPageProps = {
   params: Promise<{ ticketId: string }>;

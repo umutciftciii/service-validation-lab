@@ -7,6 +7,7 @@ import { NotificationDispatcher } from '../notifications/notification-dispatcher
 import { deliveryCertainty, type NotificationErrorCode } from '../notifications/notification-errors';
 import { deliverPendingIntents, refusalCounter } from '../notifications/notification-intents';
 import { OUTBOX_TEMPLATES } from '../notifications/outbox-families';
+import { UnreadMessageNotices } from '../notifications/unread-message-notice.service';
 import { TransactionalMailService } from '../notifications/transactional-mail.service';
 import { SchedulerRunRegistry } from '../operations-settings/scheduler-run-registry.service';
 import { resendClaimedRow } from './notification-resend';
@@ -59,6 +60,8 @@ export type NotificationDeliveryResult = {
  * MAIL-RELIABILITY-001 — the always-on job that gets a message out when the
  * first try did not.
  *
+ * 0. **Unread messages** (N-01). Writes the notices that have come due, so the
+ *    sweep below sends them in the same run.
  * 1. **Owed intents.** Every outbox's un-sent rows: what a process that
  *    stopped after a commit, or a provider that refused the sweep, left owed.
  *    The claim is the outboxes' own, so running beside them sends nothing twice.
@@ -85,6 +88,7 @@ export class NotificationDeliveryService {
     @Inject(NotificationDispatcher) private readonly dispatcher: NotificationDispatcher,
     @Inject(TransactionalMailService) private readonly mail: TransactionalMailService,
     @Inject(SchedulerRunRegistry) private readonly runs: SchedulerRunRegistry,
+    @Inject(UnreadMessageNotices) private readonly unreadMessages: UnreadMessageNotices,
   ) {}
 
   /** A run that outlasts its interval is left to finish; the next tick continues. */
@@ -115,6 +119,11 @@ export class NotificationDeliveryService {
 
   private async deliver({ now = new Date(), paceMs = 0 }: { now?: Date; paceMs?: number }) {
     const { prisma, dispatcher, mail, logger } = this;
+    // A failure to look for unread messages must not hold back the mail that
+    // is already owed; the next run looks again.
+    await this.unreadMessages.enqueueDue(now).catch((error: unknown) => {
+      logger.error(`Unread message scan failed (${error instanceof Error ? error.name : 'UnknownError'})`);
+    });
     const sweep = await deliverPendingIntents({
       prisma,
       dispatcher,

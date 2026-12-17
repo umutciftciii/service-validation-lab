@@ -21,7 +21,7 @@ export default async function ContactPage() {
   const hasDesk = user?.role === 'CUSTOMER' || user?.role === 'PROVIDER';
 
   return (
-    <main className="lp-container help-page">
+    <main id="icerik" className="lp-container help-page">
       <p className="kicker">İletişim</p>
       <h1>Bize yazın</h1>
       <p className="help-lead">

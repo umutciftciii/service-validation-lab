@@ -20,6 +20,8 @@ import { resolveEmailTransportKind } from './email-transport';
 import { ResendNotificationAdapter } from './resend-notification.adapter';
 import { SmsPort } from './sms.port';
 import { resolveSmsTransportKind } from './sms-transport';
+import { OpenRequestNotices } from './open-request-notice.service';
+import { UnreadMessageNotices } from './unread-message-notice.service';
 import { TransactionalMailService } from './transactional-mail.service';
 
 /**
@@ -87,6 +89,10 @@ const smsAdapter = resolveSmsTransportKind() === 'file-outbox' ? FileOutboxSmsAd
     // SHOWCASE-ALLOWANCE-004: the free-offer void notice, enqueued inside the
     // void's transaction, swept by the same lifecycle tick.
     ShowcaseAllowanceVoidOutbox,
+    // N-01 and N-03: write intents only; the jobs of the notification-logs
+    // module run them.
+    UnreadMessageNotices,
+    OpenRequestNotices,
   ],
   exports: [
     NotificationPort,
@@ -103,6 +109,8 @@ const smsAdapter = resolveSmsTransportKind() === 'file-outbox' ? FileOutboxSmsAd
     RequestCancellationOutbox,
     ServiceIssueOutbox,
     ShowcaseAllowanceVoidOutbox,
+    UnreadMessageNotices,
+    OpenRequestNotices,
   ],
 })
 export class NotificationsModule {}

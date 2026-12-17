@@ -1,4 +1,4 @@
-import { NotificationChannel, NotificationStatus, Prisma } from '@prisma/client';
+import { NotificationChannel, NotificationDeliveryStatus, NotificationStatus, Prisma } from '@prisma/client';
 import { TRANSACTIONAL_EMAIL_TEMPLATES } from '../notifications/templates/transactional-templates';
 import {
   deliveryCertainty,
@@ -73,6 +73,8 @@ export const notificationLogSelect = {
   firstSubmittedAt: true,
   payloadDigest: true,
   deliveryUncertainSince: true,
+  deliveryStatus: true,
+  deliveryStatusAt: true,
 } satisfies Prisma.NotificationLogSelect;
 
 export type NotificationLogRow = Prisma.NotificationLogGetPayload<{
@@ -115,6 +117,9 @@ export type SafeNotificationLog = {
   deliveryCertainty: DeliveryCertainty | null;
   /** G11-A. When an uncertain row's safe retry window closes. */
   retryWindowEndsAt: Date | null;
+  /** F4. What the provider last reported, and when; null until it reports. */
+  deliveryStatus: NotificationDeliveryStatus | null;
+  deliveryStatusAt: Date | null;
 };
 
 export function toSafeNotificationLog(row: NotificationLogRow): SafeNotificationLog {
@@ -146,6 +151,8 @@ export function toSafeNotificationLog(row: NotificationLogRow): SafeNotification
     hasPayloadDigest: row.payloadDigest !== null,
     deliveryCertainty: row.status === NotificationStatus.FAILED ? deliveryCertainty(row) : null,
     retryWindowEndsAt: retryWindowEndsAt(row),
+    deliveryStatus: row.deliveryStatus,
+    deliveryStatusAt: row.deliveryStatusAt,
   };
 }
 

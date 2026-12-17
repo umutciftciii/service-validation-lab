@@ -81,7 +81,7 @@ export default async function ProviderInvitePage({ params }: ProviderInvitePageP
   const emailRequired = isProviderClaimEnabled() && user?.role !== 'PROVIDER';
 
   return (
-    <div className="provider-apply-shell">
+    <main id="icerik" className="provider-apply-shell">
       <section className="provider-apply-hero">
         <div className="lp-container">
           <span className="kicker">Davetli başvuru</span>
@@ -201,7 +201,7 @@ export default async function ProviderInvitePage({ params }: ProviderInvitePageP
           </aside>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 

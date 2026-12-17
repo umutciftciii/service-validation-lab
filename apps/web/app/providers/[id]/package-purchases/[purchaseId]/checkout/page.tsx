@@ -12,6 +12,9 @@ import { providerStatusBadgeClass } from '../../../../provider-ui';
 import { purchaseCreditHoldView } from '../../credit-limit';
 import { CREDIT_BALANCE_LIMIT_SETTLEMENT_MESSAGE } from '../../purchase-terms-documents';
 import { mockPayPackagePurchaseAction } from './actions';
+import { privatePageMetadata } from '../../../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Paket ödeme');
 
 type ProviderPackagePurchaseCheckoutPageProps = {
   params: Promise<{ id: string; purchaseId: string }>;

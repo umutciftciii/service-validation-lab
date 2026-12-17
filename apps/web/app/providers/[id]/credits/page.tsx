@@ -28,6 +28,9 @@ import {
   PurchaseTermsDocuments,
 } from '../package-purchases/purchase-terms-documents';
 import { ProviderShell } from '../../provider-shell';
+import { privatePageMetadata } from '../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Krediler ve paketler');
 
 type ProviderCreditsPageProps = {
   params: Promise<{ id: string }>;
@@ -400,7 +403,7 @@ export default async function ProviderCreditsPage({
             <p>Bir paket satın aldığınızda veya teklif gönderdiğinizde işlemler burada görünecek.</p>
           </div>
         ) : (
-          <div className="pdash-table-scroll">
+          <div className="pdash-table-scroll" role="region" aria-label="Kredi hareketleri tablosu" tabIndex={0}>
             <table className="pdash-table">
               <thead>
                 <tr>

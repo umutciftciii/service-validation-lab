@@ -151,6 +151,9 @@ test.describe('incident adjudication and provider reliability (REL-002 Faz 4)', 
       await expect(provider.page.getByTestId('incident-status')).toHaveText('Doğrulandı');
       await expect(provider.page.getByTestId('incident-outcome')).toBeVisible();
       await expect(provider.page.locator('body')).not.toContainText('kendisi kabul etti');
+      await provider.page.getByTestId('incident-support-link').click();
+      await expect(provider.page.locator('[name=subject]')).toHaveValue(`Hizmet aksaklığı bildirimi: ${failed.incidentNumber}`);
+      await provider.page.goBack();
 
       // The reliability card counts the confirmation.
       await root.loginToAdmin(superAccount.email, superAccount.password);

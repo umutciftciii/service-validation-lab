@@ -16,6 +16,9 @@ import { ReviewSummaryCard } from '../../../review-summary-card';
 import { ProviderShell } from '../../provider-shell';
 import { readCreditBalance } from '../../provider-data';
 import { ReviewReportDialog } from './report-dialog';
+import { privatePageMetadata } from '../../../../lib/seo-metadata';
+
+export const metadata = privatePageMetadata('Değerlendirmeler');
 
 type ProviderReviewsPageProps = {
   params: Promise<{ id: string }>;

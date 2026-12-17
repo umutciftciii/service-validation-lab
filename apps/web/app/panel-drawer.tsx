@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
+import { CONTENT_ID } from './skip-link';
 
 /**
  * The mobile frame shared by the customer and provider panels.
@@ -150,6 +151,8 @@ export function PanelDrawer({
         id={sidebarId}
         className={`${prefix}-sidebar`}
         aria-label={navLabel}
+        // Named as a dialog only while it covers the page as one.
+        {...(open ? { role: 'dialog', 'aria-modal': true } : {})}
       >
         <div className="panel-drawer-head">
           <button
@@ -179,7 +182,7 @@ export function PanelDrawer({
         />
       ) : null}
 
-      <div className={`${prefix}-main`}>
+      <div className={`${prefix}-main`} inert={open}>
         <div className={`${prefix}-topbar`}>
           <button
             ref={toggleRef}
@@ -199,7 +202,9 @@ export function PanelDrawer({
           {topbar}
         </div>
 
-        {children}
+        <main id={CONTENT_ID} className="panel-main">
+          {children}
+        </main>
       </div>
     </div>
   );

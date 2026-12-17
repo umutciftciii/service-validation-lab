@@ -25,6 +25,7 @@ import {
   type ServiceIncidentDetail,
 } from '../../../lib/service-incidents';
 import { DetailHeader } from '../../../components/detail-header';
+import { NotificationHistoryLink } from '../../../components/notification-history-link';
 import { KeyValueList } from '../../../components/key-value-list';
 import { SectionCard } from '../../../components/section-card';
 import type { SummaryItem } from '../../../components/summary-strip';
@@ -120,6 +121,11 @@ export default async function ServiceIncidentDetailPage({ params, searchParams }
         }
         title={`Hizmet aksaklığı · ${incident.reasonLabel}`}
         subtitle={`${incident.provider.businessName} · ${incident.request.categoryName} · ${incident.request.city}/${incident.request.district}`}
+        actions={
+          can('NOTIFICATION_LOGS_READ') ? (
+            <NotificationHistoryLink subject={{ requestId: incident.request.id }} />
+          ) : undefined
+        }
         facts={facts}
         factsLabel="Bildirim özeti"
         testId="incident-header"
