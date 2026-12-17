@@ -124,7 +124,8 @@ describe('e-mail verification — issuing', () => {
       .set('Cookie', cookie)
       .expect(201);
 
-    expect(first.body).toEqual({ status: 'accepted' });
+    // Registration has just sent one, so neither of these sends — and both say so.
+    expect(first.body).toEqual({ status: 'accepted', sent: false });
     expect(second.body).toEqual(first.body);
     // Still exactly the one issued at registration.
     expect(ctx.notifications.ofTemplate('email-verification')).toHaveLength(1);

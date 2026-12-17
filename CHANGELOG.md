@@ -22,6 +22,16 @@ are in [docs/release.md](docs/release.md).
 
 ### Added
 
+- M-05: a conversation longer than 50 messages loads its older ones on demand,
+  in order, without moving the message being read.
+- M-07: every request status has a tab on "Taleplerim", with its count; refused,
+  cancelled and expired requests are under "Kapanan".
+- M-08: an unverified customer asks for the verification link again from the
+  profile, which shows how long is left until the next one may be sent.
+  `POST /auth/email-verification/resend` also answers `sent`, and
+  `GET /account/profile` carries `emailVerificationResendAt`.
+- H-10: a signed-in provider changes their password from the profile screen,
+  under the same rules as a customer; every other session is closed.
 - U-09: `/iletisim`, a contact page that needs no account, linked from the
   login and password-reset screens and the footer. Messages are protected by
   Turnstile and a limit of five per address in ten minutes, are kept in the
@@ -78,6 +88,19 @@ are in [docs/release.md](docs/release.md).
 
 ### Fixed
 
+- U-13: signing in to a closed account with its own password says the account
+  is closed and links to the contact page. A wrong password still gets the one
+  neutral answer, so nobody learns an account's state by guessing.
+- M-04: "Son mesajınız okundu" appears only to somebody who has written a
+  message, and only once the other side opened the conversation after it.
+- M-09: a refused request, routing answer, offer decision or cancellation says
+  what was wrong in Turkish. An English or technical message from the API is
+  never shown; a cancellation refused because the request changed no longer
+  claims it was already closed.
+- H-09: the button on a public business profile reads "Genel talep oluştur",
+  and says the request is not sent to that business alone.
+- H-11: a list on the provider panel that could not be read says so and offers
+  a retry instead of showing "henüz talep yok".
 - A-03: an operator closing a package purchase in the moment its payment
   arrives can no longer turn a paid purchase into a cancelled one. The check
   and the write are one serializable transaction, only a PENDING purchase

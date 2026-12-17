@@ -16,6 +16,7 @@ export async function accountFetch(path: string, init: RequestInit): Promise<Res
     cache: 'no-store',
     headers: {
       'content-type': 'application/json',
+      ...(init.headers as Record<string, string> | undefined),
       ...(cookieHeader ? { cookie: cookieHeader } : {}),
     },
   });

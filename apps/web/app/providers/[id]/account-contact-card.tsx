@@ -273,6 +273,8 @@ function emailMessage(state: string): string {
   switch (state) {
     case 'sent':
       return 'Doğrulama bağlantısı e-posta adresinize gönderildi. Bağlantı 7 gün geçerlidir.';
+    case 'cooldown':
+      return 'Yeni bağlantı gönderilmedi: kısa süre önce gönderilen bağlantı hâlâ geçerli. Gelen kutunuzu ve gereksiz klasörünü kontrol edin; birkaç dakika sonra yeniden isteyebilirsiniz.';
     case 'rate-limited':
       return 'Çok fazla istek yapıldı. Lütfen bir süre sonra tekrar deneyin.';
     case 'challenge-failed':

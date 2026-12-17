@@ -67,6 +67,9 @@ const SWEEP_EVERY = 200;
 export const AUTH_TEMPORARILY_LOCKED_CODE = 'AUTH_TEMPORARILY_LOCKED';
 export const INVALID_CREDENTIALS_CODE = 'INVALID_CREDENTIALS';
 
+/** The right password on an account that has been closed. Never said before the password matched. */
+export const ACCOUNT_INACTIVE_CODE = 'ACCOUNT_INACTIVE';
+
 /**
  * The one refusal a lock produces, in every scope. It names no scope: "this
  * address is locked" and "this account is locked" would each tell a guesser

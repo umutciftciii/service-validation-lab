@@ -205,7 +205,7 @@ export class MessagingService {
         const participant = requireParticipant(thread, user);
         const isActive = active.has(thread.id);
         const closedReason = isActive ? null : historicalReason(roundStatuses.get(thread.roundId));
-        const [lastMessage, unreadCount] = await Promise.all([
+        const [lastMessage, unreadCount, ownLastMessageAt] = await Promise.all([
           this.prisma.message.findFirst({
             where: { threadId: thread.id },
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -214,10 +214,11 @@ export class MessagingService {
           // Only a thread that can still be written to asks to be read: an
           // ended match's thread never raises the badge again (REL-002).
           isActive ? this.countUnread(thread, participant) : Promise.resolve(0),
+          this.ownLastMessageAt(thread.id, participant),
         ]);
 
         return {
-          ...toThreadSummary(thread, participant),
+          ...toThreadSummary(thread, participant, ownLastMessageAt),
           active: isActive,
           mode: (isActive ? 'ACTIVE' : 'READ_ONLY') as ThreadMode,
           closedReason,
@@ -273,7 +274,7 @@ export class MessagingService {
     const unreadCount = mode === 'ACTIVE' ? await this.countUnread(thread, participant) : 0;
 
     return {
-      ...toThreadSummary(thread, participant),
+      ...toThreadSummary(thread, participant, await this.ownLastMessageAt(thread.id, participant)),
       active: mode === 'ACTIVE',
       mode,
       closedReason,
@@ -298,13 +299,23 @@ export class MessagingService {
     user: AuthUser,
     query: { before?: string; after?: string; limit?: number },
   ) {
-    const { thread } = await this.loadThreadForParticipant(threadId, user, 'read');
+    const { thread, participant } = await this.loadThreadForParticipant(threadId, user, 'read');
 
     if (query.before && query.after) {
       throw new BadRequestException('Pass either before or after, not both');
     }
 
-    return this.readMessages(thread.id, query);
+    const page = await this.readMessages(thread.id, query);
+    return {
+      ...page,
+      // Carried on every page so an open thread's poll moves the read mark
+      // too, rather than keeping whatever was true when the screen loaded.
+      counterpartHasRead: hasCounterpartRead(
+        thread,
+        participant,
+        await this.ownLastMessageAt(thread.id, participant),
+      ),
+    };
   }
 
   /**
@@ -437,7 +448,8 @@ export class MessagingService {
 
     if (existing) {
       const participant = requireParticipant(existing, user);
-      return { ...toThreadSummary(existing, participant), created: false };
+      const ownLast = await this.ownLastMessageAt(existing.id, participant);
+      return { ...toThreadSummary(existing, participant, ownLast), created: false };
     }
 
     try {
@@ -454,7 +466,8 @@ export class MessagingService {
         omit: threadOmit,
       });
 
-      return { ...toThreadSummary(created, requireParticipant(created, user)), created: true };
+      // Just created: nobody has written in it yet.
+      return { ...toThreadSummary(created, requireParticipant(created, user), null), created: true };
     } catch (error) {
       // Somebody else opened it first — the other party, or this one in a
       // second tab. Their row is the thread.
@@ -466,12 +479,24 @@ export class MessagingService {
         });
 
         if (raced) {
-          return { ...toThreadSummary(raced, requireParticipant(raced, user)), created: false };
+          const participant = requireParticipant(raced, user);
+          const ownLast = await this.ownLastMessageAt(raced.id, participant);
+          return { ...toThreadSummary(raced, participant, ownLast), created: false };
         }
       }
 
       throw error;
     }
+  }
+
+  /** When the caller last wrote in this thread; null if they never have. */
+  private async ownLastMessageAt(threadId: string, participant: Participant): Promise<Date | null> {
+    const own = await this.prisma.message.findFirst({
+      where: { threadId, senderUserId: participant.userId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { createdAt: true },
+    });
+    return own?.createdAt ?? null;
   }
 
   /**
@@ -839,7 +864,7 @@ function requireParticipant(
  * No telephone, no e-mail, no address note, no neighbourhood, no internal id
  * beyond the ones the caller's own screens already carry.
  */
-function toThreadSummary(thread: ThreadRow, participant: Participant) {
+function toThreadSummary(thread: ThreadRow, participant: Participant, ownLastMessageAt: Date | null) {
   const counterpartName =
     participant.role === MessageSenderRole.CUSTOMER
       ? thread.provider.businessName
@@ -860,24 +885,29 @@ function toThreadSummary(thread: ThreadRow, participant: Participant) {
     },
     lastMessageAt: thread.lastMessageAt ? thread.lastMessageAt.toISOString() : null,
     /**
-     * Whether the counterpart has seen everything this thread holds. A boolean,
-     * not a timestamp: the other party is entitled to know their message landed,
-     * and to nothing else about how the reader is reading it.
+     * Whether the counterpart has seen the caller's own last message (M-04);
+     * false for somebody who has not written yet, because there is nothing of
+     * theirs to have been read. A boolean, not a timestamp: the other party is
+     * entitled to know their message landed, and to nothing else about how the
+     * reader is reading it.
      */
-    counterpartHasRead: hasCounterpartRead(thread, participant),
+    counterpartHasRead: hasCounterpartRead(thread, participant, ownLastMessageAt),
     createdAt: thread.createdAt.toISOString(),
   };
 }
 
+/**
+ * Compared with the caller's own last message, never with the thread's: the
+ * last word in a thread is often the counterpart's, and writing it moves their
+ * read mark — which used to tell somebody who had never written a thing that
+ * their message had been read.
+ */
 function hasCounterpartRead(
-  thread: {
-    lastMessageAt: Date | null;
-    customerLastReadAt: Date | null;
-    providerLastReadAt: Date | null;
-  },
+  thread: { customerLastReadAt: Date | null; providerLastReadAt: Date | null },
   participant: Participant,
+  ownLastMessageAt: Date | null,
 ) {
-  if (!thread.lastMessageAt) {
+  if (!ownLastMessageAt) {
     return false;
   }
 
@@ -886,7 +916,7 @@ function hasCounterpartRead(
       ? thread.providerLastReadAt
       : thread.customerLastReadAt;
 
-  return Boolean(counterpartLastReadAt && counterpartLastReadAt >= thread.lastMessageAt);
+  return Boolean(counterpartLastReadAt && counterpartLastReadAt >= ownLastMessageAt);
 }
 
 function toMessage(message: MessageRow) {

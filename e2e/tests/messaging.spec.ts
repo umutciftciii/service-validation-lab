@@ -421,6 +421,63 @@ test.describe('post-match messaging', () => {
       await customer.page.reload({ waitUntil: 'domcontentloaded' });
       await expect(customer.page.getByTestId('message-item')).toHaveCount(1);
       await assertNoErrorScreen(customer.page);
+
+      // M-05: more than one page of history. Older messages go in above, in
+      // order, and the line being read stays where it was.
+      const { customerUserId, providerUserId } = await prisma().messageThread.findUniqueOrThrow({
+        where: { id: threadId },
+      });
+      const start = Date.now() - 60 * 60 * 1000;
+      await prisma().message.createMany({
+        data: Array.from({ length: 70 }, (_, index) => ({
+          threadId,
+          senderUserId: index % 2 ? customerUserId : providerUserId,
+          senderRole: index % 2 ? ('CUSTOMER' as const) : ('PROVIDER' as const),
+          body: `Eski mesaj ${index + 1}`,
+          createdAt: new Date(start + index * 1000),
+        })),
+      });
+      await customer.page.reload({ waitUntil: 'domcontentloaded' });
+      const items = customer.page.getByTestId('message-item');
+      await expect(items).toHaveCount(50);
+      const list = customer.page.getByTestId('message-list');
+      // Opening the conversation scrolls it to the newest message, once the
+      // page is live; only then can a reader go up.
+      await expect.poll(() => list.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+      await list.evaluate((node) => {
+        node.scrollTop = 0;
+      });
+      const firstBody = await items.first().locator('p').innerText();
+
+      await customer.page.getByTestId('message-load-older').click();
+      await expect(items).toHaveCount(71);
+      await expect(customer.page.getByTestId('message-load-older')).toHaveCount(0);
+      expect(await items.locator('p').allInnerTexts()).toEqual([
+        ...Array.from({ length: 70 }, (_, index) => `Eski mesaj ${index + 1}`),
+        body,
+      ]);
+      const after = await items.filter({ has: customer.page.getByText(firstBody, { exact: true }) }).boundingBox();
+      // The button above the list is gone, so the list itself moves up; the
+      // message is compared with the list's own top edge.
+      const listTop = (await list.boundingBox())!.y;
+      expect(after!.y - listTop).toBeLessThan(60);
+      expect(after!.y - listTop).toBeGreaterThan(-5);
+
+      // M-04: the receipt is about the customer's own last message. The
+      // provider's older read mark does not count…
+      await prisma().messageThread.update({ where: { id: threadId }, data: { providerLastReadAt: new Date(start) } });
+      await customer.page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(items).toHaveCount(50);
+      await expect(customer.page.getByTestId('message-read-receipt')).toHaveCount(0);
+      // …opening the conversation after it does, and the next message starts over.
+      await provider.gotoWeb(`/mesajlar/${threadId}`);
+      await customer.page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(customer.page.getByTestId('message-read-receipt')).toBeVisible();
+      await provider.gotoWeb('/mesajlar');
+      await customer.page.getByTestId('message-input').fill('Bir sorum daha var.');
+      await customer.page.getByTestId('message-send').click();
+      await expect(customer.page.getByText('Bir sorum daha var.', { exact: true })).toBeVisible();
+      await expect(customer.page.getByTestId('message-read-receipt')).toHaveCount(0);
     } finally {
       await Promise.all([customer.close(), admin.close(), provider.close()]);
     }

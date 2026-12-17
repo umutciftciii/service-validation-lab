@@ -147,7 +147,7 @@ function readFormString(formData: FormData, key: string) {
  */
 export async function cancelOwnRequestAction(formData: FormData) {
   const requestId = readFormString(formData, 'requestId');
-  let outcome: 'cancelled' | 'matched' | 'closed' | 'unavailable' = 'cancelled';
+  let outcome: 'cancelled' | 'matched' | 'closed' | 'changed' | 'unavailable' = 'cancelled';
 
   try {
     await apiFetch<CustomerServiceRequest>(`/service-requests/${requestId}/cancel`, {
@@ -158,12 +158,18 @@ export async function cancelOwnRequestAction(formData: FormData) {
     // API-HARDENING-001: an offer's credit could not be given back within the
     // ledger's bound, so the whole cancel was refused and nothing changed. The
     // customer is not told why — it is another business's balance.
-    if (error instanceof ApiError && error.status === 400 && readErrorCode(error.body) === 'CREDIT_BALANCE_LIMIT_EXCEEDED') {
+    if (!(error instanceof ApiError)) throw error;
+    const code = readErrorCode(error.body);
+    if (code === 'CREDIT_BALANCE_LIMIT_EXCEEDED' || error.status === 429 || error.status >= 500) {
       outcome = 'unavailable';
-    } else if (!(error instanceof ApiError) || error.status !== 409) {
+    } else if (error.status !== 409) {
       throw error;
+    } else if (code === 'REQUEST_MATCHED_NOT_CANCELLABLE_BY_CUSTOMER') {
+      outcome = 'matched';
     } else {
-      outcome = readErrorCode(error.body) === 'REQUEST_MATCHED_NOT_CANCELLABLE_BY_CUSTOMER' ? 'matched' : 'closed';
+      // Only the first means the request is closed. The other conflicts are an
+      // offer or the request moving under the cancel; it may well still be open.
+      outcome = code === 'REQUEST_NOT_CANCELLABLE' ? 'closed' : 'changed';
     }
   }
 

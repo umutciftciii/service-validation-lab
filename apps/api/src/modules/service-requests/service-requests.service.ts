@@ -2682,7 +2682,7 @@ function validateAnswers(
     const question = questionsByKey.get(questionKey);
 
     if (!question) {
-      throw new BadRequestException(`Unknown questionKey: ${questionKey}`);
+      throw new BadRequestException('Bu hizmetin soruları siz formu doldururken değişti. Sayfayı yenileyip tekrar deneyin.');
     }
 
     if (answersByKey.has(questionKey)) {
@@ -2748,7 +2748,7 @@ function validateAnswers(
     }
 
     if (question.isRequired && !hasValue) {
-      throw new BadRequestException(`Missing required answer: ${question.key}`);
+      throw new BadRequestException(`“${question.label}” sorusunu yanıtlayın.`);
     }
 
     if (!hasValue) {
@@ -2797,7 +2797,7 @@ function validateSelectValue(question: ServiceRequestQuestion, value: unknown) {
 
   const optionKeys = getOptionKeys(question);
   if (!optionKeys.has(value)) {
-    throw new BadRequestException(`${question.key} must match one configured option`);
+    throw new BadRequestException(`“${question.label}” için listedeki seçeneklerden birini seçin.`);
   }
 
   return value;
@@ -2811,7 +2811,7 @@ function validateMultiSelectValue(question: ServiceRequestQuestion, value: unkno
   const optionKeys = getOptionKeys(question);
   const values = value.map((item) => {
     if (typeof item !== 'string' || !optionKeys.has(item)) {
-      throw new BadRequestException(`${question.key} contains an invalid option`);
+      throw new BadRequestException(`“${question.label}” için listedeki seçeneklerden birini seçin.`);
     }
 
     return item;
@@ -2824,7 +2824,7 @@ function validateNumberValue(question: ServiceRequestQuestion, value: unknown) {
   const numberValue = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
 
   if (!Number.isFinite(numberValue)) {
-    throw new BadRequestException(`${question.key} must be numeric`);
+    throw new BadRequestException(`“${question.label}” sorusuna sayı girin.`);
   }
 
   return numberValue;
@@ -2845,7 +2845,7 @@ function validateDateValue(question: ServiceRequestQuestion, value: unknown) {
 
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    throw new BadRequestException(`${question.key} must be a valid date`);
+    throw new BadRequestException(`“${question.label}” için geçerli bir tarih girin.`);
   }
 
   return value;
@@ -2949,7 +2949,7 @@ function normalizeBudgetRange(
 
   if (budgetMin !== null && budgetMax !== null && budgetMin > budgetMax) {
     throw new BadRequestException(
-      'Budget minimum cannot be greater than budget maximum.',
+      'En düşük bütçe en yüksek bütçeden büyük olamaz.',
     );
   }
 

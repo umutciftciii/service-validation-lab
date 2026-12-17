@@ -1374,6 +1374,8 @@ export async function getCurrentUserForDisplay(): Promise<AuthUser | null> {
  * is followed.
  */
 export type CustomerAccountProfile = {
+  /** When the next verification link may be asked for; null or absent: now. */
+  emailVerificationResendAt?: string | null;
   id: string;
   name: string | null;
   email: string | null;
@@ -1436,7 +1438,7 @@ export type MessageThreadSummary = {
     category: { id: string; name: string; slug: string };
   };
   lastMessageAt: string | null;
-  /** Whether the other party has seen everything in the thread. */
+  /** Whether the other party has seen the viewer's own last message; false if they never wrote. */
   counterpartHasRead: boolean;
   createdAt: string;
   /**
@@ -1466,6 +1468,8 @@ export type MessagePage = {
   hasMoreBefore: boolean;
   olderCursor: string | null;
   latestCursor: string | null;
+  /** The same read mark the thread itself carries, so a poll can move it. */
+  counterpartHasRead?: boolean;
 };
 
 export type MessageUnreadCount = {
