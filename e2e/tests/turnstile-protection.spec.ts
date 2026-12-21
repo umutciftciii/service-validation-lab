@@ -199,11 +199,16 @@ test.describe('Turnstile: normal talep formu', () => {
 
       // ── the rest of the form ──────────────────────────────────────────
       const next = visitor.page.getByRole('button', { name: 'Devam et' });
-      await next.click();
-      await expect(visitor.page.locator('#request-step-detail')).toBeVisible();
+      await next.focus();
+      await visitor.page.keyboard.press('Enter');
+      // A keyboard is carried along: focus starts the step that has opened,
+      // and Tab goes into it rather than back to the top of the page.
+      const detail = visitor.page.locator('#request-step-detail');
+      await expect(detail).toBeVisible();
+      await expect(detail).toBeFocused();
       await form.locator('textarea[name="description"]').fill(values.description);
       await next.click();
-      await expect(visitor.page.locator('#request-step-place')).toBeVisible();
+      await expect(visitor.page.locator('#request-step-place')).toBeFocused();
       await form.locator('select[name="city"]').selectOption(location.city);
       await form.locator('select[name="district"]').selectOption(location.district);
       await chooseNeighborhood(form);

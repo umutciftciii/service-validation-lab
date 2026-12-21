@@ -31,14 +31,17 @@ export function customerAlerts(input: {
     alerts.push({ key: 'messages', text: `${unread} okunmamış mesajınız var`, href: '/mesajlar', count: unread });
   }
 
-  const withOffers = requests.filter((request) => request.status === OPEN_FOR_OFFERS && request.offersCount > 0);
+  // Offers that wait for a decision, not every offer the request ever had: one
+  // from a match that failed stays on the request as history.
+  const waiting = (request: CustomerServiceRequest) => request.pendingOffersCount ?? request.offersCount;
+  const withOffers = requests.filter((request) => request.status === OPEN_FOR_OFFERS && waiting(request) > 0);
   const [onlyOffer] = withOffers;
   if (onlyOffer) {
     alerts.push({
       key: 'offers',
       text:
         withOffers.length === 1
-          ? `${onlyOffer.category.name} talebiniz ${onlyOffer.offersCount} teklif aldı`
+          ? `${onlyOffer.category.name} talebiniz ${waiting(onlyOffer)} teklif aldı`
           : `${withOffers.length} talebinizde teklif var`,
       href: withOffers.length === 1 ? `/requests/${onlyOffer.id}/offers` : '/requests/offers',
       count: withOffers.length,

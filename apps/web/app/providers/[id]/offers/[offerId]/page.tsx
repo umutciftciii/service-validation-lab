@@ -6,7 +6,7 @@ import {
   fetchOrNotFound,
   getCurrentUser,
   loadMatchedContact,
-  MATCHED_CONTACT_UNAVAILABLE_MESSAGES,
+  providerContactUnavailableMessage,
   MatchedCustomerContact,
   ProviderAcceptedWorkScope,
   ProviderOffer,
@@ -30,6 +30,7 @@ import {
   providerStatusBadgeClass,
 } from '../../../provider-ui';
 import { withdrawOfferAction } from './actions';
+import { answerText } from '../../../../../lib/answer-text';
 import { privatePageMetadata } from '../../../../../lib/seo-metadata';
 
 export const metadata = privatePageMetadata('Teklif detayı');
@@ -88,7 +89,7 @@ export default async function ProviderOfferDetailPage({
   // stops answering for a request that is no longer taking offers. Linking to
   // it anyway is what put a provider whose offer had just been accepted on a
   // 404 — the one moment they are most sure the job is theirs.
-  const requestDetailOpens = canOpenRequestDetail(offer.request.status);
+  const requestDetailOpens = canOpenRequestDetail(offer);
   // Served only for an offer the API itself sees as ACCEPTED, and only to the
   // provider that owns it. The screen renders what it was given; it does not
   // decide who may see a brief.
@@ -471,7 +472,7 @@ export default async function ProviderOfferDetailPage({
               role="status"
               data-testid="matched-contact-unavailable"
             >
-              {MATCHED_CONTACT_UNAVAILABLE_MESSAGES[matchedContact.reason]}
+              {providerContactUnavailableMessage(matchedContact.reason, offer)}
             </div>
           ) : isWithdrawableOfferStatus(offer.status) ? (
             // Only while the offer is live: on a closed one nothing will open.
@@ -590,7 +591,7 @@ function WorkScopeCard({
             {workScope.requiredAnswers.map((answer) => (
               <div className="pdash-info-row" key={answer.questionKey}>
                 <dt>{answer.questionLabel}</dt>
-                <dd>{formatAnswerValue(answer.value)}</dd>
+                <dd>{answerText(answer)}</dd>
               </div>
             ))}
           </dl>
@@ -598,21 +599,4 @@ function WorkScopeCard({
       ) : null}
     </section>
   );
-}
-
-/** Mirrors the discovery screen's rendering, so one brief reads the same twice. */
-function formatAnswerValue(value: unknown) {
-  if (Array.isArray(value)) {
-    return value.join(', ');
-  }
-
-  if (typeof value === 'boolean') {
-    return value ? 'Evet' : 'Hayır';
-  }
-
-  if (value === null || value === undefined) {
-    return '-';
-  }
-
-  return String(value);
 }

@@ -287,6 +287,8 @@ export type ServiceRequestAnswer = {
   questionLabel: string;
   questionType: string;
   value: unknown;
+  /** The answer in words: the option's label, not its key. */
+  displayValue?: string;
   createdAt: string;
 };
 

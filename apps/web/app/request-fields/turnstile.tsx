@@ -34,8 +34,15 @@ import {
  */
 
 const SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__takticTurnstileReady';
-/** Longer than any interactive challenge should take; a safety net, not a budget. */
+/** Longer than anybody needs to tick the box; a safety net, not a budget. */
 const CHALLENGE_TIMEOUT_MS = 120_000;
+/**
+ * How long Cloudflare may work with nothing on screen to act on — the script
+ * still loading, or a check that never answers. Past it the form says so.
+ */
+const QUIET_TIMEOUT_MS = 30_000;
+/** A check that is over before this says nothing: most are. */
+const PROGRESS_DELAY_MS = 1_000;
 
 type TurnstileRenderOptions = {
   sitekey: string;
@@ -46,6 +53,8 @@ type TurnstileRenderOptions = {
   'error-callback': () => void;
   'expired-callback': () => void;
   'timeout-callback': () => void;
+  'before-interactive-callback': () => void;
+  'after-interactive-callback': () => void;
 };
 
 type TurnstileApi = {
@@ -91,7 +100,16 @@ function loadTurnstile(): Promise<TurnstileApi> {
   return scriptLoading;
 }
 
-export type TurnstileStatus = 'ready' | 'challenging' | 'unconfigured';
+/** `interactive`: the box is on screen and waits for the person. */
+export type TurnstileStatus = 'ready' | 'challenging' | 'interactive' | 'unconfigured';
+
+/** The same promise, refused once nothing has happened for too long. */
+function withinQuietTime<T>(work: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(TURNSTILE_CHALLENGE_FAILED)), QUIET_TIMEOUT_MS);
+    work.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
 
 export type TurnstileHandle = {
   /**
@@ -126,18 +144,18 @@ export function useTurnstile(config: TurnstileWebConfig): TurnstileHandle {
 
   const runCloudflare = useCallback(
     async (siteKey: string, action: TurnstileAction): Promise<string> => {
-      const api = await loadTurnstile();
-      const container = containerRef.current;
-      if (!container) {
-        throw new Error(TURNSTILE_CHALLENGE_FAILED);
-      }
-      // A widget is one action and one token; the next call is a new widget.
-      if (widgetRef.current) {
-        api.remove(widgetRef.current);
-        widgetRef.current = null;
-      }
       setStatus('challenging');
       try {
+        const api = await withinQuietTime(loadTurnstile());
+        const container = containerRef.current;
+        if (!container) {
+          throw new Error(TURNSTILE_CHALLENGE_FAILED);
+        }
+        // A widget is one action and one token; the next call is a new widget.
+        if (widgetRef.current) {
+          api.remove(widgetRef.current);
+          widgetRef.current = null;
+        }
         return await new Promise<string>((resolve, reject) => {
           let settled = false;
           const fail = () => {
@@ -145,7 +163,12 @@ export function useTurnstile(config: TurnstileWebConfig): TurnstileHandle {
             settled = true;
             reject(new Error(TURNSTILE_CHALLENGE_FAILED));
           };
-          const timer = setTimeout(fail, CHALLENGE_TIMEOUT_MS);
+          let timer = setTimeout(fail, QUIET_TIMEOUT_MS);
+          const allow = (ms: number) => {
+            if (settled) return;
+            clearTimeout(timer);
+            timer = setTimeout(fail, ms);
+          };
           try {
             widgetRef.current = api.render(container, {
               sitekey: siteKey,
@@ -170,6 +193,16 @@ export function useTurnstile(config: TurnstileWebConfig): TurnstileHandle {
                 clearTimeout(timer);
                 fail();
               },
+              'before-interactive-callback': () => {
+                if (settled) return;
+                allow(CHALLENGE_TIMEOUT_MS);
+                setStatus('interactive');
+              },
+              'after-interactive-callback': () => {
+                if (settled) return;
+                allow(QUIET_TIMEOUT_MS);
+                setStatus('challenging');
+              },
             });
             api.execute(widgetRef.current);
           } catch {
@@ -177,6 +210,14 @@ export function useTurnstile(config: TurnstileWebConfig): TurnstileHandle {
             fail();
           }
         });
+      } catch (error) {
+        // A box left on screen after the attempt ended would take a tick that
+        // nobody is waiting for.
+        if (widgetRef.current) {
+          window.turnstile?.remove(widgetRef.current);
+          widgetRef.current = null;
+        }
+        throw error;
       } finally {
         setStatus('ready');
       }
@@ -209,19 +250,51 @@ export function useTurnstile(config: TurnstileWebConfig): TurnstileHandle {
 }
 
 /**
- * The widget's place in a form. Empty until Cloudflare needs the customer,
- * and a short sentence when the check cannot run on this stack at all.
+ * The widget's place in a form. Empty while Cloudflare is satisfied quickly
+ * and without the customer; otherwise one sentence says what is awaited, so a
+ * pressed button never looks dead, or that the check cannot run on this stack.
  */
 export function TurnstileSlot({ turnstile }: { turnstile: TurnstileHandle }) {
+  const slotRef = useRef<HTMLDivElement | null>(null);
+  const { status } = turnstile;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (status !== 'challenging') {
+      setSlow(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), PROGRESS_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [status]);
+  // A box drawn below the fold is a box nobody ticks.
+  useEffect(() => {
+    if (status === 'interactive') slotRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [status]);
+
   return (
-    <div className="turnstile-slot" data-testid="turnstile-slot" data-turnstile-mode={turnstile.mode}>
+    <div
+      ref={slotRef}
+      className="turnstile-slot"
+      data-testid="turnstile-slot"
+      data-turnstile-mode={turnstile.mode}
+      data-turnstile-status={status}
+    >
       <div ref={turnstile.containerRef} data-testid="turnstile-container" />
       {turnstile.mode === 'test' ? (
         <span className="cdash-visually-hidden" data-testid="turnstile-test-widget">
           Güvenlik doğrulaması (test)
         </span>
       ) : null}
-      {turnstile.status === 'unconfigured' ? (
+      {status === 'interactive' ? (
+        <p className="help-text" role="status" data-testid="turnstile-interactive">
+          Devam etmek için güvenlik kutusunu işaretleyin.
+        </p>
+      ) : slow ? (
+        <p className="help-text" role="status" data-testid="turnstile-progress">
+          Güvenlik doğrulaması yapılıyor, lütfen bekleyin…
+        </p>
+      ) : null}
+      {status === 'unconfigured' ? (
         <p className="help-text cdash-notice-error" role="status" data-testid="turnstile-unconfigured">
           Güvenlik doğrulaması şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin.
         </p>
