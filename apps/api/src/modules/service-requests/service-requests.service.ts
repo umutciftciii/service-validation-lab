@@ -46,7 +46,9 @@ import { resolveLocation } from '../locations/turkey-locations';
 import { NumberingService } from '../numbering/numbering.service';
 import { refundOfferCreditInTransaction, refundOfferRechargeInTransaction } from '../offers/offers.service';
 import { REQUEST_CANCELLED_REFUND_REASON, REQUEST_REMOVED_REFUND_REASON } from '../offers/refund-policy';
+import { CUSTOMER_ACTIONABLE_OFFER_STATUSES } from '../offers/offer-transitions';
 import { customerVisibleOfferWhere } from '../offers/provider-availability';
+import { ANSWER_QUESTION_SELECT, answerDisplayValue, withAnswerDisplay } from '../../common/request-answer-display';
 import { hasPermission } from '../auth/admin-permissions';
 import {
   enqueueRequestCancellationNotices,
@@ -975,7 +977,7 @@ export class ServiceRequestsService {
       }),
     ]);
     return {
-      ...toCustomerServiceRequest(row),
+      ...toCustomerServiceRequest({ ...row, currentRound }),
       answers: answers.map(toCustomerAnswer),
       ...(reachState ? { reach: { state: reachState } } : {}),
       ...matching,
@@ -1267,7 +1269,7 @@ export class ServiceRequestsService {
 
   async getServiceRequest(id: string, viewer: AuthUser | null = null) {
     const customerAccount = mayEmbed(viewer, AdminPermission.CUSTOMERS_READ);
-    const request = await this.prisma.serviceRequest.findUnique({
+    const row = await this.prisma.serviceRequest.findUnique({
       where: { id },
       include: {
         category: {
@@ -1295,13 +1297,15 @@ export class ServiceRequestsService {
         },
         answers: {
           orderBy: { createdAt: 'asc' },
+          include: { question: ANSWER_QUESTION_SELECT },
         },
       },
     });
 
-    if (!request) {
+    if (!row) {
       throw new NotFoundException('Service request not found');
     }
+    const request = { ...row, answers: row.answers.map(withAnswerDisplay) };
 
     // Who cancelled is the cancellation's own fact (id, name, role); their
     // address is not. A staff actor's e-mail is the staff directory's
@@ -2275,6 +2279,20 @@ const customerRequestSelect = {
     // SEO-004: the packaged illustration's key, which no longer follows the slug.
     select: { id: true, name: true, slug: true, illustrationKey: true },
   },
+  currentRound: {
+    select: {
+      _count: {
+        // The offers that still wait for this customer's decision: live ones,
+        // in the round the request is in now. An offer of a round that ended
+        // stays in `offersCount` as history and never here.
+        select: {
+          offers: {
+            where: { status: { in: [...CUSTOMER_ACTIONABLE_OFFER_STATUSES] }, AND: [customerVisibleOfferWhere()] },
+          },
+        },
+      },
+    },
+  },
   _count: {
     // The customer's own count is of offers they can still act on. An
     // offer its provider withdrew is no longer one of them, and counting
@@ -2347,7 +2365,7 @@ const customerRequestDetailSelect = {
   // already on the row by name, and round ids stay off the row (the matching
   // view names the rounds the customer may refer to).
   categoryId: true,
-  currentRound: { select: { id: true, roundNumber: true, status: true } },
+  currentRound: { select: { ...customerRequestSelect.currentRound.select, id: true, roundNumber: true, status: true } },
   answers: {
     orderBy: { createdAt: 'asc' },
     select: {
@@ -2355,7 +2373,7 @@ const customerRequestDetailSelect = {
       questionLabel: true,
       questionType: true,
       value: true,
-      question: { select: { options: true } },
+      question: ANSWER_QUESTION_SELECT,
     },
   },
 } satisfies Prisma.ServiceRequestSelect;
@@ -2372,29 +2390,6 @@ function toCustomerAnswer({ question, ...answer }: CustomerAnswerRow) {
     value: answer.value,
     displayValue: answerDisplayValue(answer.value, question.options),
   };
-}
-
-/**
- * The answer as words. A SELECT / MULTI_SELECT answer is an option key (or a
- * list of them); the label is looked up on the question's current options and
- * the key itself is the fallback for an option that has since been removed —
- * the customer did choose it, and a blank would say they chose nothing.
- */
-function answerDisplayValue(value: unknown, options: unknown): string {
-  const labels = new Map<string, string>(
-    Array.isArray(options)
-      ? (options as QuestionOption[])
-          .filter((option) => option && typeof option.key === 'string')
-          .map((option) => [option.key, typeof option.label === 'string' ? option.label : option.key])
-      : [],
-  );
-  const word = (item: unknown) =>
-    typeof item === 'string' ? (labels.get(item) ?? item) : String(item);
-
-  if (Array.isArray(value)) return value.map(word).join(', ');
-  if (typeof value === 'boolean') return value ? 'Evet' : 'Hayır';
-  if (value === null || value === undefined) return '';
-  return word(value);
 }
 
 /**
@@ -2472,6 +2467,7 @@ function toCustomerServiceRequest(request: CustomerRequestRow) {
     category: request.category,
     ...customerQualityView({ qualityScore, qualityScoreVersion, qualityScoreBreakdown }),
     offersCount: request._count.offers,
+    pendingOffersCount: request.currentRound._count.offers,
     awaitingPhoneVerification: isAwaitingPhoneVerification(request),
     review: reviews[0] ?? null,
     showcaseLead: showcaseLeadSource

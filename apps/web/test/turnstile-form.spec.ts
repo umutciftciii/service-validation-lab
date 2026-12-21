@@ -10,7 +10,7 @@ import {
   readTurnstileFormToken,
   type TurnstileWebConfig,
 } from '../lib/turnstile';
-import { TurnstileForm } from '../app/request-fields/turnstile-form';
+import { TurnstileForm, TurnstileSubmit } from '../app/request-fields/turnstile-form';
 import turnstile from '../../../packages/shared/turnstile.json';
 
 /**
@@ -28,7 +28,10 @@ function render(mode: 'test' | 'cloudflare' | 'unconfigured') {
       turnstileAction: TURNSTILE_ACTIONS.login,
       action: '/login/submit',
       testId: 'login-form',
-      children: createElement('button', { type: 'submit' }, 'Giriş Yap'),
+      children: [
+        createElement(TurnstileSubmit, { key: 'submit', children: 'Giriş Yap' }),
+        createElement('a', { key: 'link', href: '/register' }, 'Kayıt ol'),
+      ],
     }),
   );
 }
@@ -41,6 +44,14 @@ describe('TurnstileForm', () => {
     expect(markup).toMatch(new RegExp(`<input type="hidden" name="${TURNSTILE_FORM_FIELD}" value=""`));
     expect(markup).toContain('data-turnstile-action="login"');
     expect(markup).toContain('data-testid="turnstile-slot"');
+  });
+
+  it('puts the security check right above the button, not under the links that follow it', () => {
+    const markup = render('test');
+    const at = (text: string) => markup.indexOf(text);
+    expect(at('data-testid="turnstile-slot"')).toBeGreaterThan(-1);
+    expect(at('data-testid="turnstile-slot"')).toBeLessThan(at('Giriş Yap'));
+    expect(at('Giriş Yap')).toBeLessThan(at('Kayıt ol'));
   });
 
   it('says the check cannot run on a stack with no site key, instead of posting without one', () => {

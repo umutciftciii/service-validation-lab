@@ -54,6 +54,7 @@ export default async function ProviderSearchPage({ params, searchParams }: Searc
     requests
       ?.filter((request) =>
         matchesSearch(term, [
+          request.requestNumber,
           request.category.name,
           request.city,
           request.district,
@@ -64,7 +65,9 @@ export default async function ProviderSearchPage({ params, searchParams }: Searc
         key: request.id,
         href: `/providers/${id}/requests/${request.id}`,
         title: request.category.name,
-        meta: [request.city, request.district, request.neighborhood].filter(Boolean).join(' / '),
+        meta: [request.requestNumber, [request.city, request.district, request.neighborhood].filter(Boolean).join(' / ')]
+          .filter(Boolean)
+          .join(' · '),
         status: 'Teklife açık',
       })) ?? null;
 

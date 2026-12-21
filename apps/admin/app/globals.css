@@ -9575,6 +9575,20 @@ a.dashboard-kpi-note {
   margin: 0;
 }
 
+/*
+ * The check above a credential form's button (TurnstileSubmit). No gap of its
+ * own: while there is nothing to say the button stands where it always did.
+ */
+.turnstile-submit {
+  display: grid;
+}
+
+.turnstile-submit > .turnstile-slot > p,
+.turnstile-submit > [role='alert'],
+.turnstile-submit > .turnstile-slot[data-turnstile-status='interactive'] {
+  margin-bottom: 12px;
+}
+
 /* ── ADMIN-SYSTEM-HEALTH-001: Sistem sağlığı ── */
 
 .system-health-page .notice {

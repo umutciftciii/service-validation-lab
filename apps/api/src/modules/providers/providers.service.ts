@@ -54,6 +54,7 @@ import {
   phoneVerifiedRequestFilter,
   type ProviderServiceAreaLike,
 } from '../../common/provider-request-matching';
+import { ANSWER_QUESTION_SELECT, answerDisplayValue, withAnswerDisplay } from '../../common/request-answer-display';
 import {
   AdminAuditEntry,
   AUDIT_ORDER,
@@ -1572,6 +1573,7 @@ export class ProvidersService implements OnModuleInit {
         },
         answers: {
           orderBy: { createdAt: 'asc' },
+          include: { question: ANSWER_QUESTION_SELECT },
         },
         // This provider's own offer **in the current round**, if any — what
         // the detail shows as "your offer". An offer from an earlier round is
@@ -2135,7 +2137,42 @@ export class ProvidersService implements OnModuleInit {
     const completedAtByOffer = new Map(completedRounds.map((round) => [round.matchedOfferId, round.completedAt]));
 
     const projected = await this.withRefundSettlements(offers.map(withRefundEligibility));
-    return projected.map((offer) => ({ ...offer, jobCompletedAt: completedAtByOffer.get(offer.id) ?? null }));
+    const openable = await this.openableRequestIds(providerId, offers.map((offer) => offer.requestId));
+    return projected.map((offer) => ({
+      ...offer,
+      jobCompletedAt: completedAtByOffer.get(offer.id) ?? null,
+      canOpenRequest: openable.has(offer.requestId),
+    }));
+  }
+
+  /**
+   * Of these requests, the ones `getMatchingRequest` would answer for this
+   * provider now — the same conditions, so a link drawn from this never opens
+   * a 404. The request's status alone does not say it: a request reopened
+   * after a service issue is APPROVED and closed to the business it failed
+   * with, and one outside the categories or areas the business serves today is
+   * closed to it too.
+   */
+  private async openableRequestIds(providerId: string, requestIds: string[]): Promise<Set<string>> {
+    if (requestIds.length === 0) return new Set();
+    const provider = await this.prisma.providerProfile.findUniqueOrThrow({
+      where: { id: providerId },
+      include: discoveryProviderInclude,
+    });
+    if (provider.status !== ProviderStatus.APPROVED) return new Set();
+
+    const requests = await this.prisma.serviceRequest.findMany({
+      where: {
+        id: { in: requestIds },
+        status: ServiceRequestStatus.APPROVED,
+        currentRound: { status: MatchRoundStatus.OPEN },
+        ...notExcludedFromRequestFilter(providerId),
+      },
+      select: providerVisibilityRequestSelect,
+    });
+    return new Set(
+      requests.filter((request) => canProviderActOnRequest(provider, request, providerId)).map((request) => request.id),
+    );
   }
 
   /**
@@ -2232,6 +2269,7 @@ export class ProvidersService implements OnModuleInit {
       acceptedWorkScope,
       matchOutcome,
       jobCompletedAt: wonRound?.status === MatchRoundStatus.COMPLETED ? wonRound.completedAt : null,
+      canOpenRequest: (await this.openableRequestIds(providerId, [offer.requestId])).has(offer.requestId),
       matchFailure:
         wonRound?.status === MatchRoundStatus.FAILED && wonRound.failureIncident
           ? {
@@ -2274,6 +2312,7 @@ export class ProvidersService implements OnModuleInit {
             questionLabel: true,
             questionType: true,
             value: true,
+            question: ANSWER_QUESTION_SELECT,
           },
         },
       },
@@ -2302,7 +2341,7 @@ export class ProvidersService implements OnModuleInit {
 
     return {
       description: request.description,
-      requiredAnswers: request.answers,
+      requiredAnswers: request.answers.map(withAnswerDisplay),
     };
   }
 
@@ -2525,20 +2564,7 @@ export class ProvidersService implements OnModuleInit {
   ) {
     const provider = await client.providerProfile.findUnique({
       where: { id: providerId },
-      include: {
-        serviceCategories: {
-          // The single choke point for discovery, request detail and offering:
-          // a DRAFT binding is release preparation, not supply, so it must not
-          // put an admin's smoke-test request in front of a provider or let one
-          // spend a credit on it. When the category is released the same row
-          // starts matching here with nothing to migrate.
-          where: { category: { status: { not: ServiceCategoryStatus.DRAFT } } },
-          select: { categoryId: true },
-        },
-        serviceAreas: {
-          select: { city: true, district: true, neighborhood: true },
-        },
-      },
+      include: discoveryProviderInclude,
     });
 
     if (!provider) {
@@ -2629,6 +2655,22 @@ function matchOutcomeOf(status: MatchRoundStatus): 'ACTIVE' | 'COMPLETED' | 'FAI
 function isWorkScopeRound(status: MatchRoundStatus): boolean {
   return status === MatchRoundStatus.MATCHED || status === MatchRoundStatus.COMPLETED;
 }
+
+/** What discovery reads of a business: the categories it may answer in and its areas. */
+const discoveryProviderInclude = {
+  serviceCategories: {
+    // The single choke point for discovery, request detail and offering:
+    // a DRAFT binding is release preparation, not supply, so it must not
+    // put an admin's smoke-test request in front of a provider or let one
+    // spend a credit on it. When the category is released the same row
+    // starts matching here with nothing to migrate.
+    where: { category: { status: { not: ServiceCategoryStatus.DRAFT } } },
+    select: { categoryId: true },
+  },
+  serviceAreas: {
+    select: { city: true, district: true, neighborhood: true },
+  },
+} satisfies Prisma.ProviderProfileInclude;
 
 /** The request columns {@link canProviderActOnRequest} reads. */
 const providerVisibilityRequestSelect = {
@@ -3477,6 +3519,7 @@ function toProviderRequestListItem(
 
   return {
     id: request.id,
+    requestNumber: request.requestNumber,
     category: request.category,
     ...pricing,
     city: request.city,
@@ -3503,7 +3546,7 @@ function toProviderRequestDetail(
       category: {
         select: { id: true; name: true; slug: true; isActive: true; offerCreditCost: true };
       };
-      answers: true;
+      answers: { include: { question: { select: { options: true } } } };
       offers: {
         where: { providerId: string };
         select: {
@@ -3539,6 +3582,7 @@ function toProviderRequestDetail(
 
   return {
     id: request.id,
+    requestNumber: request.requestNumber,
     category: request.category,
     ...pricing,
     city: request.city,
@@ -3570,6 +3614,7 @@ function toProviderRequestDetail(
       questionLabel: answer.questionLabel,
       questionType: answer.questionType,
       value: answer.value,
+      displayValue: answerDisplayValue(answer.value, answer.question.options),
       createdAt: answer.createdAt,
     })),
   };

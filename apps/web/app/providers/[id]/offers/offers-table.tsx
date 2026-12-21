@@ -113,7 +113,7 @@ export function OffersTable({ providerId, offers }: OffersTableProps) {
             </thead>
             <tbody>
               {filtered.map((offer) => {
-                const showRequest = canOpenRequestDetail(offer.request.status);
+                const showRequest = canOpenRequestDetail(offer);
                 const showWithdraw = canWithdrawOffer(offer.status, offer.request.status);
                 return (
                   <tr key={offer.id} data-testid="offer-row" data-offer-id={offer.id}>
@@ -172,8 +172,8 @@ export function OffersTable({ providerId, offers }: OffersTableProps) {
                         others. Withdrawing is a link, not the action itself: it
                         is irreversible and unrefunded, so it is only confirmed
                         on the detail screen where those consequences are
-                        spelled out. The request link shows only while the
-                        request is still open — discovery answers 404 otherwise.
+                        spelled out. The request link shows only while
+                        the API says that screen would open for this business.
                       */}
                       <div className="offers-table-actions" data-testid="offer-row-actions">
                         <span className="offers-table-slot">

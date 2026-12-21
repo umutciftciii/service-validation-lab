@@ -46,6 +46,14 @@ describe('the bell', () => {
     expect(customerAlerts({ unreadMessages: null, requests: null })).toEqual([]);
   });
 
+  it('counts the offers that wait for a decision, not those of a match that failed', () => {
+    const offers = (over: Partial<CustomerServiceRequest>) =>
+      customerAlerts({ unreadMessages: 0, requests: [request(over)] }).map((alert) => alert.text);
+    // Reopened after a service issue: the failed match keeps its offer as history.
+    expect(offers({ offersCount: 1, pendingOffersCount: 0 })).toEqual([]);
+    expect(offers({ offersCount: 3, pendingOffersCount: 1 })).toEqual(['Klima talebiniz 1 teklif aldı']);
+  });
+
   it('asks the vitrin question only until it is answered', () => {
     const lead = { id: 'l1', status: 'BREACHED', fallbackAskedAt: '2026-10-01', fallbackDecision: null };
     const ask = (over: object) =>

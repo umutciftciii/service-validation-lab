@@ -242,6 +242,11 @@ export type CustomerServiceRequest = {
   submittedAt: string;
   offersCount: number;
   /**
+   * The offers that wait for the customer's decision: live ones of the round
+   * the request is in now. Optional so an older API answer still reads.
+   */
+  pendingOffersCount?: number;
+  /**
    * The customer's own review of the matched provider — enough for the row to
    * say "you rated this 4" or "your review was removed", and no more. The
    * comment lives on the review screen, not here.
@@ -501,6 +506,8 @@ export type ProviderRequestAnswer = {
   questionLabel: string;
   questionType: string;
   value: unknown;
+  /** The answer in words; see lib/answer-text. */
+  displayValue?: string;
   createdAt: string;
 };
 
@@ -528,6 +535,8 @@ export type OfferBlockedReason = 'CATEGORY_INACTIVE' | 'CATEGORY_PRICE_UNSET';
 
 export type ProviderRequestListItem = {
   id: string;
+  /** The reference both sides quote. Optional so an older API answer still reads. */
+  requestNumber?: string | null;
   category: {
     id: string;
     name: string;
@@ -692,6 +701,8 @@ export type ProviderOffer = {
    * ACCEPTED and paid, the request is closed to this business.
    */
   matchOutcome?: 'ACTIVE' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | null;
+  /** Whether the request's own screen would open for this business now. */
+  canOpenRequest?: boolean;
   /** H-05: when the job this offer won was marked done; null for every other offer. */
   jobCompletedAt: string | null;
   matchFailure?: { failedAt: string; incidentNumber: string; reason: ServiceIssueReason } | null;
@@ -704,6 +715,7 @@ export type ProviderAcceptedWorkScope = {
     questionLabel: string;
     questionType: string;
     value: unknown;
+    displayValue?: string;
   }>;
 };
 
@@ -880,6 +892,25 @@ export const MATCHED_CONTACT_UNAVAILABLE_MESSAGES: Record<
   unreachable:
     'İletişim bilgileri şu anda yüklenemedi. Eşleşmeniz duruyor; lütfen sayfayı yenileyin, sorun sürerse destek ekibiyle iletişime geçin.',
 };
+
+/**
+ * The provider's sentence for an offer they won. A match that is over closes
+ * the customer's details on purpose, and the API's 404 cannot say so by
+ * itself: told "no sharing record", a business that finished the job would go
+ * looking for a fault that is not there.
+ */
+export function providerContactUnavailableMessage(
+  reason: MatchedContactUnavailableReason,
+  offer: { jobCompletedAt?: string | null; matchOutcome?: ProviderOffer['matchOutcome'] },
+): string {
+  if (offer.jobCompletedAt || offer.matchOutcome === 'COMPLETED') {
+    return 'İş tamamlandığı için müşterinin iletişim bilgileri artık gösterilmiyor.';
+  }
+  if (offer.matchOutcome === 'FAILED' || offer.matchOutcome === 'CANCELLED') {
+    return 'Eşleşme sona erdiği için müşterinin iletişim bilgileri artık gösterilmiyor.';
+  }
+  return MATCHED_CONTACT_UNAVAILABLE_MESSAGES[reason];
+}
 
 export type CreditTransactionType =
   | 'ADMIN_GRANT'
@@ -2257,6 +2288,7 @@ export type ShowcaseProviderLead = {
       questionLabel: string;
       questionType: string;
       value: unknown;
+      displayValue?: string;
     }>;
   };
 };

@@ -23,6 +23,7 @@ import { OfferPriceField } from '../../../../offer-price-field';
 import { OfferScheduleFields, OfferScheduleNotice } from '../../../../offer-schedule-fields';
 import { isOfferScheduleErrorCode } from '@taktic/shared';
 import { NO_FREE_OFFERS_TEXT } from '../../../../../../lib/showcase-free-offers';
+import { answerText } from '../../../../../../lib/answer-text';
 import { privatePageMetadata } from '../../../../../../lib/seo-metadata';
 
 export const metadata = privatePageMetadata('Vitrin talebi');
@@ -269,7 +270,7 @@ export default async function ShowcaseLeadPage({ params, searchParams }: LeadPag
               {lead.request.answers.map((answer) => (
                 <div className="pdash-info-row" key={answer.id}>
                   <dt>{answer.questionLabel}</dt>
-                  <dd>{renderAnswer(answer.value)}</dd>
+                  <dd>{answerText(answer)}</dd>
                 </div>
               ))}
             </dl>
@@ -383,12 +384,4 @@ async function readOfferCost(providerId: string, requestId: string): Promise<Off
   } catch {
     return null;
   }
-}
-
-/** A stored answer, printed without inventing structure the value does not have. */
-function renderAnswer(value: unknown): string {
-  if (value === null || value === undefined) return '—';
-  if (Array.isArray(value)) return value.map((item) => String(item)).join(', ');
-  if (typeof value === 'boolean') return value ? 'Evet' : 'Hayır';
-  return String(value);
 }

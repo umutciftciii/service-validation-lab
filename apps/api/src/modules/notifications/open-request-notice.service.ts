@@ -26,7 +26,11 @@ export const DAILY_REQUEST_NOTICE_LIMIT = 3;
 /** Intents one run may write, whatever the backlog — the mail provider has a daily quota. */
 export const REQUEST_NOTICE_RUN_LIMIT = 40;
 
-/** A request is open for 14 days; with less than a day left nobody is invited to it. */
+/**
+ * A request is open for 14 days; with less than a day left nobody is invited to
+ * it. Counted from when the current round went live, not from the first
+ * approval: a request reopened after a service issue is open for a new period.
+ */
 const MAX_REQUEST_AGE_MS = 13 * 24 * 60 * 60 * 1000;
 
 const SCAN_LIMIT = 500;
@@ -43,10 +47,12 @@ export class OpenRequestNotices {
       where: {
         status: ServiceRequestStatus.APPROVED,
         directShowcaseProviderId: null,
-        currentRound: { status: MatchRoundStatus.OPEN },
-        approvedAt: { gte: new Date(now.getTime() - MAX_REQUEST_AGE_MS) },
+        currentRound: {
+          status: MatchRoundStatus.OPEN,
+          publishedAt: { gte: new Date(now.getTime() - MAX_REQUEST_AGE_MS) },
+        },
       },
-      orderBy: [{ approvedAt: 'desc' }, { id: 'asc' }],
+      orderBy: [{ currentRound: { publishedAt: 'desc' } }, { id: 'asc' }],
       take: SCAN_LIMIT,
       select: {
         id: true,
