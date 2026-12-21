@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { NotificationDeliveryStatus } from '@prisma/client';
+import { RESEND_VERIFIED_DOMAIN } from '../notifications/resend.config';
 
 /**
  * F4 — Resend's signed delivery reports (Svix scheme).
@@ -80,11 +81,13 @@ export type DeliveryReport = {
 /**
  * What a genuine delivery says, or null when there is nothing to record: an
  * event this application does not follow ("sent", opens, clicks), or bytes
- * that are not an event. The address, the subject and the provider's own
- * explanation are in the payload and are never read.
+ * that are not an event, or a message another product on the same Resend
+ * account sent — the webhook listens to the whole account. The recipient, the
+ * subject and the provider's own explanation are in the payload and are never
+ * read; the sender is read only for its domain.
  */
 export function readDeliveryReport(rawBody: Buffer): DeliveryReport | null {
-  let payload: { type?: unknown; created_at?: unknown; data?: { email_id?: unknown; bounce?: { type?: unknown } } } | null;
+  let payload: { type?: unknown; created_at?: unknown; data?: { email_id?: unknown; from?: unknown; bounce?: { type?: unknown } } } | null;
   try {
     payload = JSON.parse(rawBody.toString('utf8')) as typeof payload;
   } catch {
@@ -96,6 +99,7 @@ export function readDeliveryReport(rawBody: Buffer): DeliveryReport | null {
   const occurredAt = new Date(typeof payload?.created_at === 'string' ? payload.created_at : Number.NaN);
   if (
     !status ||
+    isForeignSender(payload?.data?.from) ||
     typeof providerMessageId !== 'string' ||
     !/^[A-Za-z0-9_-]{1,128}$/.test(providerMessageId) ||
     Number.isNaN(occurredAt.getTime())
@@ -112,4 +116,16 @@ export function readDeliveryReport(rawBody: Buffer): DeliveryReport | null {
         : null,
     occurredAt,
   };
+}
+
+/**
+ * Whether the message was certainly sent from a domain that is not this
+ * application's. Dropped before any lookup, so such an event is neither stored
+ * nor asked for again. A payload without a sender is judged by its message id
+ * alone, as before.
+ */
+function isForeignSender(from: unknown): boolean {
+  if (typeof from !== 'string') return false;
+  const domain = /@([^<>@\s]+)>?\s*$/.exec(from)?.[1];
+  return domain !== undefined && domain.toLowerCase() !== RESEND_VERIFIED_DOMAIN;
 }

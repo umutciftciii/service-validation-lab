@@ -184,6 +184,53 @@ describe('accepted offer work scope', () => {
     expect(JSON.stringify(response.body)).not.toContain(OPTIONAL_ANSWER);
   });
 
+  it('shows a chosen option in words to the provider and to the operator', async () => {
+    const category = await createCategory(ctx.prisma, 'Kombi', { offerCreditCost: CATEGORY_COST });
+    await ctx.prisma.serviceRequestQuestion.create({
+      data: {
+        categoryId: category.id,
+        key: 'is-turu',
+        label: 'İş türü',
+        type: 'SELECT',
+        isRequired: true,
+        sortOrder: 1,
+        options: [
+          { label: 'Arıza', key: 'ariza' },
+          { label: 'Bakım', key: 'bakim' },
+        ],
+      },
+    });
+    const created = await request(ctx.server)
+      .post('/service-requests')
+      .send(serviceRequestPayload(category.slug, { answers: [{ questionKey: 'is-turu', value: 'ariza' }] }))
+      .expect(201);
+    const requestId = created.body.id as string;
+    await ctx.prisma.serviceRequest.update({
+      where: { id: requestId },
+      data: { status: ServiceRequestStatus.APPROVED, approvedAt: new Date() },
+    });
+    const words = { questionKey: 'is-turu', value: 'ariza', displayValue: 'Arıza' };
+
+    const winner = await offerOn(category.id, requestId);
+    const discovery = await request(ctx.server)
+      .get(`/providers/${winner.provider.id}/requests/${requestId}`)
+      .set('Cookie', winner.cookie)
+      .expect(200);
+    expect(discovery.body.answers).toEqual([expect.objectContaining(words)]);
+
+    await acceptAsCustomer(requestId, winner.offerId);
+    const offer = await readOffer(winner.provider.id, winner.offerId, winner.cookie).expect(200);
+    expect(offer.body.acceptedWorkScope.requiredAnswers).toEqual([expect.objectContaining(words)]);
+
+    const admin = await createUser(ctx.prisma, { role: UserRole.SUPER_ADMIN });
+    const operator = await request(ctx.server)
+      .get(`/service-requests/${requestId}`)
+      .set('Cookie', await loginAs(ctx.prisma, admin.id))
+      .expect(200);
+    expect(operator.body.answers).toEqual([expect.objectContaining(words)]);
+    expect(operator.body.answers[0]).not.toHaveProperty('question');
+  });
+
   it('gives a rival that offered on the same request nothing', async () => {
     const { category, serviceRequest } = await approvedRequestWithAnswers();
     const winner = await offerOn(category.id, serviceRequest.id);

@@ -25,14 +25,18 @@ import { TurnstileSlot, useTurnstile } from './turnstile';
  * posts the form natively and without a token, and the API refuses it as a
  * failed verification — the page comes back empty. False on the server and on
  * the hydrating render, so the markup matches; true from the first effect on.
+ * `check` is the security check's own place, drawn by the submit button.
  */
-const TurnstileFormReady = createContext(false);
+const TurnstileFormState = createContext<{ ready: boolean; check: ReactNode }>({ ready: false, check: null });
 
 /**
  * The submit button of a TurnstileForm: disabled until the form can fetch the
  * token it has to carry. A disabled default button also blocks the form's
  * implicit submission, so Enter waits too. Nothing typed is touched — the
  * fields stay editable, and keep their values, while it waits.
+ *
+ * The security check and its refusal are drawn right above it. Every
+ * TurnstileForm has exactly one.
  *
  * With JavaScript off it never enables; the form's notice says why, and the
  * route handler still refuses a post that arrives without a token.
@@ -46,20 +50,23 @@ export function TurnstileSubmit({
   children: ReactNode;
   testId?: string;
 }) {
-  const ready = useContext(TurnstileFormReady);
+  const { ready, check } = useContext(TurnstileFormState);
   return (
-    <button
-      className={className}
-      type="submit"
-      disabled={!ready}
-      // Firefox restores a script-set `disabled` across a reload unless told
-      // not to, which would put an enabled button back over the server markup.
-      // React's types leave `autocomplete` off <button>; the attribute is valid.
-      {...({ autoComplete: 'off' } as Record<string, string>)}
-      data-testid={testId}
-    >
-      {children}
-    </button>
+    <div className="turnstile-submit">
+      {check}
+      <button
+        className={className}
+        type="submit"
+        disabled={!ready}
+        // Firefox restores a script-set `disabled` across a reload unless told
+        // not to, which would put an enabled button back over the server markup.
+        // React's types leave `autocomplete` off <button>; the attribute is valid.
+        {...({ autoComplete: 'off' } as Record<string, string>)}
+        data-testid={testId}
+      >
+        {children}
+      </button>
+    </div>
   );
 }
 
@@ -139,6 +146,19 @@ export function TurnstileForm({
     form.submit();
   }
 
+  // Right above the button that starts it, wherever the form put that button:
+  // at the end of the form it sat below the links under the button, off screen.
+  const check = (
+    <>
+      <TurnstileSlot turnstile={turnstile} />
+      {challengeFailed ? (
+        <div className="auth-screen-error" role="alert" data-testid="turnstile-challenge-failed">
+          {CREDENTIAL_REFUSAL_MESSAGES.verification}
+        </div>
+      ) : null}
+    </>
+  );
+
   return (
     <form
       action={action}
@@ -155,13 +175,7 @@ export function TurnstileForm({
           Bu formu gönderebilmek için tarayıcınızda JavaScript açık olmalıdır.
         </div>
       </noscript>
-      <TurnstileFormReady.Provider value={ready}>{children}</TurnstileFormReady.Provider>
-      {challengeFailed ? (
-        <div className="auth-screen-error" role="alert" data-testid="turnstile-challenge-failed">
-          {CREDENTIAL_REFUSAL_MESSAGES.verification}
-        </div>
-      ) : null}
-      <TurnstileSlot turnstile={turnstile} />
+      <TurnstileFormState.Provider value={{ ready, check }}>{children}</TurnstileFormState.Provider>
     </form>
   );
 }

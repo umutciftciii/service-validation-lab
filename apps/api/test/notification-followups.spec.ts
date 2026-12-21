@@ -211,6 +211,9 @@ describe('N-03 — open requests for a business that became eligible later', () 
     return result;
   };
 
+  /** A round's publication is two columns, and the database keeps them together. */
+  const published = (publishedAt: Date) => ({ publishedAt, expiresAt: new Date(publishedAt.getTime() + 14 * DAY) });
+
   async function openRequests(count: number) {
     const category = await createCategory(ctx.prisma, 'Klima', { offerCreditCost: 1 });
     const customer = await createUser(ctx.prisma, { role: UserRole.CUSTOMER });
@@ -218,7 +221,9 @@ describe('N-03 — open requests for a business that became eligible later', () 
     for (let index = 0; index < count; index += 1) {
       requests.push(await createApprovedRequest(ctx.prisma, { categoryId: category.id, customerId: customer.id }));
     }
-    await ctx.prisma.serviceRequest.updateMany({ data: { approvedAt: new Date(noon().getTime() - HOUR) } });
+    const publishedAt = new Date(noon().getTime() - HOUR);
+    await ctx.prisma.serviceRequest.updateMany({ data: { approvedAt: publishedAt } });
+    await ctx.prisma.serviceRequestMatchRound.updateMany({ data: published(publishedAt) });
     return { category, requests };
   }
 
@@ -263,7 +268,7 @@ describe('N-03 — open requests for a business that became eligible later', () 
 
     await ctx.prisma.serviceRequest.update({
       where: { id: requests[0]!.id },
-      data: { approvedAt: new Date(noon().getTime() - 13.5 * DAY) },
+      data: { currentRound: { update: published(new Date(noon().getTime() - 13.5 * DAY)) } },
     });
     await grantCredits(ctx.prisma, late.id, 5);
     const owner = await ctx.prisma.providerProfile.findUniqueOrThrow({ where: { id: late.id } });
@@ -276,6 +281,19 @@ describe('N-03 — open requests for a business that became eligible later', () 
     await ctx.prisma.providerProfile.update({ where: { id: suspended.id }, data: { status: ProviderStatus.SUSPENDED } });
 
     expect(await run()).toEqual({ enqueued: 0, deferred: 0 });
+  });
+
+  it('counts a reopened request from its new round, not from its first approval', async () => {
+    const { category, requests } = await openRequests(1);
+    // Approved three weeks ago; its round went live an hour ago.
+    await ctx.prisma.serviceRequest.update({
+      where: { id: requests[0]!.id },
+      data: { approvedAt: new Date(noon().getTime() - 21 * DAY) },
+    });
+    const late = await business(category.id);
+
+    expect(await run()).toEqual({ enqueued: 1, deferred: 0 });
+    expect(await keys(late.id)).toEqual([`request-available:${requests[0]!.id}:${late.id}`]);
   });
 });
 
@@ -373,6 +391,21 @@ describe('F4 — delivery reports', () => {
     await deliver('email.delivered', randomUUID(), { at: new Date(Date.now() - 10 * MINUTE) }).expect(200, { status: 'ignored' });
     expect(await ctx.prisma.notificationDeliveryEvent.count()).toBe(0);
     expect(readDeliveryReport(Buffer.from('not json'))).toBeNull();
+  });
+
+  it("drops another product's events on the same Resend account: no lookup, no row, no second try", async () => {
+    const log = await sentLog();
+    const from = (sender: string) => ({ data: { from: sender } });
+    await deliver('email.bounced', randomUUID(), from('Bilgi <info@example.com>')).expect(200, { status: 'ignored' });
+    // Even one that names a message of ours.
+    await deliver('email.bounced', log.providerMessageId!, from('info@taktick.com.tr.example.com')).expect(200, {
+      status: 'ignored',
+    });
+    expect(await ctx.prisma.notificationDeliveryEvent.count()).toBe(0);
+    expect(await status(log.id)).toBeNull();
+
+    await deliver('email.bounced', log.providerMessageId!, from('TakTick <bildirim@notify.taktick.com.tr>')).expect(200);
+    expect(await status(log.id)).not.toBeNull();
   });
 
   it('does not start with a malformed secret, and does not print it', () => {

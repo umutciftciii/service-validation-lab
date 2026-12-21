@@ -678,7 +678,7 @@ export default async function RequestDetailPage({ params, searchParams }: Reques
                           <span>{answer.questionType}</span>
                         </span>
                       </div>
-                      <div className="answer-card-value">{formatAnswer(answer.value)}</div>
+                      <div className="answer-card-value">{answer.displayValue || formatAnswer(answer.value)}</div>
                     </div>
                   ))}
                 </div>

@@ -17,6 +17,7 @@ import {
 import { ForbiddenException } from '@nestjs/common';
 import { isLocationBound, resolveRequestDeliveryMode } from '../../common/delivery-mode';
 import { assertNeighborhoodForOnSite } from '../../common/request-neighborhood-rule';
+import { ANSWER_QUESTION_SELECT, withAnswerDisplay } from '../../common/request-answer-display';
 import { runSerializable } from '../../common/serializable-transaction';
 import { showcaseCandidateAreaKeys } from '../../common/showcase-area-key';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -874,7 +875,14 @@ const providerLeadSelect = {
       submittedAt: true,
       answers: {
         orderBy: { createdAt: 'asc' },
-        select: { id: true, questionKey: true, questionLabel: true, questionType: true, value: true },
+        select: {
+          id: true,
+          questionKey: true,
+          questionLabel: true,
+          questionType: true,
+          value: true,
+          question: ANSWER_QUESTION_SELECT,
+        },
       },
       // REL-002 Faz 3: who the request excludes — only ever read to decide
       // whether *this* lead's business is one of them, never projected.
@@ -893,7 +901,8 @@ type ProviderLeadRow = Prisma.ShowcaseLeadGetPayload<{ select: typeof providerLe
  * name a later state, is frozen to MATCH_ENDED.
  */
 function toProviderLeadRequest(lead: ProviderLeadRow) {
-  const { providerExclusions, ...request } = lead.request;
+  const { providerExclusions, answers, ...row } = lead.request;
+  const request = { ...row, answers: answers.map(withAnswerDisplay) };
   const excluded = providerExclusions.some((row) => row.providerId === lead.providerId);
   return excluded ? { ...request, status: 'MATCH_ENDED' as const, matchEnded: true } : { ...request, matchEnded: false };
 }

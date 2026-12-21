@@ -620,6 +620,21 @@ describe('Round 1 → Round 2 (critical path)', () => {
     await postOffer(s.a, s.requestId).expect(404);
     const bList = await request(ctx.server).get(`/providers/${s.b.provider.id}/requests`).set('Cookie', s.b.cookie).expect(200);
     expect(bList.body.map((item: { id: string }) => item.id)).toContain(s.requestId);
+    // B can look the request up by the number people quote.
+    expect(bList.body.find((item: { id: string }) => item.id === s.requestId).requestNumber).toBe(row.requestNumber);
+    // The offers lists agree: no link to a screen that answers A with a 404.
+    const canOpen = async (who: typeof s.a) => {
+      const offers = await request(ctx.server).get(`/providers/${who.provider.id}/offers`).set('Cookie', who.cookie).expect(200);
+      return offers.body.find((item: { request: { id: string } }) => item.request.id === s.requestId).canOpenRequest;
+    };
+    expect(await canOpen(s.a)).toBe(false);
+    expect(await canOpen(s.b)).toBe(true);
+    // Nothing waits for the customer yet: Round 1's offers are history.
+    const pending = async () => {
+      const mine = await request(ctx.server).get('/service-requests/my').set('Cookie', s.customerCookie).expect(200);
+      return mine.body.find((item: { id: string }) => item.id === s.requestId).pendingOffersCount;
+    };
+    expect(await pending()).toBe(0);
     // A's stale contact and the request-available fan-out.
     await request(ctx.server)
       .get(`/providers/${s.a.provider.id}/offers/${s.offerA}/matched-contact`)
@@ -636,7 +651,7 @@ describe('Round 1 → Round 2 (critical path)', () => {
       .get(`/providers/${s.a.provider.id}/offers/${s.offerA}`)
       .set('Cookie', s.a.cookie)
       .expect(200);
-    expect(aOffer.body).toMatchObject({ matchOutcome: 'FAILED', acceptedWorkScope: null });
+    expect(aOffer.body).toMatchObject({ matchOutcome: 'FAILED', acceptedWorkScope: null, canOpenRequest: false });
     expect(aOffer.body.matchFailure).toMatchObject({ incidentNumber: issued.body.incidentNumber, reason: 'PROVIDER_NO_SHOW' });
 
     // Notices: customer recorded + reopened, A, support — and A's mail
@@ -659,6 +674,7 @@ describe('Round 1 → Round 2 (critical path)', () => {
 
     // Round 2: B offers and is accepted.
     const offerB2 = await submitOffer(s.b, s.requestId);
+    expect(await pending()).toBe(1);
     // The operator's "active offers" count is per round: A's ACCEPTED Round 1
     // winner does not hide B's live Round 2 offer.
     const bAdmin = await request(ctx.server)
