@@ -360,6 +360,7 @@ describe('customer request projection — allowlist, not denylist', () => {
     'moderatedAt',
     'neighborhood',
     'offersCount',
+    'pendingOffersCount',
     'phoneVerifiedAt',
     'preferredDate',
     'preferredDateEnd',

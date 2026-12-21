@@ -36,6 +36,7 @@ import { ReportDialog } from './report-dialog';
 import { DeliveryModeBadge } from '../../../../request-fields/delivery-mode-badge';
 import { DistrictWideLocationTag } from '../../../../request-fields/district-wide-location-tag';
 import { DiscardOfferDraft, OfferFormDraft } from '../../../offer-form-draft';
+import { answerText } from '../../../../../lib/answer-text';
 import { privatePageMetadata } from '../../../../../lib/seo-metadata';
 
 export const metadata = privatePageMetadata('Talep detayı');
@@ -171,6 +172,7 @@ export default async function ProviderRequestDetailPage({
             {request.neighborhood ? `/${request.neighborhood}` : ''}{' '}
             <DistrictWideLocationTag request={request} /> ·{' '}
             {formatDateTime(request.submittedAt)}
+            {request.requestNumber ? <> · <span data-testid="request-number">{request.requestNumber}</span></> : null}
           </p>
 
           <hr className="hr" />
@@ -200,7 +202,7 @@ export default async function ProviderRequestDetailPage({
                         <th scope="row" style={{ width: 200, borderBottom: '1px solid var(--color-divider)' }}>
                           {answer.questionLabel}
                         </th>
-                        <td>{formatValue(answer.value)}</td>
+                        <td>{answerText(answer)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -494,20 +496,4 @@ function renderBreakdownRows(breakdown: Record<string, RequestQualityBreakdownCo
       </tr>
     );
   });
-}
-
-function formatValue(value: unknown) {
-  if (Array.isArray(value)) {
-    return value.join(', ');
-  }
-
-  if (typeof value === 'boolean') {
-    return value ? 'Evet' : 'Hayır';
-  }
-
-  if (value === null || value === undefined) {
-    return '-';
-  }
-
-  return String(value);
 }

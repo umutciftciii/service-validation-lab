@@ -166,8 +166,9 @@ export class AuthService {
     });
   }
 
-  async getUserForSession(sessionId: string | null): Promise<AuthUser | null> {
-    const resolved = await this.resolveSession(sessionId, { touch: true });
+  /** `touch: false` for a read the page made on its own: it answers, and is not activity. */
+  async getUserForSession(sessionId: string | null, options: { touch: boolean } = { touch: true }): Promise<AuthUser | null> {
+    const resolved = await this.resolveSession(sessionId, { touch: options.touch });
     return resolved?.user ?? null;
   }
 

@@ -72,6 +72,12 @@ test('the provider search covers open requests and sent offers; on a phone it op
 
     await provider.gotoWeb(`/providers/${business.id}/ara?q=${offered.requestNumber}`);
     await expect(page.getByTestId('panel-search-count')).toHaveText('1 sonuç');
+
+    // The number somebody read out loud finds a request that has no offer yet,
+    // and is on the screen it opens.
+    await provider.gotoWeb(`/providers/${business.id}/ara?q=${open.requestNumber}`);
+    await page.getByTestId('panel-search-requests').getByRole('link').click();
+    await expect(page.getByTestId('request-number')).toContainText(open.requestNumber!);
   } finally {
     await provider.close();
   }

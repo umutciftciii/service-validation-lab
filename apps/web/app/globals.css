@@ -3352,7 +3352,7 @@ input[readonly] {
   font-size: 15px;
 }
 
-.step-panel { display: flex; flex-direction: column; gap: var(--space-6); }
+.step-panel { display: flex; flex-direction: column; gap: var(--space-6); scroll-margin-top: 96px; }
 
 
 .step-foot {
@@ -6671,7 +6671,7 @@ body.has-drawer-open {
  * The Turnstile widget's slot (request-fields/turnstile.tsx). An empty grid
  * — and so zero height — while Cloudflare is satisfied without the customer;
  * the widget draws itself inside the container only when it needs them, and
- * the one sentence below it appears only on a stack where the check cannot
+ * the one sentence below it says what is awaited, or that the check cannot
  * run. Never `display: none`: a widget rendered into a hidden box cannot
  * measure itself.
  */
@@ -6682,6 +6682,20 @@ body.has-drawer-open {
 
 .turnstile-slot > p {
   margin: 0;
+}
+
+/*
+ * The check above a credential form's button (TurnstileSubmit). No gap of its
+ * own: while there is nothing to say the button stands where it always did.
+ */
+.turnstile-submit {
+  display: grid;
+}
+
+.turnstile-submit > .turnstile-slot > p,
+.turnstile-submit > [role='alert'],
+.turnstile-submit > .turnstile-slot[data-turnstile-status='interactive'] {
+  margin-bottom: 12px;
 }
 
 /* ══════════════════════════════════════════════════════════════════════════

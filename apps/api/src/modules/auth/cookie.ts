@@ -26,6 +26,18 @@ export function getSessionIdFromRequest(request: { headers?: Record<string, stri
 }
 
 /**
+ * A read a page makes on its own, with nobody at the keyboard — the message
+ * thread's poll. The application's own server marks it; the header can only
+ * keep the idle clock from being slid, never slide it, so there is nothing to
+ * gain by sending it.
+ */
+export const BACKGROUND_READ_HEADER = 'x-taktic-background-read';
+
+export function isBackgroundRead(request: { headers?: Record<string, string | string[] | undefined> }): boolean {
+  return request.headers?.[BACKGROUND_READ_HEADER] === '1';
+}
+
+/**
  * The session cookie.
  *
  * `rememberMe` decides one thing here: whether the cookie survives the browser

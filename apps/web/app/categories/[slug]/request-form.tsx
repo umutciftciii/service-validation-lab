@@ -197,6 +197,7 @@ export function RequestForm({
   const router = useRouter();
   const [step, setStep] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
+  const focusStepRef = useRef(false);
   const contactRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   const placeRef = useRef<HTMLDivElement>(null);
@@ -433,6 +434,25 @@ export function RequestForm({
     return true;
   }
 
+  /**
+   * Shows a step and takes the keyboard there. The button that was pressed may
+   * not survive the change ("Devam et" becomes another button, "Geri" is
+   * disabled on the first step), and a focus with nowhere to be falls back to
+   * the top of the page.
+   */
+  function showStep(index: number) {
+    focusStepRef.current = true;
+    setStep(index);
+  }
+
+  useEffect(() => {
+    if (!focusStepRef.current) return;
+    focusStepRef.current = false;
+    stepRefs[step]?.current?.focus();
+    // Only a step that changed moves the focus; the refs never do.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
   function goTo(index: number) {
     if (index === step) return;
 
@@ -460,7 +480,7 @@ export function RequestForm({
     }
 
     refreshSignals();
-    setStep(index);
+    showStep(index);
   }
 
   const isLast = step === STEPS.length - 1;
@@ -521,9 +541,9 @@ export function RequestForm({
         result,
         answerableQuestions.map((question) => question.key),
       );
-      if (target) setStep(target.target === 'addressNote' ? 2 : 1);
+      if (target) showStep(target.target === 'addressNote' ? 2 : 1);
       // The neighbourhood lives on the place step; the banner names it.
-      else if (result.code === REQUEST_NEIGHBORHOOD_REQUIRED) setStep(2);
+      else if (result.code === REQUEST_NEIGHBORHOOD_REQUIRED) showStep(2);
     });
   }
 
@@ -805,6 +825,9 @@ export function RequestForm({
           <div
             id="request-step-contact"
             ref={contactRef}
+            role="tabpanel"
+            aria-label={STEPS[0].label}
+            tabIndex={-1}
             className="step-panel"
             hidden={step !== 0}
           >
@@ -848,6 +871,9 @@ export function RequestForm({
           <div
             id="request-step-detail"
             ref={detailRef}
+            role="tabpanel"
+            aria-label={STEPS[1].label}
+            tabIndex={-1}
             className="step-panel"
             hidden={step !== 1}
           >
@@ -882,6 +908,9 @@ export function RequestForm({
           <div
             id="request-step-place"
             ref={placeRef}
+            role="tabpanel"
+            aria-label={STEPS[2].label}
+            tabIndex={-1}
             className="step-panel"
             hidden={step !== 2}
           >

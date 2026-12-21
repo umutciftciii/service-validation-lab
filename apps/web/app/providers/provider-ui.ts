@@ -53,12 +53,13 @@ export function canWithdrawOffer(offerStatus: string, requestStatus: string): bo
  * provider's categories, deliberately, so a provider cannot probe for requests
  * it may not see. The refusal is right; linking to it regardless was not.
  *
- * Same predicate `canWithdrawOffer` already uses for the request half of its
- * rule, named separately because this is a different question about the same
- * fact — "can this screen be opened", not "may this offer be withdrawn".
+ * The status is not enough: a request reopened after a service issue is
+ * APPROVED again and closed to the business it failed with. So the API answers
+ * the question itself (`canOpenRequest`); the status is what an older API
+ * leaves to go by.
  */
-export function canOpenRequestDetail(requestStatus: string): boolean {
-  return requestStatus === 'APPROVED';
+export function canOpenRequestDetail(offer: { canOpenRequest?: boolean; request: { status: string } }): boolean {
+  return offer.request.status === 'APPROVED' && offer.canOpenRequest !== false;
 }
 
 export function providerStatusBadgeClass(status: string): string {

@@ -278,6 +278,25 @@ describe('idle timeout', () => {
     const touched = await ctx.prisma.session.findUniqueOrThrow({ where: { id: sessionId } });
     expect(Date.now() - touched.lastSeenAt.getTime()).toBeLessThan(5_000);
   });
+
+  it('is not kept open by a page that polls on its own', async () => {
+    process.env.SESSION_IDLE_TIMEOUT_SECONDS = '1800';
+    process.env.SESSION_TOUCH_INTERVAL_SECONDS = '300';
+    const user = await createLoginUser();
+    const { cookie, sessionId } = await login(user.email!);
+    const poll = () =>
+      request(ctx.server).get('/messages/threads').set('Cookie', cookie).set('x-taktic-background-read', '1');
+
+    // Served, and the mark stays where the person left it.
+    await ageSession(sessionId, 20 * 60);
+    const before = await ctx.prisma.session.findUniqueOrThrow({ where: { id: sessionId } });
+    await poll().expect(200);
+    const after = await ctx.prisma.session.findUniqueOrThrow({ where: { id: sessionId } });
+    expect(after.lastSeenAt.getTime()).toBe(before.lastSeenAt.getTime());
+
+    await ageSession(sessionId, 31 * MINUTE);
+    await poll().expect(401);
+  });
 });
 
 describe('absolute lifetime', () => {

@@ -12,6 +12,11 @@ import { NextResponse, type NextRequest } from 'next/server';
  *
  * GET  everything written after `after`, or the most recent page without it.
  * POST marks the thread read by the caller.
+ *
+ * Both are the page's own doing — the poll, and the read mark a polled message
+ * sets — so both are marked as background: they must not slide the session's
+ * idle clock, or a thread left open keeps an unattended browser signed in.
+ * Somebody actually using the page is recorded by SessionGuard.
  */
 
 const apiUrl =
@@ -53,7 +58,7 @@ async function proxy(path: string, method: 'GET' | 'POST') {
   try {
     response = await fetch(`${apiUrl}${path}`, {
       method,
-      headers: { cookie: cookieHeader },
+      headers: { cookie: cookieHeader, 'x-taktic-background-read': '1' },
       cache: 'no-store',
     });
   } catch {
